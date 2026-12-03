@@ -131,4 +131,3 @@ Tailoring, writing, sending; any UI.
 LinkedIn guest search goes through the JobSpy adapter only (it calls the same endpoint), so there is one place that enforces the caps. No separate LinkedIn scraper.
 
 Every source is an adapter that returns `list[JobPosting]` and stores `source` and `source_url`.
-

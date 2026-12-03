@@ -91,4 +91,3 @@ Writing content (Writer), tailoring (Tailor), any UI.
 | LinkedIn, Indeed, Glassdoor | Handoff pack + link | User applies on the site | Applying needs the user's personal account |
 | WhatsApp / Facebook "DM me your CV" | Drafts the message and attaches the PDF for the user to send | User sends from their own WhatsApp | No legal sending API for personal chats |
 | Government (NJP, FPSC, PPSC, NTS) | Checklist, deadline reminder, link | Everything on the portal | CNIC, PAK-ID, fee payment |
-

@@ -147,4 +147,3 @@ Notes: `reddit_telegram_apply.md`, `pk_companies_part2.md`.
 **LinkedIn links stay user-driven.** The agent queues LinkedIn links found in chats and asks the user to forward the job text; a user-clicked bookmarklet is a later option, with some residual risk under LinkedIn's terms.
 
 **More company boards.** Educative is on Lever (`educative`, mostly Lahore and Islamabad roles), Pakistan Single Window on Workable, Carbonteq on JazzHR, and Smart Working Solutions on Lever with Pakistan-tagged roles. Systems Limited uses SAP SuccessFactors with no public feed; NetSol, Folio3, Afiniti and Daraz run their own sites; Tkxel posts only on Rozee, Jobz.pk and Bayt; Securiti roles now sit on Veeam's careers site. Hired.pk and Qureos carry more tech roles than general boards. Turing and Arc are vetting platforms with no feed. About 27 smaller companies were not checked because of the fetch budget.
-

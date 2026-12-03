@@ -388,4 +388,3 @@ What already exists, what we take from it, and what we avoid. Star counts as sho
 | [Crawl4AI](https://github.com/unclecode/crawl4ai) | Crawler that turns pages into LLM-ready Markdown; stealth mode and an undetected-browser adapter (bot-wall handling is a paid Cloud feature) | Apache 2.0 | 84.6k | Candidate for fetcher tier 3 (F2.12) |
 | [curl_cffi](https://github.com/lexiforest/curl_cffi) | Requests-like client that impersonates Chrome's TLS/JA3 and HTTP/2 fingerprints | MIT | 6.8k | Fetcher tier 2 (F2.12); already a JobSpy dependency |
 | [AIHawk / Jobs_Applier_AI_Agent](https://github.com/feder-cr/Jobs_Applier_AI_Agent) | Playwright bot that applies through a logged-in session | MIT | 32.6k | Counter-example: uses the user's account, which our rules forbid |
-
