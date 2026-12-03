@@ -1,0 +1,15 @@
+# Secrets and private user data (CLAUDE.md section 7)
+.env
+data/
+*.pdf
+
+# Python and tooling
+.venv/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+
+# LaTeX build outputs
+*.aux
+*.log
+*.out
