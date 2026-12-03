@@ -1,0 +1,114 @@
+"""Behaviour of the shared contract models: defaults, ids and validation rules."""
+
+import re
+from collections.abc import Callable
+from datetime import datetime
+from typing import Any
+
+import pytest
+from pydantic import ValidationError
+
+from rizzume.contracts import (
+    CONTRACTS,
+    Evidence,
+    Fact,
+    JobPosting,
+    Preferences,
+    Profile,
+    VaultQuestion,
+    new_id,
+)
+
+Loader = Callable[[str], dict[str, Any]]
+
+CV_EVIDENCE = Evidence(source_type="cv", source_ref="data/resume.tex", location="line 1")
+
+
+def make_fact(**overrides: Any) -> Fact:
+    """A valid fact; keyword arguments replace fields."""
+    return Fact(**{"kind": "skill", "text": "Python", "evidence": [CV_EVIDENCE], **overrides})
+
+
+def test_new_id_format() -> None:
+    assert re.fullmatch(r"fact_[0-9a-f]{8}", new_id("fact"))
+    assert new_id("job") != new_id("job")
+
+
+def test_fact_defaults() -> None:
+    fact = make_fact()
+
+    assert fact.status == "proposed"
+    assert fact.proposed_by == "vault"
+    assert fact.id.startswith("fact_")
+    assert fact.created_at.tzinfo is not None
+
+
+def test_preferences_defaults() -> None:
+    preferences = Preferences()
+
+    assert preferences.daily_send_cap == 10
+    assert preferences.salary_floor_pkr_monthly is None
+    assert preferences.remote_ok is True
+
+
+@pytest.mark.parametrize("name", sorted(CONTRACTS))
+def test_unknown_field_rejected(name: str, load_fixture: Loader) -> None:
+    data = load_fixture(name) | {"not_a_field": "x"}
+
+    with pytest.raises(ValidationError, match="not_a_field"):
+        CONTRACTS[name].model_validate(data)
+
+
+def test_wrong_schema_version_rejected(load_fixture: Loader) -> None:
+    with pytest.raises(ValidationError, match="schema_version"):
+        Profile.model_validate(load_fixture("profile") | {"schema_version": 2})
+
+
+def test_fact_requires_evidence_and_text() -> None:
+    with pytest.raises(ValidationError, match="evidence"):
+        make_fact(evidence=[])
+    with pytest.raises(ValidationError, match="text"):
+        make_fact(text="")
+
+
+def test_naive_datetime_rejected() -> None:
+    with pytest.raises(ValidationError, match="created_at"):
+        make_fact(created_at=datetime(2026, 12, 4))
+
+
+def test_job_url_required_unless_pasted() -> None:
+    pasted = JobPosting(title="Engineer", description="...", source="pasted")
+    assert pasted.source_url is None
+
+    with pytest.raises(ValidationError, match="source_url"):
+        JobPosting(title="Engineer", description="...", source="mustakbil")
+
+
+def test_profile_rejects_duplicate_fact_ids(load_fixture: Loader) -> None:
+    data = load_fixture("profile")
+    data["facts"].append(data["facts"][0])
+
+    with pytest.raises(ValidationError, match=data["facts"][0]["id"]):
+        Profile.model_validate(data)
+
+
+@pytest.mark.parametrize("link_field", ["part_of", "proven_by"])
+def test_profile_rejects_dangling_links(link_field: str, load_fixture: Loader) -> None:
+    data = load_fixture("profile")
+    data["facts"][0][link_field] = "fact_missing" if link_field == "part_of" else ["fact_missing"]
+
+    with pytest.raises(ValidationError, match="fact_missing"):
+        Profile.model_validate(data)
+
+
+def test_vault_question_answer_matches_status() -> None:
+    with pytest.raises(ValidationError, match="answer"):
+        VaultQuestion(question="Which months?", context="CV line 151", status="answered")
+    with pytest.raises(ValidationError, match="answer"):
+        VaultQuestion(question="Which months?", context="CV line 151", answer="Jan to Dec")
+
+
+def test_profile_round_trips_through_json(load_fixture: Loader) -> None:
+    profile = Profile.model_validate(load_fixture("profile"))
+
+    assert Profile.model_validate_json(profile.model_dump_json()) == profile

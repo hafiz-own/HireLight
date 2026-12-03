@@ -1,0 +1,89 @@
+{
+  "additionalProperties": false,
+  "description": "Eligibility conditions that can rule the user out regardless of skills.",
+  "properties": {
+    "cities": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Cities",
+      "type": "array"
+    },
+    "deadline": {
+      "anyOf": [
+        {
+          "format": "date",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Deadline"
+    },
+    "degree": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Degree"
+    },
+    "min_years": {
+      "anyOf": [
+        {
+          "minimum": 0,
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Min Years"
+    },
+    "sponsorship_available": {
+      "anyOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Sponsorship Available"
+    },
+    "timezone_overlap": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Timezone Overlap"
+    },
+    "work_authorisation": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Work Authorisation"
+    }
+  },
+  "title": "Knockouts",
+  "type": "object"
+}

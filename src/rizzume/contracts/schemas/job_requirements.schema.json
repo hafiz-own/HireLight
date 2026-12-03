@@ -1,0 +1,141 @@
+{
+  "$defs": {
+    "Knockouts": {
+      "additionalProperties": false,
+      "description": "Eligibility conditions that can rule the user out regardless of skills.",
+      "properties": {
+        "cities": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Cities",
+          "type": "array"
+        },
+        "deadline": {
+          "anyOf": [
+            {
+              "format": "date",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Deadline"
+        },
+        "degree": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Degree"
+        },
+        "min_years": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Min Years"
+        },
+        "sponsorship_available": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Sponsorship Available"
+        },
+        "timezone_overlap": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Timezone Overlap"
+        },
+        "work_authorisation": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Work Authorisation"
+        }
+      },
+      "title": "Knockouts",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "What a job asks for, parsed from its description.",
+  "properties": {
+    "apply_method": {
+      "default": "unknown",
+      "enum": [
+        "email",
+        "ats_form",
+        "job_board",
+        "government",
+        "unknown"
+      ],
+      "title": "Apply Method",
+      "type": "string"
+    },
+    "job_id": {
+      "title": "Job Id",
+      "type": "string"
+    },
+    "knockouts": {
+      "$ref": "#/$defs/Knockouts"
+    },
+    "must_have": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Must Have",
+      "type": "array"
+    },
+    "nice_to_have": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Nice To Have",
+      "type": "array"
+    },
+    "schema_version": {
+      "const": 1,
+      "default": 1,
+      "title": "Schema Version",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "job_id"
+  ],
+  "title": "JobRequirements",
+  "type": "object"
+}

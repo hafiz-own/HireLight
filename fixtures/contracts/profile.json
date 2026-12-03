@@ -1,0 +1,1371 @@
+{
+  "schema_version": 1,
+  "user_id": "default",
+  "contact": {
+    "name": "Hafiz Own",
+    "email": "ownmustafvi92@gmail.com",
+    "phone": "+92 326 0706350",
+    "city": "Lahore",
+    "links": {
+      "linkedin": "https://linkedin.com/in/hafiz-own",
+      "github": "https://github.com/hafiz-own",
+      "portfolio": "https://own.pucitconnect.me/"
+    }
+  },
+  "facts": [
+    {
+      "schema_version": 1,
+      "id": "fact_edu01",
+      "kind": "education",
+      "text": "Bachelor of Computer Science at University of the Punjab - PUCIT, Lahore, Sep 2023 - Present, CGPA 3.71/4.00",
+      "details": {
+        "org": "University of the Punjab - PUCIT",
+        "degree": "Bachelor of Computer Science",
+        "location": "Lahore, Pakistan",
+        "dates": "Sep 2023 - Present",
+        "cgpa": "3.71/4.00"
+      },
+      "part_of": null,
+      "proven_by": [],
+      "evidence": [
+        {
+          "source_type": "cv",
+          "source_ref": "data/resume.tex",
+          "location": "line 127",
+          "quote": "{University of the Punjab - PUCIT}{Lahore, Pakistan} {Bachelor of Computer Science \\hfill CGPA: 3.71/4.00}{Sep, 2023 -- Present}"
+        }
+      ],
+      "status": "confirmed",
+      "proposed_by": "vault",
+      "created_at": "2026-12-04T00:00:00Z",
+      "updated_at": "2026-12-04T00:00:00Z"
+    },
+    {
+      "schema_version": 1,
+      "id": "fact_exp01",
+      "kind": "experience",
+      "text": "Teaching Assistant, Data Structures at Punjab University College of Information Technology (PUCIT), Lahore, Jan 2026 - Present",
+      "details": {
+        "role": "Teaching Assistant, Data Structures",
+        "org": "Punjab University College of Information Technology (PUCIT)",
+        "location": "Lahore, Pakistan",
+        "dates": "Jan 2026 - Present"
+      },
+      "part_of": null,
+      "proven_by": [],
+      "evidence": [
+        {
+          "source_type": "cv",
+          "source_ref": "data/resume.tex",
+          "location": "line 137",
+          "quote": "{Teaching Assistant, Data Structures}{Jan 2026 -- Present} {Punjab University College of Information Technology (PUCIT)}{Lahore, Pakistan}"
+        }
+      ],
+      "status": "confirmed",
+      "proposed_by": "vault",
+      "created_at": "2026-12-04T00:00:00Z",
+      "updated_at": "2026-12-04T00:00:00Z"
+    },
+    {
+      "schema_version": 1,
+      "id": "fact_exp01b1",
+      "kind": "experience",
+      "text": "Conducted lab sessions and mentored 100+ students in implementing and debugging core data structures, providing technical feedback to strengthen problem-solving skills.",
+      "details": {},
+      "part_of": "fact_exp01",
+      "proven_by": [],
+      "evidence": [
+        {
+          "source_type": "cv",
+          "source_ref": "data/resume.tex",
+          "location": "line 140",
+          "quote": "\\resumeItem{Conducted lab sessions and mentored 100+ students in implementing and debugging core data structures, providing technical feedback to strengthen problem-solving skills.}"
+        }
+      ],
+      "status": "confirmed",
+      "proposed_by": "vault",
+      "created_at": "2026-12-04T00:00:00Z",
+      "updated_at": "2026-12-04T00:00:00Z"
+    },
+    {
+      "schema_version": 1,
+      "id": "fact_exp02",
+      "kind": "experience",
+      "text": "Teaching Assistant, Discrete Structures at Punjab University College of Information Technology (PUCIT), Lahore, Nov 2024 - March 2025",
+      "details": {
+        "role": "Teaching Assistant, Discrete Structures",
+        "org": "Punjab University College of Information Technology (PUCIT)",
+        "location": "Lahore, Pakistan",
+        "dates": "Nov 2024 - March 2025"
+      },
+      "part_of": null,
+      "proven_by": [],
+      "evidence": [
+        {
+          "source_type": "cv",
+          "source_ref": "data/resume.tex",
+          "location": "line 144",
+          "quote": "{Teaching Assistant, Discrete Structures}{Nov 2024 -- March 2025} {Punjab University College of Information Technology (PUCIT)}{Lahore, Pakistan}"
+        }
+      ],
+      "status": "confirmed",
+      "proposed_by": "vault",
+      "created_at": "2026-12-04T00:00:00Z",
+      "updated_at": "2026-12-04T00:00:00Z"
+    },
+    {
+      "schema_version": 1,
+      "id": "fact_exp02b1",
+      "kind": "experience",
+      "text": "Assisted students in logic and graph theory while grading assignments and guiding mathematical reasoning for computing problems.",
+      "details": {},
+      "part_of": "fact_exp02",
+      "proven_by": [],
+      "evidence": [
+        {
+          "source_type": "cv",
+          "source_ref": "data/resume.tex",
+          "location": "line 147",
+          "quote": "\\resumeItem{Assisted students in logic and graph theory while grading assignments and guiding mathematical reasoning for computing problems.}"
+        }
+      ],
+      "status": "confirmed",
+      "proposed_by": "vault",
+      "created_at": "2026-12-04T00:00:00Z",
+      "updated_at": "2026-12-04T00:00:00Z"
+    },
+    {
+      "schema_version": 1,
+      "id": "fact_exp03",
+      "kind": "experience",
+      "text": "Computer Science Instructor at Al-Hadi Group of Schools and Academies, Lahore, 2024 - 2025",
+      "details": {
+        "role": "Computer Science Instructor",
+        "org": "Al-Hadi Group of Schools and Academies",
+        "location": "Lahore, Pakistan",
+        "dates": "2024 - 2025"
+      },
+      "part_of": null,
+      "proven_by": [],
+      "evidence": [
+        {
+          "source_type": "cv",
+          "source_ref": "data/resume.tex",
+          "location": "line 151",
+          "quote": "{Computer Science Instructor}{2024 -- 2025} {Al-Hadi Group of Schools and Academies}{Lahore, Pakistan}"
+        }
+      ],
+      "status": "confirmed",
+      "proposed_by": "vault",
+      "created_at": "2026-12-04T00:00:00Z",
+      "updated_at": "2026-12-04T00:00:00Z"
+    },
+    {
+      "schema_version": 1,
+      "id": "fact_exp03b1",
+      "kind": "experience",
+      "text": "Taught programming fundamentals and problem-solving to matric students through structured lessons and hands-on exercises.",
+      "details": {},
+      "part_of": "fact_exp03",
+      "proven_by": [],
+      "evidence": [
+        {
+          "source_type": "cv",
+          "source_ref": "data/resume.tex",
+          "location": "line 154",
+          "quote": "\\resumeItem{Taught programming fundamentals and problem-solving to matric students through structured lessons and hands-on exercises.}"
+        }
+      ],
+      "status": "confirmed",
+      "proposed_by": "vault",
+      "created_at": "2026-12-04T00:00:00Z",
+      "updated_at": "2026-12-04T00:00:00Z"
+    },
+    {
+      "schema_version": 1,
+      "id": "fact_proj01",
+      "kind": "project",
+      "text": "Text to Scene Generator project built with Python, LangChain, FastAPI, MySql, Gemini, JS",
+      "details": {
+        "name": "Text to Scene Generator",
+        "tech": "Python, LangChain, FastAPI, MySql, Gemini, JS",
+        "link": "https://github.com/hafiz-own/story_scene"
+      },
+      "part_of": null,
+      "proven_by": [],
+      "evidence": [
+        {
+          "source_type": "cv",
+          "source_ref": "data/resume.tex",
+          "location": "line 163",
+          "quote": "{\\textbf{\\href{https://github.com/hafiz-own/story_scene}{Text to Scene Generator}} $|$ \\emph{Python, LangChain, FastAPI, MySql, Gemini, JS}}{}"
+        }
+      ],
+      "status": "confirmed",
+      "proposed_by": "vault",
+      "created_at": "2026-12-04T00:00:00Z",
+      "updated_at": "2026-12-04T00:00:00Z"
+    },
+    {
+      "schema_version": 1,
+      "id": "fact_proj01b1",
+      "kind": "project",
+      "text": "Developed an AI-powered system that converts story text into visual scenes using a multi-stage LLM pipeline.",
+      "details": {},
+      "part_of": "fact_proj01",
+      "proven_by": [],
+      "evidence": [
+        {
+          "source_type": "cv",
+          "source_ref": "data/resume.tex",
+          "location": "line 165",
+          "quote": "\\resumeItem{Developed an AI-powered system that converts story text into visual scenes using a multi-stage LLM pipeline.}"
+        }
+      ],
+      "status": "confirmed",
+      "proposed_by": "vault",
+      "created_at": "2026-12-04T00:00:00Z",
+      "updated_at": "2026-12-04T00:00:00Z"
+    },
+    {
+      "schema_version": 1,
+      "id": "fact_proj01b2",
+      "kind": "project",
+      "text": "Designed prompt-engineering and scene segmentation workflows for consistent text-to-image generation.",
+      "details": {},
+      "part_of": "fact_proj01",
+      "proven_by": [],
+      "evidence": [
+        {
+          "source_type": "cv",
+          "source_ref": "data/resume.tex",
+          "location": "line 166",
+          "quote": "\\resumeItem{Designed prompt-engineering and scene segmentation workflows for consistent text-to-image generation.}"
+        }
+      ],
+      "status": "confirmed",
+      "proposed_by": "vault",
+      "created_at": "2026-12-04T00:00:00Z",
+      "updated_at": "2026-12-04T00:00:00Z"
+    },
+    {
+      "schema_version": 1,
+      "id": "fact_proj01b3",
+      "kind": "project",
+      "text": "Built backend APIs and a responsive web interface to process user input and manage generated outputs stored in MySQL with the help of LangChain Orchestration.",
+      "details": {},
+      "part_of": "fact_proj01",
+      "proven_by": [],
+      "evidence": [
+        {
+          "source_type": "cv",
+          "source_ref": "data/resume.tex",
+          "location": "line 167",
+          "quote": "\\resumeItem{Built backend APIs and a responsive web interface to process user input and manage generated outputs stored in MySQL with the help of LangChain Orchestration.}"
+        }
+      ],
+      "status": "confirmed",
+      "proposed_by": "vault",
+      "created_at": "2026-12-04T00:00:00Z",
+      "updated_at": "2026-12-04T00:00:00Z"
+    },
+    {
+      "schema_version": 1,
+      "id": "fact_proj02",
+      "kind": "project",
+      "text": "Space Invaders project built with C++, Raylib, OOP",
+      "details": {
+        "name": "Space Invaders",
+        "tech": "C++, Raylib, OOP",
+        "link": "https://github.com/hafiz-own/space_invaders"
+      },
+      "part_of": null,
+      "proven_by": [],
+      "evidence": [
+        {
+          "source_type": "cv",
+          "source_ref": "data/resume.tex",
+          "location": "line 171",
+          "quote": "{\\textbf{\\href{https://github.com/hafiz-own/space_invaders}{Space Invaders}} $|$ \\emph{C++, Raylib, OOP}}{}"
+        }
+      ],
+      "status": "confirmed",
+      "proposed_by": "vault",
+      "created_at": "2026-12-04T00:00:00Z",
+      "updated_at": "2026-12-04T00:00:00Z"
+    },
+    {
+      "schema_version": 1,
+      "id": "fact_proj02b1",
+      "kind": "project",
+      "text": "Built a 2D arcade-style shooter in C++ using Raylib with a game loop and modular entity management.",
+      "details": {},
+      "part_of": "fact_proj02",
+      "proven_by": [],
+      "evidence": [
+        {
+          "source_type": "cv",
+          "source_ref": "data/resume.tex",
+          "location": "line 173",
+          "quote": "\\resumeItem{Built a 2D arcade-style shooter in C++ using Raylib with a game loop and modular entity management.}"
+        }
+      ],
+      "status": "confirmed",
+      "proposed_by": "vault",
+      "created_at": "2026-12-04T00:00:00Z",
+      "updated_at": "2026-12-04T00:00:00Z"
+    },
+    {
+      "schema_version": 1,
+      "id": "fact_proj02b2",
+      "kind": "project",
+      "text": "Implemented collision detection, enemy spawning, and real-time player state handling for cross-platform gameplay.",
+      "details": {},
+      "part_of": "fact_proj02",
+      "proven_by": [],
+      "evidence": [
+        {
+          "source_type": "cv",
+          "source_ref": "data/resume.tex",
+          "location": "line 174",
+          "quote": "\\resumeItem{Implemented collision detection, enemy spawning, and real-time player state handling for cross-platform gameplay.}"
+        }
+      ],
+      "status": "confirmed",
+      "proposed_by": "vault",
+      "created_at": "2026-12-04T00:00:00Z",
+      "updated_at": "2026-12-04T00:00:00Z"
+    },
+    {
+      "schema_version": 1,
+      "id": "fact_proj03",
+      "kind": "project",
+      "text": "Dots and Boxes project built with Python, pygame",
+      "details": {
+        "name": "Dots and Boxes",
+        "tech": "Python, pygame",
+        "link": "https://github.com/hafiz-own/Dots_and_Boxes"
+      },
+      "part_of": null,
+      "proven_by": [],
+      "evidence": [
+        {
+          "source_type": "cv",
+          "source_ref": "data/resume.tex",
+          "location": "line 178",
+          "quote": "{\\textbf{\\href{https://github.com/hafiz-own/Dots_and_Boxes}{Dots and Boxes}} $|$ \\emph{Python, pygame}}{}"
+        }
+      ],
+      "status": "confirmed",
+      "proposed_by": "vault",
+      "created_at": "2026-12-04T00:00:00Z",
+      "updated_at": "2026-12-04T00:00:00Z"
+    },
+    {
+      "schema_version": 1,
+      "id": "fact_proj03b1",
+      "kind": "project",
+      "text": "Developed a Python-based strategy game with modular architecture separating GUI, game rules, and AI logic.",
+      "details": {},
+      "part_of": "fact_proj03",
+      "proven_by": [],
+      "evidence": [
+        {
+          "source_type": "cv",
+          "source_ref": "data/resume.tex",
+          "location": "line 180",
+          "quote": "\\resumeItem{Developed a Python-based strategy game with modular architecture separating GUI, game rules, and AI logic.}"
+        }
+      ],
+      "status": "confirmed",
+      "proposed_by": "vault",
+      "created_at": "2026-12-04T00:00:00Z",
+      "updated_at": "2026-12-04T00:00:00Z"
+    },
+    {
+      "schema_version": 1,
+      "id": "fact_proj03b2",
+      "kind": "project",
+      "text": "Implemented a heuristic-based AI opponent and packaged the game as a standalone Linux executable.",
+      "details": {},
+      "part_of": "fact_proj03",
+      "proven_by": [],
+      "evidence": [
+        {
+          "source_type": "cv",
+          "source_ref": "data/resume.tex",
+          "location": "line 181",
+          "quote": "\\resumeItem{Implemented a heuristic-based AI opponent and packaged the game as a standalone Linux executable.}"
+        }
+      ],
+      "status": "confirmed",
+      "proposed_by": "vault",
+      "created_at": "2026-12-04T00:00:00Z",
+      "updated_at": "2026-12-04T00:00:00Z"
+    },
+    {
+      "schema_version": 1,
+      "id": "fact_proj04",
+      "kind": "project",
+      "text": "Inventory Management System project built with SQL, Relational Database Design, ER Modeling",
+      "details": {
+        "name": "Inventory Management System",
+        "tech": "SQL, Relational Database Design, ER Modeling"
+      },
+      "part_of": null,
+      "proven_by": [],
+      "evidence": [
+        {
+          "source_type": "cv",
+          "source_ref": "data/resume.tex",
+          "location": "line 185",
+          "quote": "{\\textbf{Inventory Management System} $|$ \\emph{SQL, Relational Database Design, ER Modeling}}{}"
+        }
+      ],
+      "status": "confirmed",
+      "proposed_by": "vault",
+      "created_at": "2026-12-04T00:00:00Z",
+      "updated_at": "2026-12-04T00:00:00Z"
+    },
+    {
+      "schema_version": 1,
+      "id": "fact_proj04b1",
+      "kind": "project",
+      "text": "Designed normalized relational database schema modeling products, suppliers, customers, invoices, and payments.",
+      "details": {},
+      "part_of": "fact_proj04",
+      "proven_by": [],
+      "evidence": [
+        {
+          "source_type": "cv",
+          "source_ref": "data/resume.tex",
+          "location": "line 187",
+          "quote": "\\resumeItem{Designed normalized relational database schema modeling products, suppliers, customers, invoices, and payments.}"
+        }
+      ],
+      "status": "confirmed",
+      "proposed_by": "vault",
+      "created_at": "2026-12-04T00:00:00Z",
+      "updated_at": "2026-12-04T00:00:00Z"
+    },
+    {
+      "schema_version": 1,
+      "id": "fact_proj04b2",
+      "kind": "project",
+      "text": "Implemented inventory tracking logic and optimized SQL queries to ensure data integrity and efficient business operations.",
+      "details": {},
+      "part_of": "fact_proj04",
+      "proven_by": [],
+      "evidence": [
+        {
+          "source_type": "cv",
+          "source_ref": "data/resume.tex",
+          "location": "line 188",
+          "quote": "\\resumeItem{Implemented inventory tracking logic and optimized SQL queries to ensure data integrity and efficient business operations.}"
+        }
+      ],
+      "status": "confirmed",
+      "proposed_by": "vault",
+      "created_at": "2026-12-04T00:00:00Z",
+      "updated_at": "2026-12-04T00:00:00Z"
+    },
+    {
+      "schema_version": 1,
+      "id": "fact_skill_python",
+      "kind": "skill",
+      "text": "Python",
+      "details": {
+        "group": "Programming Languages"
+      },
+      "part_of": null,
+      "proven_by": [
+        "fact_proj01",
+        "fact_proj03"
+      ],
+      "evidence": [
+        {
+          "source_type": "cv",
+          "source_ref": "data/resume.tex",
+          "location": "line 199",
+          "quote": "\\textbf{Programming Languages}{: Python, C/C++, Java, Kotlin, JavaScript} \\\\"
+        }
+      ],
+      "status": "confirmed",
+      "proposed_by": "vault",
+      "created_at": "2026-12-04T00:00:00Z",
+      "updated_at": "2026-12-04T00:00:00Z"
+    },
+    {
+      "schema_version": 1,
+      "id": "fact_skill_c_c",
+      "kind": "skill",
+      "text": "C/C++",
+      "details": {
+        "group": "Programming Languages"
+      },
+      "part_of": null,
+      "proven_by": [
+        "fact_proj02"
+      ],
+      "evidence": [
+        {
+          "source_type": "cv",
+          "source_ref": "data/resume.tex",
+          "location": "line 199",
+          "quote": "\\textbf{Programming Languages}{: Python, C/C++, Java, Kotlin, JavaScript} \\\\"
+        }
+      ],
+      "status": "confirmed",
+      "proposed_by": "vault",
+      "created_at": "2026-12-04T00:00:00Z",
+      "updated_at": "2026-12-04T00:00:00Z"
+    },
+    {
+      "schema_version": 1,
+      "id": "fact_skill_java",
+      "kind": "skill",
+      "text": "Java",
+      "details": {
+        "group": "Programming Languages"
+      },
+      "part_of": null,
+      "proven_by": [],
+      "evidence": [
+        {
+          "source_type": "cv",
+          "source_ref": "data/resume.tex",
+          "location": "line 199",
+          "quote": "\\textbf{Programming Languages}{: Python, C/C++, Java, Kotlin, JavaScript} \\\\"
+        }
+      ],
+      "status": "confirmed",
+      "proposed_by": "vault",
+      "created_at": "2026-12-04T00:00:00Z",
+      "updated_at": "2026-12-04T00:00:00Z"
+    },
+    {
+      "schema_version": 1,
+      "id": "fact_skill_kotlin",
+      "kind": "skill",
+      "text": "Kotlin",
+      "details": {
+        "group": "Programming Languages"
+      },
+      "part_of": null,
+      "proven_by": [],
+      "evidence": [
+        {
+          "source_type": "cv",
+          "source_ref": "data/resume.tex",
+          "location": "line 199",
+          "quote": "\\textbf{Programming Languages}{: Python, C/C++, Java, Kotlin, JavaScript} \\\\"
+        }
+      ],
+      "status": "confirmed",
+      "proposed_by": "vault",
+      "created_at": "2026-12-04T00:00:00Z",
+      "updated_at": "2026-12-04T00:00:00Z"
+    },
+    {
+      "schema_version": 1,
+      "id": "fact_skill_javascript",
+      "kind": "skill",
+      "text": "JavaScript",
+      "details": {
+        "group": "Programming Languages"
+      },
+      "part_of": null,
+      "proven_by": [
+        "fact_proj01"
+      ],
+      "evidence": [
+        {
+          "source_type": "cv",
+          "source_ref": "data/resume.tex",
+          "location": "line 199",
+          "quote": "\\textbf{Programming Languages}{: Python, C/C++, Java, Kotlin, JavaScript} \\\\"
+        }
+      ],
+      "status": "confirmed",
+      "proposed_by": "vault",
+      "created_at": "2026-12-04T00:00:00Z",
+      "updated_at": "2026-12-04T00:00:00Z"
+    },
+    {
+      "schema_version": 1,
+      "id": "fact_skill_fastapi",
+      "kind": "skill",
+      "text": "FastAPI",
+      "details": {
+        "group": "Frameworks & Web"
+      },
+      "part_of": null,
+      "proven_by": [
+        "fact_proj01"
+      ],
+      "evidence": [
+        {
+          "source_type": "cv",
+          "source_ref": "data/resume.tex",
+          "location": "line 200",
+          "quote": "\\textbf{Frameworks \\& Web}{: FastAPI, Spring Boot, Express.js, Node.js, REST APIs, HTML/CSS} \\\\"
+        }
+      ],
+      "status": "confirmed",
+      "proposed_by": "vault",
+      "created_at": "2026-12-04T00:00:00Z",
+      "updated_at": "2026-12-04T00:00:00Z"
+    },
+    {
+      "schema_version": 1,
+      "id": "fact_skill_spring_boot",
+      "kind": "skill",
+      "text": "Spring Boot",
+      "details": {
+        "group": "Frameworks & Web"
+      },
+      "part_of": null,
+      "proven_by": [],
+      "evidence": [
+        {
+          "source_type": "cv",
+          "source_ref": "data/resume.tex",
+          "location": "line 200",
+          "quote": "\\textbf{Frameworks \\& Web}{: FastAPI, Spring Boot, Express.js, Node.js, REST APIs, HTML/CSS} \\\\"
+        }
+      ],
+      "status": "confirmed",
+      "proposed_by": "vault",
+      "created_at": "2026-12-04T00:00:00Z",
+      "updated_at": "2026-12-04T00:00:00Z"
+    },
+    {
+      "schema_version": 1,
+      "id": "fact_skill_express_js",
+      "kind": "skill",
+      "text": "Express.js",
+      "details": {
+        "group": "Frameworks & Web"
+      },
+      "part_of": null,
+      "proven_by": [],
+      "evidence": [
+        {
+          "source_type": "cv",
+          "source_ref": "data/resume.tex",
+          "location": "line 200",
+          "quote": "\\textbf{Frameworks \\& Web}{: FastAPI, Spring Boot, Express.js, Node.js, REST APIs, HTML/CSS} \\\\"
+        }
+      ],
+      "status": "confirmed",
+      "proposed_by": "vault",
+      "created_at": "2026-12-04T00:00:00Z",
+      "updated_at": "2026-12-04T00:00:00Z"
+    },
+    {
+      "schema_version": 1,
+      "id": "fact_skill_node_js",
+      "kind": "skill",
+      "text": "Node.js",
+      "details": {
+        "group": "Frameworks & Web"
+      },
+      "part_of": null,
+      "proven_by": [],
+      "evidence": [
+        {
+          "source_type": "cv",
+          "source_ref": "data/resume.tex",
+          "location": "line 200",
+          "quote": "\\textbf{Frameworks \\& Web}{: FastAPI, Spring Boot, Express.js, Node.js, REST APIs, HTML/CSS} \\\\"
+        }
+      ],
+      "status": "confirmed",
+      "proposed_by": "vault",
+      "created_at": "2026-12-04T00:00:00Z",
+      "updated_at": "2026-12-04T00:00:00Z"
+    },
+    {
+      "schema_version": 1,
+      "id": "fact_skill_rest_apis",
+      "kind": "skill",
+      "text": "REST APIs",
+      "details": {
+        "group": "Frameworks & Web"
+      },
+      "part_of": null,
+      "proven_by": [
+        "fact_proj01"
+      ],
+      "evidence": [
+        {
+          "source_type": "cv",
+          "source_ref": "data/resume.tex",
+          "location": "line 200",
+          "quote": "\\textbf{Frameworks \\& Web}{: FastAPI, Spring Boot, Express.js, Node.js, REST APIs, HTML/CSS} \\\\"
+        }
+      ],
+      "status": "confirmed",
+      "proposed_by": "vault",
+      "created_at": "2026-12-04T00:00:00Z",
+      "updated_at": "2026-12-04T00:00:00Z"
+    },
+    {
+      "schema_version": 1,
+      "id": "fact_skill_html_css",
+      "kind": "skill",
+      "text": "HTML/CSS",
+      "details": {
+        "group": "Frameworks & Web"
+      },
+      "part_of": null,
+      "proven_by": [],
+      "evidence": [
+        {
+          "source_type": "cv",
+          "source_ref": "data/resume.tex",
+          "location": "line 200",
+          "quote": "\\textbf{Frameworks \\& Web}{: FastAPI, Spring Boot, Express.js, Node.js, REST APIs, HTML/CSS} \\\\"
+        }
+      ],
+      "status": "confirmed",
+      "proposed_by": "vault",
+      "created_at": "2026-12-04T00:00:00Z",
+      "updated_at": "2026-12-04T00:00:00Z"
+    },
+    {
+      "schema_version": 1,
+      "id": "fact_skill_mysql",
+      "kind": "skill",
+      "text": "MySQL",
+      "details": {
+        "group": "Databases"
+      },
+      "part_of": null,
+      "proven_by": [
+        "fact_proj01"
+      ],
+      "evidence": [
+        {
+          "source_type": "cv",
+          "source_ref": "data/resume.tex",
+          "location": "line 201",
+          "quote": "\\textbf{Databases}{: MySQL, MariaDB, Oracle, SQL, PL/SQL, MongoDB} \\\\"
+        }
+      ],
+      "status": "confirmed",
+      "proposed_by": "vault",
+      "created_at": "2026-12-04T00:00:00Z",
+      "updated_at": "2026-12-04T00:00:00Z"
+    },
+    {
+      "schema_version": 1,
+      "id": "fact_skill_mariadb",
+      "kind": "skill",
+      "text": "MariaDB",
+      "details": {
+        "group": "Databases"
+      },
+      "part_of": null,
+      "proven_by": [],
+      "evidence": [
+        {
+          "source_type": "cv",
+          "source_ref": "data/resume.tex",
+          "location": "line 201",
+          "quote": "\\textbf{Databases}{: MySQL, MariaDB, Oracle, SQL, PL/SQL, MongoDB} \\\\"
+        }
+      ],
+      "status": "confirmed",
+      "proposed_by": "vault",
+      "created_at": "2026-12-04T00:00:00Z",
+      "updated_at": "2026-12-04T00:00:00Z"
+    },
+    {
+      "schema_version": 1,
+      "id": "fact_skill_oracle",
+      "kind": "skill",
+      "text": "Oracle",
+      "details": {
+        "group": "Databases"
+      },
+      "part_of": null,
+      "proven_by": [],
+      "evidence": [
+        {
+          "source_type": "cv",
+          "source_ref": "data/resume.tex",
+          "location": "line 201",
+          "quote": "\\textbf{Databases}{: MySQL, MariaDB, Oracle, SQL, PL/SQL, MongoDB} \\\\"
+        }
+      ],
+      "status": "confirmed",
+      "proposed_by": "vault",
+      "created_at": "2026-12-04T00:00:00Z",
+      "updated_at": "2026-12-04T00:00:00Z"
+    },
+    {
+      "schema_version": 1,
+      "id": "fact_skill_sql",
+      "kind": "skill",
+      "text": "SQL",
+      "details": {
+        "group": "Databases"
+      },
+      "part_of": null,
+      "proven_by": [
+        "fact_proj04"
+      ],
+      "evidence": [
+        {
+          "source_type": "cv",
+          "source_ref": "data/resume.tex",
+          "location": "line 201",
+          "quote": "\\textbf{Databases}{: MySQL, MariaDB, Oracle, SQL, PL/SQL, MongoDB} \\\\"
+        }
+      ],
+      "status": "confirmed",
+      "proposed_by": "vault",
+      "created_at": "2026-12-04T00:00:00Z",
+      "updated_at": "2026-12-04T00:00:00Z"
+    },
+    {
+      "schema_version": 1,
+      "id": "fact_skill_pl_sql",
+      "kind": "skill",
+      "text": "PL/SQL",
+      "details": {
+        "group": "Databases"
+      },
+      "part_of": null,
+      "proven_by": [],
+      "evidence": [
+        {
+          "source_type": "cv",
+          "source_ref": "data/resume.tex",
+          "location": "line 201",
+          "quote": "\\textbf{Databases}{: MySQL, MariaDB, Oracle, SQL, PL/SQL, MongoDB} \\\\"
+        }
+      ],
+      "status": "confirmed",
+      "proposed_by": "vault",
+      "created_at": "2026-12-04T00:00:00Z",
+      "updated_at": "2026-12-04T00:00:00Z"
+    },
+    {
+      "schema_version": 1,
+      "id": "fact_skill_mongodb",
+      "kind": "skill",
+      "text": "MongoDB",
+      "details": {
+        "group": "Databases"
+      },
+      "part_of": null,
+      "proven_by": [],
+      "evidence": [
+        {
+          "source_type": "cv",
+          "source_ref": "data/resume.tex",
+          "location": "line 201",
+          "quote": "\\textbf{Databases}{: MySQL, MariaDB, Oracle, SQL, PL/SQL, MongoDB} \\\\"
+        }
+      ],
+      "status": "confirmed",
+      "proposed_by": "vault",
+      "created_at": "2026-12-04T00:00:00Z",
+      "updated_at": "2026-12-04T00:00:00Z"
+    },
+    {
+      "schema_version": 1,
+      "id": "fact_skill_git",
+      "kind": "skill",
+      "text": "Git",
+      "details": {
+        "group": "Tools & Platforms"
+      },
+      "part_of": null,
+      "proven_by": [],
+      "evidence": [
+        {
+          "source_type": "cv",
+          "source_ref": "data/resume.tex",
+          "location": "line 202",
+          "quote": "\\textbf{Tools \\& Platforms}{: Git, Docker, Linux (CLI/Bash), VS Code, IntelliJ, PyCharm, WebStorm} \\\\"
+        }
+      ],
+      "status": "confirmed",
+      "proposed_by": "vault",
+      "created_at": "2026-12-04T00:00:00Z",
+      "updated_at": "2026-12-04T00:00:00Z"
+    },
+    {
+      "schema_version": 1,
+      "id": "fact_skill_docker",
+      "kind": "skill",
+      "text": "Docker",
+      "details": {
+        "group": "Tools & Platforms"
+      },
+      "part_of": null,
+      "proven_by": [],
+      "evidence": [
+        {
+          "source_type": "cv",
+          "source_ref": "data/resume.tex",
+          "location": "line 202",
+          "quote": "\\textbf{Tools \\& Platforms}{: Git, Docker, Linux (CLI/Bash), VS Code, IntelliJ, PyCharm, WebStorm} \\\\"
+        }
+      ],
+      "status": "confirmed",
+      "proposed_by": "vault",
+      "created_at": "2026-12-04T00:00:00Z",
+      "updated_at": "2026-12-04T00:00:00Z"
+    },
+    {
+      "schema_version": 1,
+      "id": "fact_skill_linux_cli_bash",
+      "kind": "skill",
+      "text": "Linux (CLI/Bash)",
+      "details": {
+        "group": "Tools & Platforms"
+      },
+      "part_of": null,
+      "proven_by": [],
+      "evidence": [
+        {
+          "source_type": "cv",
+          "source_ref": "data/resume.tex",
+          "location": "line 202",
+          "quote": "\\textbf{Tools \\& Platforms}{: Git, Docker, Linux (CLI/Bash), VS Code, IntelliJ, PyCharm, WebStorm} \\\\"
+        }
+      ],
+      "status": "confirmed",
+      "proposed_by": "vault",
+      "created_at": "2026-12-04T00:00:00Z",
+      "updated_at": "2026-12-04T00:00:00Z"
+    },
+    {
+      "schema_version": 1,
+      "id": "fact_skill_vs_code",
+      "kind": "skill",
+      "text": "VS Code",
+      "details": {
+        "group": "Tools & Platforms"
+      },
+      "part_of": null,
+      "proven_by": [],
+      "evidence": [
+        {
+          "source_type": "cv",
+          "source_ref": "data/resume.tex",
+          "location": "line 202",
+          "quote": "\\textbf{Tools \\& Platforms}{: Git, Docker, Linux (CLI/Bash), VS Code, IntelliJ, PyCharm, WebStorm} \\\\"
+        }
+      ],
+      "status": "confirmed",
+      "proposed_by": "vault",
+      "created_at": "2026-12-04T00:00:00Z",
+      "updated_at": "2026-12-04T00:00:00Z"
+    },
+    {
+      "schema_version": 1,
+      "id": "fact_skill_intellij",
+      "kind": "skill",
+      "text": "IntelliJ",
+      "details": {
+        "group": "Tools & Platforms"
+      },
+      "part_of": null,
+      "proven_by": [],
+      "evidence": [
+        {
+          "source_type": "cv",
+          "source_ref": "data/resume.tex",
+          "location": "line 202",
+          "quote": "\\textbf{Tools \\& Platforms}{: Git, Docker, Linux (CLI/Bash), VS Code, IntelliJ, PyCharm, WebStorm} \\\\"
+        }
+      ],
+      "status": "confirmed",
+      "proposed_by": "vault",
+      "created_at": "2026-12-04T00:00:00Z",
+      "updated_at": "2026-12-04T00:00:00Z"
+    },
+    {
+      "schema_version": 1,
+      "id": "fact_skill_pycharm",
+      "kind": "skill",
+      "text": "PyCharm",
+      "details": {
+        "group": "Tools & Platforms"
+      },
+      "part_of": null,
+      "proven_by": [],
+      "evidence": [
+        {
+          "source_type": "cv",
+          "source_ref": "data/resume.tex",
+          "location": "line 202",
+          "quote": "\\textbf{Tools \\& Platforms}{: Git, Docker, Linux (CLI/Bash), VS Code, IntelliJ, PyCharm, WebStorm} \\\\"
+        }
+      ],
+      "status": "confirmed",
+      "proposed_by": "vault",
+      "created_at": "2026-12-04T00:00:00Z",
+      "updated_at": "2026-12-04T00:00:00Z"
+    },
+    {
+      "schema_version": 1,
+      "id": "fact_skill_webstorm",
+      "kind": "skill",
+      "text": "WebStorm",
+      "details": {
+        "group": "Tools & Platforms"
+      },
+      "part_of": null,
+      "proven_by": [],
+      "evidence": [
+        {
+          "source_type": "cv",
+          "source_ref": "data/resume.tex",
+          "location": "line 202",
+          "quote": "\\textbf{Tools \\& Platforms}{: Git, Docker, Linux (CLI/Bash), VS Code, IntelliJ, PyCharm, WebStorm} \\\\"
+        }
+      ],
+      "status": "confirmed",
+      "proposed_by": "vault",
+      "created_at": "2026-12-04T00:00:00Z",
+      "updated_at": "2026-12-04T00:00:00Z"
+    },
+    {
+      "schema_version": 1,
+      "id": "fact_skill_data_structures_algorithms",
+      "kind": "skill",
+      "text": "Data Structures & Algorithms",
+      "details": {
+        "group": "Core Concepts"
+      },
+      "part_of": null,
+      "proven_by": [
+        "fact_exp01"
+      ],
+      "evidence": [
+        {
+          "source_type": "cv",
+          "source_ref": "data/resume.tex",
+          "location": "line 203",
+          "quote": "\\textbf{Core Concepts}{: Data Structures \\& Algorithms, OOP, Database Systems, Operating Systems, Cybersecurity Concepts} \\\\"
+        }
+      ],
+      "status": "confirmed",
+      "proposed_by": "vault",
+      "created_at": "2026-12-04T00:00:00Z",
+      "updated_at": "2026-12-04T00:00:00Z"
+    },
+    {
+      "schema_version": 1,
+      "id": "fact_skill_oop",
+      "kind": "skill",
+      "text": "OOP",
+      "details": {
+        "group": "Core Concepts"
+      },
+      "part_of": null,
+      "proven_by": [
+        "fact_proj02"
+      ],
+      "evidence": [
+        {
+          "source_type": "cv",
+          "source_ref": "data/resume.tex",
+          "location": "line 203",
+          "quote": "\\textbf{Core Concepts}{: Data Structures \\& Algorithms, OOP, Database Systems, Operating Systems, Cybersecurity Concepts} \\\\"
+        }
+      ],
+      "status": "confirmed",
+      "proposed_by": "vault",
+      "created_at": "2026-12-04T00:00:00Z",
+      "updated_at": "2026-12-04T00:00:00Z"
+    },
+    {
+      "schema_version": 1,
+      "id": "fact_skill_database_systems",
+      "kind": "skill",
+      "text": "Database Systems",
+      "details": {
+        "group": "Core Concepts"
+      },
+      "part_of": null,
+      "proven_by": [
+        "fact_proj04"
+      ],
+      "evidence": [
+        {
+          "source_type": "cv",
+          "source_ref": "data/resume.tex",
+          "location": "line 203",
+          "quote": "\\textbf{Core Concepts}{: Data Structures \\& Algorithms, OOP, Database Systems, Operating Systems, Cybersecurity Concepts} \\\\"
+        }
+      ],
+      "status": "confirmed",
+      "proposed_by": "vault",
+      "created_at": "2026-12-04T00:00:00Z",
+      "updated_at": "2026-12-04T00:00:00Z"
+    },
+    {
+      "schema_version": 1,
+      "id": "fact_skill_operating_systems",
+      "kind": "skill",
+      "text": "Operating Systems",
+      "details": {
+        "group": "Core Concepts"
+      },
+      "part_of": null,
+      "proven_by": [],
+      "evidence": [
+        {
+          "source_type": "cv",
+          "source_ref": "data/resume.tex",
+          "location": "line 203",
+          "quote": "\\textbf{Core Concepts}{: Data Structures \\& Algorithms, OOP, Database Systems, Operating Systems, Cybersecurity Concepts} \\\\"
+        }
+      ],
+      "status": "confirmed",
+      "proposed_by": "vault",
+      "created_at": "2026-12-04T00:00:00Z",
+      "updated_at": "2026-12-04T00:00:00Z"
+    },
+    {
+      "schema_version": 1,
+      "id": "fact_skill_cybersecurity_concepts",
+      "kind": "skill",
+      "text": "Cybersecurity Concepts",
+      "details": {
+        "group": "Core Concepts"
+      },
+      "part_of": null,
+      "proven_by": [],
+      "evidence": [
+        {
+          "source_type": "cv",
+          "source_ref": "data/resume.tex",
+          "location": "line 203",
+          "quote": "\\textbf{Core Concepts}{: Data Structures \\& Algorithms, OOP, Database Systems, Operating Systems, Cybersecurity Concepts} \\\\"
+        }
+      ],
+      "status": "confirmed",
+      "proposed_by": "vault",
+      "created_at": "2026-12-04T00:00:00Z",
+      "updated_at": "2026-12-04T00:00:00Z"
+    },
+    {
+      "schema_version": 1,
+      "id": "fact_skill_problem_solving",
+      "kind": "skill",
+      "text": "Problem Solving",
+      "details": {
+        "group": "Soft Skills"
+      },
+      "part_of": null,
+      "proven_by": [],
+      "evidence": [
+        {
+          "source_type": "cv",
+          "source_ref": "data/resume.tex",
+          "location": "line 204",
+          "quote": "\\textbf{Soft Skills}{:  Problem Solving, Technical Mentoring, Communication, Team Collaboration} \\\\"
+        }
+      ],
+      "status": "confirmed",
+      "proposed_by": "vault",
+      "created_at": "2026-12-04T00:00:00Z",
+      "updated_at": "2026-12-04T00:00:00Z"
+    },
+    {
+      "schema_version": 1,
+      "id": "fact_skill_technical_mentoring",
+      "kind": "skill",
+      "text": "Technical Mentoring",
+      "details": {
+        "group": "Soft Skills"
+      },
+      "part_of": null,
+      "proven_by": [
+        "fact_exp01"
+      ],
+      "evidence": [
+        {
+          "source_type": "cv",
+          "source_ref": "data/resume.tex",
+          "location": "line 204",
+          "quote": "\\textbf{Soft Skills}{:  Problem Solving, Technical Mentoring, Communication, Team Collaboration} \\\\"
+        }
+      ],
+      "status": "confirmed",
+      "proposed_by": "vault",
+      "created_at": "2026-12-04T00:00:00Z",
+      "updated_at": "2026-12-04T00:00:00Z"
+    },
+    {
+      "schema_version": 1,
+      "id": "fact_skill_communication",
+      "kind": "skill",
+      "text": "Communication",
+      "details": {
+        "group": "Soft Skills"
+      },
+      "part_of": null,
+      "proven_by": [],
+      "evidence": [
+        {
+          "source_type": "cv",
+          "source_ref": "data/resume.tex",
+          "location": "line 204",
+          "quote": "\\textbf{Soft Skills}{:  Problem Solving, Technical Mentoring, Communication, Team Collaboration} \\\\"
+        }
+      ],
+      "status": "confirmed",
+      "proposed_by": "vault",
+      "created_at": "2026-12-04T00:00:00Z",
+      "updated_at": "2026-12-04T00:00:00Z"
+    },
+    {
+      "schema_version": 1,
+      "id": "fact_skill_team_collaboration",
+      "kind": "skill",
+      "text": "Team Collaboration",
+      "details": {
+        "group": "Soft Skills"
+      },
+      "part_of": null,
+      "proven_by": [],
+      "evidence": [
+        {
+          "source_type": "cv",
+          "source_ref": "data/resume.tex",
+          "location": "line 204",
+          "quote": "\\textbf{Soft Skills}{:  Problem Solving, Technical Mentoring, Communication, Team Collaboration} \\\\"
+        }
+      ],
+      "status": "confirmed",
+      "proposed_by": "vault",
+      "created_at": "2026-12-04T00:00:00Z",
+      "updated_at": "2026-12-04T00:00:00Z"
+    },
+    {
+      "schema_version": 1,
+      "id": "fact_other01",
+      "kind": "other",
+      "text": "Interests: exploring Linux systems, learning cybersecurity concepts, touch typing",
+      "details": {
+        "group": "Interests & hobbies"
+      },
+      "part_of": null,
+      "proven_by": [],
+      "evidence": [
+        {
+          "source_type": "cv",
+          "source_ref": "data/resume.tex",
+          "location": "line 205",
+          "quote": "\\textbf{Interests \\& hobbies}{: Exploring Linux System, Learning Cyber security concepts, Touch Typing.}"
+        }
+      ],
+      "status": "confirmed",
+      "proposed_by": "vault",
+      "created_at": "2026-12-04T00:00:00Z",
+      "updated_at": "2026-12-04T00:00:00Z"
+    },
+    {
+      "schema_version": 1,
+      "id": "fact_cert01",
+      "kind": "certificate",
+      "text": "Google Cybersecurity Professional Certificate - Google/Coursera (2025)",
+      "details": {
+        "name": "Google Cybersecurity Professional Certificate",
+        "issuer": "Google/Coursera",
+        "year": "2025"
+      },
+      "part_of": null,
+      "proven_by": [],
+      "evidence": [
+        {
+          "source_type": "cv",
+          "source_ref": "data/resume.tex",
+          "location": "line 215",
+          "quote": "\\resumeItem{Google Cybersecurity Professional Certificate – Google/Coursera (2025)}"
+        }
+      ],
+      "status": "confirmed",
+      "proposed_by": "vault",
+      "created_at": "2026-12-04T00:00:00Z",
+      "updated_at": "2026-12-04T00:00:00Z"
+    },
+    {
+      "schema_version": 1,
+      "id": "fact_cert02",
+      "kind": "certificate",
+      "text": "Google AI Essentials - Google/Coursera (2025)",
+      "details": {
+        "name": "Google AI Essentials",
+        "issuer": "Google/Coursera",
+        "year": "2025"
+      },
+      "part_of": null,
+      "proven_by": [],
+      "evidence": [
+        {
+          "source_type": "cv",
+          "source_ref": "data/resume.tex",
+          "location": "line 216",
+          "quote": "\\resumeItem{Google AI Essentials – Google/Coursera (2025)}"
+        }
+      ],
+      "status": "confirmed",
+      "proposed_by": "vault",
+      "created_at": "2026-12-04T00:00:00Z",
+      "updated_at": "2026-12-04T00:00:00Z"
+    },
+    {
+      "schema_version": 1,
+      "id": "fact_cert03",
+      "kind": "certificate",
+      "text": "Google Python Certificate - Google/Coursera (2024)",
+      "details": {
+        "name": "Google Python Certificate",
+        "issuer": "Google/Coursera",
+        "year": "2024"
+      },
+      "part_of": null,
+      "proven_by": [],
+      "evidence": [
+        {
+          "source_type": "cv",
+          "source_ref": "data/resume.tex",
+          "location": "line 217",
+          "quote": "\\resumeItem{Google Python Certificate – Google/Coursera (2024)}"
+        }
+      ],
+      "status": "confirmed",
+      "proposed_by": "vault",
+      "created_at": "2026-12-04T00:00:00Z",
+      "updated_at": "2026-12-04T00:00:00Z"
+    }
+  ],
+  "preferences": {
+    "schema_version": 1,
+    "target_roles": [
+      "AI/ML Engineer",
+      "Backend Python Developer"
+    ],
+    "experience_levels": [
+      "intern",
+      "junior"
+    ],
+    "cities": [
+      "Lahore"
+    ],
+    "remote_ok": true,
+    "salary_floor_pkr_monthly": null,
+    "daily_send_cap": 10
+  },
+  "updated_at": "2026-12-04T00:00:00Z"
+}

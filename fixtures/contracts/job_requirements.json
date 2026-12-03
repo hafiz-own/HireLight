@@ -1,0 +1,27 @@
+{
+  "schema_version": 1,
+  "job_id": "job_sample01",
+  "must_have": [
+    "Python",
+    "LangChain",
+    "FastAPI",
+    "SQL",
+    "Kubernetes"
+  ],
+  "nice_to_have": [
+    "Docker",
+    "React"
+  ],
+  "knockouts": {
+    "cities": [
+      "Lahore"
+    ],
+    "degree": "BS in Computer Science or a related field",
+    "min_years": 0,
+    "deadline": null,
+    "work_authorisation": null,
+    "sponsorship_available": null,
+    "timezone_overlap": null
+  },
+  "apply_method": "email"
+}

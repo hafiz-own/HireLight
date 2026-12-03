@@ -1,0 +1,6 @@
+{
+  "source_type": "cv",
+  "source_ref": "data/resume.tex",
+  "location": "line 163",
+  "quote": "{\\textbf{\\href{https://github.com/hafiz-own/story_scene}{Text to Scene Generator}} $|$ \\emph{Python, LangChain, FastAPI, MySql, Gemini, JS}}{}"
+}

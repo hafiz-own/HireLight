@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "target_roles": [
+    "AI/ML Engineer",
+    "Backend Python Developer"
+  ],
+  "experience_levels": [
+    "intern",
+    "junior"
+  ],
+  "cities": [
+    "Lahore"
+  ],
+  "remote_ok": true,
+  "salary_floor_pkr_monthly": null,
+  "daily_send_cap": 10
+}

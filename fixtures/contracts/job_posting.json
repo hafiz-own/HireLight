@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "id": "job_sample01",
+  "title": "Junior AI Engineer (Python)",
+  "company": "Fictional Labs Lahore",
+  "location": "Lahore, Pakistan",
+  "work_mode": "hybrid",
+  "employment_type": "Full-time",
+  "description": "Fictional Labs Lahore is hiring a Junior AI Engineer to build LLM features for our products.\n\nRequirements:\n- BS in Computer Science or a related field\n- Strong Python\n- Experience with LangChain and LLM APIs\n- FastAPI for backend services\n- SQL databases\n- Kubernetes in production\n\nNice to have:\n- Docker\n- React\n\nFresh graduates welcome. Lahore office, 3 days a week. Send your CV to careers@example.com.",
+  "source": "pasted",
+  "source_url": null,
+  "other_source_urls": [],
+  "apply_url": null,
+  "apply_email": "careers@example.com",
+  "salary_text": null,
+  "posted_at": null,
+  "first_seen_at": "2026-12-04T00:00:00Z",
+  "last_seen_at": "2026-12-04T00:00:00Z",
+  "deadline": null,
+  "repost_count": 0,
+  "flags": []
+}
