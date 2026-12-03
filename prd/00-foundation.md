@@ -5,7 +5,7 @@
 | Status | Draft v1.0 for review (3 Dec 2026) |
 | Build step | 1 (first) |
 | Depends on | nothing |
-| Agent shape | Plain Python, no agent |
+| Agent shape | Plain Python, no agent (decided, D27): nothing here needs judgment; Foundation supplies the building blocks agents use (model roles, contracts, store and checkpointer, approvals for `interrupt_on`, the `as_subagent()` contract, fake model, eval harness). Tools and skills belong to components |
 
 ## 1. Purpose
 
@@ -72,4 +72,4 @@ Any product behaviour, any UI, any job source.
 
 ## 8. Open questions
 
-- Typer for the CLI and pydantic-settings for config are my defaults; confirm or swap at F-001.
+- None. Typer for the CLI and pydantic-settings for config are confirmed (D28).
