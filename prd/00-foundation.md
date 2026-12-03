@@ -55,7 +55,7 @@ Each component lives in `src/rizzume/components/<name>/` and exposes:
 | `F-001-skeleton` | uv project, lint, tests, CI-ready layout, `.env.example` | `uv run pytest` and `uv run ruff check .` pass on an empty project |
 | `F-002-llm` | `llm.py` with roles, OmniRoute config, pinning, embeddings | Unit test with env vars builds each role; live test (marked) gets a reply |
 | `F-003-contracts` | The contracts whose fields are settled (`Evidence`, `Fact`, `Preferences`, `Profile`, `SourceDocument`, `VaultQuestion`, `JobPosting`, `JobRequirements`) + JSON Schema export + fixtures on bitbyte's real profile (D31, D32) | FD-1 test passes; schemas regenerate identically |
-| `F-004-storage` | Store, SQLite tables, `ProfileReader` (store + file) | Round-trip tests for profile, facts, jobs, applications |
+| `F-004-storage` | Store, `jobs` and `job_requirements` tables, `ProfileReader` (store + file), checkpointer (D34; `applications` and `approvals` tables come with A-001 and F-007) | Round-trip tests for profile, facts, questions, jobs |
 | `F-005-config-registry-cli` | Settings, component manifest registry, CLI root, `doctor`, `delete-my-data` | `uv run rizzume --help` lists enabled components; `doctor` reports each check |
 | `F-006-connectors-base` | Connector interface, registry, file-upload connector | A PDF, a .tex and a .docx fixture become `SourceDocument`s |
 | `F-007-approvals` | `ApprovalRequest` and CLI approve / edit / reject prompt | Test: an action with no approval decision never runs |

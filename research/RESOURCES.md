@@ -116,6 +116,9 @@ One place for every source, site, API, tool, project and reference found while r
 | `init_embeddings("ollama:...")` -> `OllamaEmbeddings` (langchain-ollama 1.2.0) | Embeddings role in `llm.py` | Core (F-002) | notes/2026-12-04_omniroute_langchain_models |
 | `get_usage_metadata_callback` (langchain-core 1.9.0) | Token totals per run and component | Core (F-002) | notes/2026-12-04_omniroute_langchain_models |
 | `langchain-openrouter`, `langchain-litellm` | Dedicated router integrations | Not used (not our router) | notes/2026-12-04_omniroute_langchain_models |
+| `langgraph.store.sqlite.SqliteStore` + sqlite-vec (langgraph-checkpoint-sqlite 3.1.3) | Profile, facts, questions; semantic search over confirmed facts | Core (F-004, D34) | notes/2026-12-04_langgraph_sqlite_store |
+| `langgraph.checkpoint.sqlite.SqliteSaver` | Agent threads | Core (F-004) | notes/2026-12-04_langgraph_sqlite_store |
+| `DeterministicFakeEmbedding` (langchain-core) | Fake embeddings for tests | Not used: needs numpy | notes/2026-12-04_langgraph_sqlite_store |
 
 ## 7b. Proxies (24 Nov)
 
