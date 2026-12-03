@@ -74,6 +74,9 @@ Python API: `tailor(job: JobInput, notes: str | None = None) -> TailorResult`, `
 | `T-006-render-compile-fit` | Escaping, Tectonic/TeX Live, page-fit loop, round-trip check | Long profile fixture ends at exactly one page and compiles |
 | `T-007-change-list-gaps` | Change list versus master, gaps list | Output lists every added, removed and reworded bullet |
 | `T-008-eval` | Eval dataset (JDs with traps) + evaluators | Thresholds below met with the pinned model |
+| `T-009-master-update` (proposed, D33; order to be decided at the Tailor's cycle) | Help the user bring the master resume up to date: find what the vault knows that the master `.tex` is missing (new roles, projects, skills, certificates) and propose additions for approval | Every proposed addition cites confirmed facts; nothing changes in the master without approval |
+
+`ResumeDocument` and `TailorResult` are added to `src/rizzume/contracts/` at version 1 by `T-001` (D31).
 
 ## 7. Judgment criteria and thresholds
 
@@ -90,4 +93,4 @@ Cover letters and emails (Application writer); sending (Apply and track); findin
 
 ## 9. Decided
 
-- The real master `.tex` lives in `data/master/` (git-ignored); the repo holds a dummy Jake's Resume sample with fake data for tests and students (bitbyte, 3 Dec 2026, D26).
+- ~~The real master `.tex` lives in `data/master/` (git-ignored); the repo holds a dummy Jake's Resume sample with fake data (D26).~~ Superseded by D32 (4 Dec 2026): fixtures, including the master `.tex` in `fixtures/master/`, use bitbyte's real CV and are committed. The working copy still lives in `data/`.

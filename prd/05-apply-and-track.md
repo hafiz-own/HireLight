@@ -65,6 +65,8 @@ Python API: `prepare(job, pack) -> ApprovalRequest`, `execute(approval_id, decis
 | `A-006-reminders` | Deadline and follow-up reminders | Due reminders listed on the right dates |
 | `A-007-eval` | Reply-classifier eval | Thresholds below |
 
+`Application` is added to `src/rizzume/contracts/` at version 1 by `A-001-tracker`; `ApprovalRequest` comes from Foundation `F-007` (D31).
+
 ## 7. Judgment criteria and thresholds
 
 - Unapproved sends: 0 (hard fail, test).

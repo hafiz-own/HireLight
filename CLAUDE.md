@@ -29,7 +29,7 @@ Then for each spec in the component PRD, in order:
 4. **Tasks.** Break the plan into small tasks (`tasks.md` checklist). Work through them in order.
 5. **Implement.** Tests first where practical, then code. Keep to the plan. If the plan turns out wrong, stop and tell me.
 6. **Verify.** `uv run pytest`, `uv run ruff check .`, and for web work `pnpm lint && pnpm test`. Every acceptance check must pass. Show me the output, including failures.
-7. **Commit.** One spec per branch and commit series, message like `feat(tailor): render ResumeDocument into Jake's template`. Never commit `.env`, `data/`, CVs, tokens or generated PDFs.
+7. **Commit.** One spec per branch and commit series, message like `feat(tailor): render ResumeDocument into Jake's template`. Never commit `.env`, `data/`, tokens or generated PDFs. Fixtures are built on bitbyte's own real profile and CV and are committed (D32).
 
 A component is **done** when all its specs pass and its eval meets the thresholds in its PRD (section "Judgment criteria and thresholds"). Report the eval table to me.
 
@@ -130,7 +130,7 @@ specs/TEMPLATE-spec.md
 tests/                      # mirrors src/; tests/fixtures/ holds saved JDs, feeds, API responses, sample CVs
 research/                   # DECISIONS.md, RESOURCES.md, notes/, history/
 data/                       # user data, real master CV in data/master/, outputs, store (git-ignored)
-fixtures/master/            # dummy Jake's Resume .tex with fake data (committed)
+fixtures/master/            # bitbyte's master Jake's Resume .tex, real data (committed, D32)
 ```
 
 ## 10. Testing rules

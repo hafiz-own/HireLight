@@ -73,6 +73,8 @@ Shared fetcher with three tiers for public pages: `requests`, then `curl_cffi` (
 | `S-009-more-sources` | ATS watchlist, WWR, Jobicy, RemoteOK, Telegram channels | One fixture test per adapter |
 | `S-010-eval` | Triage eval dataset + evaluators | Thresholds below |
 
+`TriageResult` is added to `src/rizzume/contracts/` at version 1 by the Scout spec that first needs it (D31). `JobPosting` and `JobRequirements` already exist (F-003).
+
 ## 7. Judgment criteria and thresholds
 
 - **Triage agreement:** on ~30 jobs hand-labelled by bitbyte (good / maybe / no), Spearman correlation >= 0.6 and no "no" job in the top 5.

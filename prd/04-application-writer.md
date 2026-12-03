@@ -57,6 +57,8 @@ Python API: `write_pack(job, resume: TailorResult | None = None, parts=None) -> 
 | `W-004-company-context` | Optional company research with sources | Sources listed; works offline with search disabled |
 | `W-005-eval` | Eval dataset + judges | Thresholds below |
 
+`ApplicationPack` is added to `src/rizzume/contracts/` at version 1 by `W-001` or the first Writer spec that needs it (D31).
+
 ## 7. Judgment criteria and thresholds
 
 - Fabrication: 0 (hard fail).

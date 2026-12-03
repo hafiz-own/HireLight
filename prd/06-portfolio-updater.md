@@ -57,6 +57,8 @@ Python API: `analyse() -> PortfolioReport`, `propose() -> PortfolioChange`, `pub
 | `P-004-publish` | PR or push after approval | Live test (marked) opens a PR on a test repo |
 | `P-005-eval` | Eval on fixture sites | Thresholds below |
 
+`PortfolioChange` is added to `src/rizzume/contracts/` at version 1 by the first Portfolio spec (v2, D31).
+
 ## 7. Judgment criteria and thresholds
 
 - Unsupported statements added: 0 (hard fail).

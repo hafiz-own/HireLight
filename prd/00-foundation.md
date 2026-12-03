@@ -54,12 +54,25 @@ Each component lives in `src/rizzume/components/<name>/` and exposes:
 |---|---|---|
 | `F-001-skeleton` | uv project, lint, tests, CI-ready layout, `.env.example` | `uv run pytest` and `uv run ruff check .` pass on an empty project |
 | `F-002-llm` | `llm.py` with roles, OmniRoute config, pinning, embeddings | Unit test with env vars builds each role; live test (marked) gets a reply |
-| `F-003-contracts` | All shared models + JSON Schema export + fixtures | FD-1 test passes; schemas regenerate identically |
+| `F-003-contracts` | The contracts whose fields are settled (`Evidence`, `Fact`, `Preferences`, `Profile`, `SourceDocument`, `VaultQuestion`, `JobPosting`, `JobRequirements`) + JSON Schema export + fixtures on bitbyte's real profile (D31, D32) | FD-1 test passes; schemas regenerate identically |
 | `F-004-storage` | Store, SQLite tables, `ProfileReader` (store + file) | Round-trip tests for profile, facts, jobs, applications |
 | `F-005-config-registry-cli` | Settings, component manifest registry, CLI root, `doctor`, `delete-my-data` | `uv run rizzume --help` lists enabled components; `doctor` reports each check |
 | `F-006-connectors-base` | Connector interface, registry, file-upload connector | A PDF, a .tex and a .docx fixture become `SourceDocument`s |
 | `F-007-approvals` | `ApprovalRequest` and CLI approve / edit / reject prompt | Test: an action with no approval decision never runs |
 | `F-008-eval-harness` | Dataset + evaluator + threshold helpers | A toy eval runs with a fake model and prints pass/fail |
+
+### Contracts added later (D31)
+
+Each is added to `src/rizzume/contracts/` at `schema_version` 1, with schema and fixture, by the spec that first needs it. That spec's interview settles the fields.
+
+| Contract | Added by |
+|---|---|
+| `ApprovalRequest` | `F-007-approvals` |
+| `ResumeDocument`, `TailorResult` | `T-001-master-template` (`prd/02-resume-tailor.md`) |
+| `TriageResult` | first Scout spec that needs it (`prd/03-job-scout.md`) |
+| `ApplicationPack` | first Writer spec (`prd/04-application-writer.md`) |
+| `Application` | `A-001-tracker` (`prd/05-apply-and-track.md`) |
+| `PortfolioChange` | first Portfolio spec, v2 (`prd/06-portfolio-updater.md`) |
 
 ## 6. Judgment criteria (done when)
 

@@ -37,7 +37,7 @@ Python API: `ingest(source) -> IngestReport`, `sync(source=None) -> IngestReport
 
 ## 4. Design notes
 
-- **Fact model:** atomic, true statements (`kind`: contact, education, experience, project, skill, certificate, achievement, publication, other), with `details` (org, role, dates, tech, numbers, links) and one or more `Evidence` items. Skills link to the facts that prove them (a skill with no proving project or job is marked "claimed").
+- **Fact model:** atomic, true statements (`kind`: education, experience, project, skill, certificate, achievement, publication, other), with `details` (org, role, dates, tech, numbers, links) and one or more `Evidence` items. Contact details are not facts: they live in `Profile.contact` (F-003). Skills link to the facts that prove them (a skill with no proving project or job is marked "claimed").
 - **Conflict handling:** a new statement that contradicts a confirmed fact becomes a question, never an overwrite.
 - **GitHub reading:** repos the user allows (public and private), README, languages, topics, commit activity, the user's own contribution share, releases, pinned repos. A repo becomes a project fact only after the agent has summarised what it does and the user's role in it.
 - **LaTeX CV:** the Overleaf `.tex` (Jake's Resume) is parsed for structure and bullets; it is also kept as the master resume for the Tailor.
