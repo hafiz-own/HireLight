@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | Approved (3 Dec 2026) |
+| Status | Done (3 Dec 2026) |
 | Component | foundation (`prd/00-foundation.md`) |
 | Spec ID | F-001 |
 | PRD refs | Foundation section 2 (repo skeleton), FD-4 (secrets only from `.env`) |
@@ -59,17 +59,17 @@ Foundation is done when every spec passes its acceptance checks (`prd/00-foundat
 
 ## Acceptance checks
 
-- [ ] `uv sync` finishes with no errors.
-- [ ] `uv run pytest`: passes; `tests/test_cli.py` has at least these tests:
+- [x] `uv sync` finishes with no errors.
+- [x] `uv run pytest`: passes; `tests/test_cli.py` has at least these tests:
   - `test_version_prints_package_version`: `--version` exits 0 and prints `rizzume 0.1.0`.
   - `test_help_exits_zero`: `--help` exits 0.
-- [ ] `uv run pytest` output shows no langsmith DeprecationWarning.
-- [ ] `uv run pytest -m live` runs and collects no tests (the marker is registered, so pytest does not warn about an unknown marker).
-- [ ] `uv run ruff check .` and `uv run ruff format --check .` pass.
-- [ ] Manual: `uv run rizzume --version` prints `rizzume 0.1.0`; `uv run rizzume --help` shows the help text.
-- [ ] `uv run pre-commit run --all-files` passes.
-- [ ] Manual, hook guard: in a throwaway commit attempt, staging a file `data/x.txt`, a file `.env` (each with `git add -f`), or `x.pdf` makes `git commit` fail with the `block-private-files` message. The attempt is then unstaged and the files deleted.
-- [ ] `git status` after setup shows no `.venv/`, `.env` or cache folders.
+- [x] `uv run pytest` output shows no langsmith DeprecationWarning.
+- [x] `uv run pytest -m live` runs and collects no tests (the marker is registered, so pytest does not warn about an unknown marker).
+- [x] `uv run ruff check .` and `uv run ruff format --check .` pass.
+- [x] Manual: `uv run rizzume --version` prints `rizzume 0.1.0`; `uv run rizzume --help` shows the help text.
+- [x] `uv run pre-commit run --all-files` passes.
+- [x] Manual, hook guard: in a throwaway commit attempt, staging a file `data/x.txt`, a file `.env` (each with `git add -f`), or `x.pdf` makes `git commit` fail with the `block-private-files` message. The attempt is then unstaged and the files deleted.
+- [x] `git status` after setup shows no `.venv/`, `.env` or cache folders.
 
 ## Open questions
 
