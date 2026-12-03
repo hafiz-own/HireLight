@@ -1,0 +1,90 @@
+# Component 1: Profile vault (shared memory)
+
+| | |
+|---|---|
+| Status | Draft v1.0 for review (3 Dec 2026) |
+| Build step | 2 |
+| Depends on | Foundation |
+| Agent shape | Recommended: deep agent (reasons over mixed files, plans, asks questions). Decide at the start of the cycle |
+
+## 1. Purpose
+
+Rizzume's single, verified memory of the user. It knows everything about the user that can be backed by evidence, keeps it fresh, and serves it to every other component. It is the only writer of facts.
+
+## 2. What it does
+
+1. **Ingest anything.** The user hands it any file or connects a source: CV (PDF and the Overleaf `.tex`), GitHub, LinkedIn data export, certificates, transcripts, project write-ups, Drive files, plain notes.
+2. **Reason first.** For each source it decides what kind of document it is, what is worth remembering, what conflicts with existing facts, and what is unclear. It does not blindly add everything.
+3. **Ask questions** when evidence is ambiguous or incomplete ("Your CV says 2024 for the FYP but the repo starts in 2023: which is right?", "Was this a team project? What was your part?"). Questions are stored as `VaultQuestion`s and answered in the CLI (later the UI).
+4. **Propose facts.** New and changed facts are saved with status `proposed` and their `Evidence`. The user confirms, edits or rejects them. Only `confirmed` facts can be used in any generated document.
+5. **Keep fresh.** On demand, plus an optional daily check (GitHub new repos, commits, READMEs, releases), which produces proposals and questions, never silent changes.
+6. **Serve.** `ProfileReader` API for other components: facts by kind, by skill, by relevance to a query (embeddings), preferences, contact. Accept `proposed` facts filed by other components.
+
+## 3. Standalone interface
+
+```bash
+uv run rizzume vault ingest <file-or-folder>     # any file type
+uv run rizzume vault connect github              # token, choose repos
+uv run rizzume vault sync [--source github]      # on-demand refresh
+uv run rizzume vault review                      # confirm / edit / reject proposed facts
+uv run rizzume vault questions                   # answer open questions
+uv run rizzume vault show [--kind project]       # what Rizzume knows
+uv run rizzume vault prefs                       # roles, city, remote, salary floor (unset by default)
+uv run rizzume vault export profile.json         # shared-format export (fixture for other components)
+```
+
+Python API: `ingest(source) -> IngestReport`, `sync(source=None) -> IngestReport`, `pending_facts()`, `confirm(fact_id, edits=None)`, `reject(fact_id)`, `open_questions()`, `answer(question_id, text)`, `reader() -> ProfileReader`.
+
+## 4. Design notes
+
+- **Fact model:** atomic, true statements (`kind`: contact, education, experience, project, skill, certificate, achievement, publication, other), with `details` (org, role, dates, tech, numbers, links) and one or more `Evidence` items. Skills link to the facts that prove them (a skill with no proving project or job is marked "claimed").
+- **Conflict handling:** a new statement that contradicts a confirmed fact becomes a question, never an overwrite.
+- **GitHub reading:** repos the user allows (public and private), README, languages, topics, commit activity, the user's own contribution share, releases, pinned repos. A repo becomes a project fact only after the agent has summarised what it does and the user's role in it.
+- **LaTeX CV:** the Overleaf `.tex` (Jake's Resume) is parsed for structure and bullets; it is also kept as the master resume for the Tailor.
+- **Skills (deep-agent skills):** `read-cv`, `read-github-repo`, `read-certificate`, `conflict-check`. Each describes how to read that source and what a good fact looks like.
+- **Embeddings:** confirmed facts are embedded (local Ollama) so other components can ask "facts relevant to this job".
+- **Daily check:** off by default; enabled in settings; runs from the CLI scheduler now and the Orchestrator later.
+
+## 5. Functional requirements
+
+- PV-1 Must accept PDF, .tex, .docx, .md, .txt and images (vision model) through the file connector.
+- PV-2 Must classify each source and produce an `IngestReport`: facts proposed, facts unchanged, conflicts, questions, items ignored with reasons.
+- PV-3 Must never mark a fact confirmed without the user (except contact details the user typed themselves in `prefs`).
+- PV-4 Must keep `Evidence` for every fact.
+- PV-5 Must turn contradictions and ambiguities into `VaultQuestion`s.
+- PV-6 Must read GitHub repos the user allows, through a token with read scope (or a GitHub MCP server via `MCPAdapter`).
+- PV-7 Must support on-demand sync and an optional daily check that only proposes.
+- PV-8 Must accept `proposed` facts from other components and show their origin.
+- PV-9 Must expose `ProfileReader`, including semantic search over confirmed facts.
+- PV-10 Must store preferences: target roles, cities (default from the profile, e.g. Lahore), remote OK, experience level (from the profile), salary floor (unset by default), daily send cap.
+- PV-11 Must export and import the profile in the shared JSON format.
+- PV-12 Should support LinkedIn data export (zip/CSV) and Google Drive files.
+
+## 6. Specs
+
+| Spec | Goal | Acceptance (summary) |
+|---|---|---|
+| `V-001-cv-ingest` | Ingest the CV (PDF + .tex) into proposed facts with evidence | On bitbyte's CV fixture: facts extracted match a hand-checked list (precision and recall thresholds below) |
+| `V-002-review-flow` | Confirm, edit, reject facts in the CLI; preferences | Only confirmed facts are returned by `ProfileReader` (test) |
+| `V-003-questions` | Conflict and ambiguity detection, question queue, answering updates facts | Planted contradictions in a fixture produce questions, not overwrites |
+| `V-004-any-file` | Reason about arbitrary files (certificate image, transcript, project doc, notes) | Each fixture file yields the expected kinds of facts or an "ignored, because..." line |
+| `V-005-github` | GitHub connector (allowlisted repos), repo-to-project reasoning, contribution share | On saved API fixtures: correct project facts, forks and tutorial repos handled sensibly |
+| `V-006-sync-and-daily` | On-demand sync and optional daily check producing proposals only | A new repo in the fixture produces one proposal and no confirmed change |
+| `V-007-reader-and-search` | `ProfileReader` API, embeddings, cross-component proposals | Query "React frontend job" returns the React project facts first |
+| `V-008-eval` | Vault eval dataset and evaluators | Thresholds below met with the pinned model |
+
+## 7. Judgment criteria and thresholds
+
+- **No unconfirmed fact leaks:** 100% (hard rule, unit test).
+- **CV extraction:** recall >= 0.9 and precision >= 0.95 against a hand-checked fact list for bitbyte's CV and one other sample CV.
+- **Conflict detection:** every planted contradiction produces a question (>= 0.9 on the eval set), no silent overwrite (100%).
+- **GitHub summaries:** an LLM judge (pinned model) rates "accurate description of the repo and the user's role" >= 4/5 on average over 10 repos.
+- **Question quality:** no more than 1 unnecessary question per source on the eval set.
+
+## 8. Out of scope
+
+Writing resumes or portfolios; job search; any UI (the Orchestrator adds one).
+
+## 9. Open questions
+
+- None blocking. Which extra file types to include in the eval set can be settled in the V-004 interview.
