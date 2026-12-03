@@ -111,6 +111,11 @@ One place for every source, site, API, tool, project and reference found while r
 | Telethon, PRAW | Telegram user client, Reddit if approved | Optional | notes/reddit_telegram_apply |
 | Ollama `nomic-embed-text` | Embedding ranking (F3.4) | Core | PRD §8 |
 | LangChain v1 (`create_agent`, HITL, middleware) | Agent | Core | CLAUDE.md |
+| OmniRoute (local, `http://localhost:20128/v1`, OpenAI-compatible) | One endpoint for all chat models; model chosen by name (e.g. `cx/gpt-5.6-luna`) | Core (F-002, D30) | notes/2026-12-04_omniroute_langchain_models |
+| `init_chat_model(model_provider="openai", base_url=...)` -> `ChatOpenAI` (langchain-openai 1.8.6) | How `llm.py` reaches OmniRoute; router-specific fields such as `reasoning_content` are dropped | Core, limit accepted (D30) | notes/2026-12-04_omniroute_langchain_models |
+| `init_embeddings("ollama:...")` -> `OllamaEmbeddings` (langchain-ollama 1.2.0) | Embeddings role in `llm.py` | Core (F-002) | notes/2026-12-04_omniroute_langchain_models |
+| `get_usage_metadata_callback` (langchain-core 1.9.0) | Token totals per run and component | Core (F-002) | notes/2026-12-04_omniroute_langchain_models |
+| `langchain-openrouter`, `langchain-litellm` | Dedicated router integrations | Not used (not our router) | notes/2026-12-04_omniroute_langchain_models |
 
 ## 7b. Proxies (24 Nov)
 
