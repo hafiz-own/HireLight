@@ -31,6 +31,8 @@ Then for each spec in the component PRD, in order:
 6. **Verify.** `uv run pytest`, `uv run ruff check .`, and for web work `pnpm lint && pnpm test`. Every acceptance check must pass. Show me the output, including failures.
 7. **Commit.** One spec per branch and commit series, message like `feat(tailor): render ResumeDocument into Jake's template`. Never commit `.env`, `data/`, tokens or generated PDFs (the CV fixture under `fixtures/` is the one exception, D37). Fixtures are built on bitbyte's own real profile and CV and are committed (D32).
 
+8. **Handoff.** After a spec is committed (or a component's step 0 is recorded), tell me it is a good time to clear the session: overwrite `research/SESSION.md` (status, next step, the prompt for the next session), commit it, and give me the prompt. Never break mid-implementation.
+
 A component is **done** when all its specs pass and its eval meets the thresholds in its PRD (section "Judgment criteria and thresholds"). Report the eval table to me.
 
 ## 3. Research and decisions: save everything
