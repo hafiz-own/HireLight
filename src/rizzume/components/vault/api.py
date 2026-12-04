@@ -6,7 +6,9 @@ read-only sources folder, and runs the vault agent once per new document.
 
 import logging
 from pathlib import Path
+from typing import Any
 
+from langchain_core.callbacks import UsageMetadataCallbackHandler
 from langchain_core.language_models import BaseChatModel
 from langgraph.graph.state import CompiledStateGraph
 from langgraph.store.base import BaseStore
@@ -23,6 +25,23 @@ from rizzume.storage import connect, open_store
 logger = logging.getLogger(__name__)
 
 SOURCES = "sources"
+
+
+class RunCounter(UsageMetadataCallbackHandler):
+    """Tokens per model (as the parent class) plus model and tool calls, for one run."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.model_calls = 0
+        self.tool_calls = 0
+
+    def on_chat_model_start(self, *args: Any, **kwargs: Any) -> None:
+        """Count every model call, including one that then fails."""
+        self.model_calls += 1
+
+    def on_tool_start(self, *args: Any, **kwargs: Any) -> None:
+        """Count every tool call."""
+        self.tool_calls += 1
 
 
 def sources_dir(data_dir: Path) -> Path:
@@ -82,22 +101,32 @@ def _ingest_one(
         return _skipped(document, f"already ingested on {previous[:10]}")
     (folder / f"{document.id}.txt").write_text(document.text, encoding="utf-8")
     run = VaultRun.start(document, store=store, user_id=user_id)
+    counter = RunCounter()
     try:
-        out = agent.invoke(
+        agent.invoke(
             {"messages": [task_message(document)]},
             context=run,
-            config={"configurable": {"thread_id": document.id}},
+            config={"configurable": {"thread_id": document.id}, "callbacks": [counter]},
         )
     except Exception as error:  # a failed run must not stop the other documents
         reason = mask_pii(str(error).strip().splitlines()[0] if str(error).strip() else "")
         run.result.reason = reason or type(error).__name__
         logger.warning("vault: %s incomplete: %s", document.name, run.result.reason)
-        return run.result
-    model_calls = sum(1 for message in out["messages"] if message.type == "ai")
-    logger.info("vault: %s took %d model calls", document.name, model_calls)
-    run.result.status = "complete"
-    _record_source(store, user_id, document)
+    else:
+        run.result.status = "complete"
+        _record_source(store, user_id, document)
+    finally:
+        _count(run.result, counter)
+    logger.info("vault: %s took %d model calls", document.name, counter.model_calls)
     return run.result
+
+
+def _count(result: DocumentResult, counter: RunCounter) -> None:
+    """Copy what one run cost into its result, summed over models."""
+    result.model_calls = counter.model_calls
+    result.tool_calls = counter.tool_calls
+    result.input_tokens = sum(u["input_tokens"] for u in counter.usage_metadata.values())
+    result.output_tokens = sum(u["output_tokens"] for u in counter.usage_metadata.values())
 
 
 def _skipped(document: SourceDocument, reason: str) -> DocumentResult:

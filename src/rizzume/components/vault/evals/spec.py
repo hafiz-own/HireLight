@@ -26,6 +26,8 @@ HERE = Path(__file__).parent
 MIN_RECALL = 0.90
 MIN_PRECISION = 0.95
 MAX_QUESTIONS = 1
+# Tokens (in + out) one document may cost, by file type (V-001b, D45).
+TOKEN_BUDGETS = {".tex": 80_000, ".pdf": 60_000}
 
 
 @functools.cache
@@ -117,6 +119,17 @@ def questions_ok(outputs: dict[str, Any]) -> dict[str, Any]:
     return _result("questions_ok", max(counts, default=0) <= MAX_QUESTIONS, f"{counts}")
 
 
+def tokens_ok(outputs: dict[str, Any]) -> dict[str, Any]:
+    """Every document stayed within the token budget for its file type."""
+    over = []
+    for d in outputs["documents"]:
+        budget = TOKEN_BUDGETS.get(Path(d.get("name", "")).suffix)
+        tokens = d.get("input_tokens", 0) + d.get("output_tokens", 0)
+        if budget is not None and tokens > budget:
+            over.append(f"{d['name']} {tokens} > {budget}")
+    return _result("tokens_ok", not over, ", ".join(over))
+
+
 def case_passes(outputs: dict[str, Any]) -> dict[str, Any]:
     """This case on its own: all runs complete, recall, precision and questions in range."""
     facts = _facts(outputs)
@@ -150,6 +163,7 @@ SPEC = EvalSpec(
         contact_ok,
         questions_ok,
         case_passes,
+        tokens_ok,
     ],
     thresholds=[
         Threshold(metric="recall", op=">=", value=MIN_RECALL),
@@ -162,6 +176,7 @@ SPEC = EvalSpec(
                 "contact_ok",
                 "questions_ok",
                 "case_passes",
+                "tokens_ok",
             )
         ),
     ],

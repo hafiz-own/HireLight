@@ -18,6 +18,20 @@ CONTACT = tool_call("propose_contact", {"name": "Hafiz Own", "quote": "Hafiz Own
 DONE = AIMessage(content="Done.")
 
 
+def _used(message: AIMessage, tokens_in: int, tokens_out: int) -> AIMessage:
+    """A copy of `message` carrying token usage, as a real model reply would."""
+    return message.model_copy(
+        update={
+            "usage_metadata": {
+                "input_tokens": tokens_in,
+                "output_tokens": tokens_out,
+                "total_tokens": tokens_in + tokens_out,
+            },
+            "response_metadata": {"model_name": "fake-model"},
+        }
+    )
+
+
 def _ingest(target: Path, model, store: InMemoryStore, data_dir: Path, **kwargs):
     return ingest(
         target, store=store, data_dir=data_dir, model=model, settings=AppSettings(), **kwargs
@@ -108,6 +122,10 @@ def test_empty_text_is_skipped_without_a_model_call(
     assert report.documents[0].status == "skipped"
     assert "no text" in report.documents[0].reason
     assert script.calls == 0
+    counts = report.documents[0].model_dump(
+        include={"model_calls", "tool_calls", "input_tokens", "output_tokens"}
+    )
+    assert set(counts.values()) == {0}
 
 
 def test_unsupported_files_are_listed(
@@ -122,3 +140,28 @@ def test_unsupported_files_are_listed(
 
     assert report.documents == []
     assert report.skipped_files[0].uri.endswith("notes.xyz")
+
+
+def test_report_counts_calls_and_tokens_per_document(
+    cv_dir: Path, scripted: Callable, store: InMemoryStore, tmp_path: Path
+) -> None:
+    model, _ = scripted(_used(CLASSIFY, 100, 10), _used(KOTLIN, 200, 20), _used(DONE, 300, 5))
+
+    report = _ingest(cv_dir / "resume.tex", model, store, tmp_path)
+
+    [result] = report.documents
+    assert (result.model_calls, result.tool_calls) == (3, 2)
+    assert (result.input_tokens, result.output_tokens) == (600, 35)
+    assert report.tokens == {"fake-model": 635}
+
+
+def test_failed_run_still_reports_its_calls_and_tokens(
+    cv_dir: Path, scripted: Callable, store: InMemoryStore, tmp_path: Path
+) -> None:
+    model, _ = scripted(_used(CLASSIFY, 100, 10), RuntimeError("endpoint down"))
+
+    [result] = _ingest(cv_dir / "resume.tex", model, store, tmp_path).documents
+
+    assert result.status == "incomplete"
+    assert (result.model_calls, result.tool_calls) == (2, 1)  # the failing call counts too
+    assert (result.input_tokens, result.output_tokens) == (100, 10)

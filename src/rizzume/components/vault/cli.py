@@ -16,13 +16,14 @@ app = typer.Typer(help="Profile vault: what Rizzume knows about you.", no_args_i
 
 
 def _report_lines(report: IngestReport) -> list[str]:
-    """One line per document (plus its reason), skipped files, then tokens."""
+    """One line per document (calls model/tool, tokens in/out), skipped files, then tokens."""
     lines = []
     for d in report.documents:
         lines.append(
             f"{d.name}  {d.document_type or '-'}  {d.status}  "
             f"proposed {len(d.facts_proposed)}  unchanged {len(d.facts_unchanged)}  "
-            f"questions {len(d.questions)}  ignored {len(d.ignored)}  contact {d.contact}"
+            f"questions {len(d.questions)}  ignored {len(d.ignored)}  contact {d.contact}  "
+            f"calls {d.model_calls}/{d.tool_calls}  tokens {d.input_tokens}/{d.output_tokens}"
         )
         if d.reason:
             lines.append(f"  {d.reason}")

@@ -65,6 +65,7 @@ def test_ingest_prints_the_report(use_model: Callable, scripted: Callable, cv_di
 
     assert result.exit_code == 0, result.output
     assert "resume.tex  cv  complete  proposed 1" in result.output
+    assert "calls 3/2  tokens 0/0" in result.output  # the fake model reports no usage
     assert "tokens:" in result.output
 
 

@@ -7,6 +7,7 @@ from rizzume.components.vault.evals.spec import (
     gold,
     no_confirmed_facts,
     quotes_ok,
+    tokens_ok,
 )
 from rizzume.contracts import Evidence, Fact
 
@@ -120,3 +121,20 @@ def test_failing_case_names_missed_and_extra_facts() -> None:
     )["comment"]
 
     assert "fact_skill_kotlin" in comment and "Rust" in comment
+
+
+def test_tokens_ok_applies_budgets_by_file_type() -> None:
+    def docs(*items: tuple[str, int]) -> dict:
+        return _outputs(
+            [],
+            documents=[
+                {"name": name, "input_tokens": tokens - 1000, "output_tokens": 1000}
+                for name, tokens in items
+            ],
+        )
+
+    assert tokens_ok(docs(("resume.tex", 80_000), ("resume.pdf", 60_000)))["score"] == 1
+    assert tokens_ok(docs(("notes.md", 500_000)))["score"] == 1  # no budget for other files
+    over = tokens_ok(docs(("resume.tex", 80_001), ("resume.pdf", 60_001)))
+    assert over["score"] == 0
+    assert "resume.tex 80001" in over["comment"] and "resume.pdf 60001" in over["comment"]
