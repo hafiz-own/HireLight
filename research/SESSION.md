@@ -4,79 +4,47 @@ Overwritten at every session break. It holds the state and the prompt for the ne
 
 ## Status (4 Dec 2026)
 
-- **Foundation is done** (F-001 to F-009). **V-001-cv-ingest**, **V-001b-vault-cost** and **V-002-review-flow** are on `main`.
-- **V-003-questions is committed on branch `feat/vault-v003-questions`** (not merged yet; bitbyte decides). Spec, plan and tasks are in `specs/vault/V-003-questions/`; decision D47 with its outcome; notes `2026-12-04_v003_api_check` and `2026-12-04_v003_live_eval`. 534 offline tests pass; ruff and pre-commit are clean.
-  - **Contracts:** `VaultQuestion` v2 (`kind` conflict / ambiguity, `field`, `options: list[QuestionOption]`, `chosen_option`, `dismiss_reason`); option 0 always keeps the stored fact and is the staleness snapshot; v1 questions are read as v2.
-  - **Code guard** (`conflicts.py`, called from `tools._record`):
-    - same entry = experience org (bare words, fuzzy >= 85) + role (loose-exact); education org + degree; project name;
-    - compares dates (month names and "present" folded), cgpa, link;
-    - a clash files one question per detail and stores no second entry; its bullets go under the stored entry.
-  - **Agent side:**
-    - `ask_question(kind, options)`, with option quotes checked in code;
-    - never re-ask (same text, or same field and new value, any status);
-    - a value offered in an open question cannot also be proposed;
-    - a new bullet >= 85 similar to a bullet under the same entry is refused with a pointer, and code never merges (D46);
-    - the `conflict-check` skill;
-    - the first message names that skill when facts are stored.
-  - **Answering** (`questions.py`, plain Python):
-    - `open_questions`, `answer(option= | text=)`, `dismiss`, `add_user_fact`;
-    - a picked option edits the fact through `review.edit` and adds the option's evidence; the fact keeps its status;
-    - stale questions refuse options other than 1.
-  - **CLI:** `vault questions` (walk; save-as-rule after each answer, default no, origin `questions`), `--list`, `vault answer --option/--text`, `vault dismiss --reason`. `vault review` and `vault show` print `N open questions`.
-  - **Cost:** the fixed prompt is 4,233 tokens (ceiling 4,350). The planted note budget is 70K (measured 56,757).
-  - **Live eval** (one run, 280,083 tokens): recall 1.00, precision 0.96, every hard gate passes **except `conflicts_found` 3/4**. The agent asked the dates itself and missed "about 40 students"; the manual run before it found 4/4. bitbyte accepted this as a known gap, with repeated runs in V-008.
-- **Open points for later specs:**
-  - **V-008:**
-    - repeated eval runs, including the conflict case;
-    - the second sample CV;
-    - a meaning-based matching pass;
-    - `skill_links` varies (0.78 to 0.97).
-  - **Known V-003 limits:**
-    - an agent conflict reworded is asked twice;
-    - when one entry has two differing details, answering the first question's new value makes the second stale (type or dismiss only);
-    - a restatement scoring under 85 still comes in as a new bullet;
-    - the `--force` re-ingest manual step was not run live.
-  - **Eval harness:** it does not save per-case outputs, so failures are known only from gate comments. Worth adding later.
-  - **`as_subagent()`:** callers must pass a `VaultRun` context.
-  - **Interactive commands** (`vault review`, `vault questions`): tested only through CliRunner. bitbyte may want to try them in a terminal.
-  - **V-007:** embedding confirmed facts.
-  - **Eval commands:** run evals with `LLM_EVAL_MODEL=cx/gpt-5.6-luna` in the command's environment, and manual ingests also with `LLM_MODEL_MAIN=cx/gpt-5.6-luna`.
-- **Known limits carried over:**
-  - Tectonic can't compile Jake's template (D21 reopened for T-001).
-  - MCP is deferred.
-  - PII masking is regex-only.
-  - Images need a vision model (V-004).
-
-## Next step
-
-bitbyte decides whether to merge `feat/vault-v003-questions` into `main`. Then **V-004-any-file** (`prd/01-profile-vault.md` section 6): interview, then spec, then stop for approval (CLAUDE.md section 2).
+- Foundation, V-001, V-001b, V-002 are on `main`. V-003 is on `feat/vault-v003-questions` (not merged).
+- **V-004-any-file is implemented on `feat/vault-v004-any-file`** (cut from the V-003 branch). Spec, plan and tasks are in `specs/vault/V-004-any-file/`, with decision D48 (and its addendum) and the note `2026-12-04_v004_api_check`. Tasks 1-12 are done: 606 offline tests, ruff and pre-commit pass. Two commits: the spec docs and the implementation.
+- **Not done yet:**
+  - **Task 13:** a manual live ingest of each of the 7 files into a store seeded with `files_spec.seed`. Record per file: tokens, calls, type, facts, questions, ignore lines, in `research/notes/2026-12-04_v004_live_eval.md`. Then **bring the budget numbers to bitbyte** (measurement + about 25%, rounded up to the next 5K; total = sum + 10%) before writing them into `files_spec.TOKEN_BUDGETS` and `TOTAL_BUDGET`. Today those are placeholders: 100K per file.
+  - **Task 14:** `LLM_EVAL_MODEL=cx/gpt-5.6-luna uv run rizzume vault eval --dataset files`, then the CV eval `uv run rizzume vault eval`, which must stay <= 300K, with only the known `conflicts_found` gap allowed. Show both tables, then update the PRD 4.1 limits, the spec status and the D48 outcome.
+  - **Task 15:** commit, then this handoff again.
+- **Facts worth knowing:**
+  - The fixed prompt is now 4,499 tokens, against a ceiling of 4,600.
+  - The vision role falls back to main; the pinned model reads images (704 tokens for a small PNG).
+  - Planned items changed while building, to be recorded in plan.md "Changes during implementation":
+    - the PNG was rendered at density 120 with 64 colours (413 KB; 500 KB is the pre-commit limit);
+    - `unchanged_ok` accepts evidence on the entry or on a bullet under it;
+    - gold facts may require `part_of`;
+    - new gates `transcript_ok` and `ignored_contains`;
+    - `key_facts` scores 1.0 for cases without key facts.
+- Known limits carried over: see the V-003 limits in `specs/vault/V-003-questions/spec.md`. OCR of scanned PDFs is deferred (D48).
 
 ## Prompt for the next session
 
 ```
-We are building Rizzume (PUCIT Agentic AI Lab). Foundation (F-001..F-009), V-001-cv-ingest,
-V-001b-vault-cost, V-002-review-flow and V-003-questions are done (V-003 on branch
-feat/vault-v003-questions unless merged). Read, in order: CLAUDE.md, PRD.md,
-prd/01-profile-vault.md (sections 2, 4, 4.1, 5, 6 and 7), research/SESSION.md, D42-D47 in
-research/DECISIONS.md, and specs/vault/V-003-questions/spec.md for what exists. Read
-src/rizzume/components/vault/ (tools.py, conflicts.py, questions.py, agent.py, api.py,
-cli.py, skills/) and src/rizzume/connectors/files.py, since V-004 builds on them.
+We are building Rizzume (PUCIT Agentic AI Lab). V-004-any-file is implemented on branch
+feat/vault-v004-any-file (tasks 1-12 done, offline green). Read, in order: CLAUDE.md,
+prd/01-profile-vault.md, research/SESSION.md, D48 in research/DECISIONS.md, and
+specs/vault/V-004-any-file/ (spec.md, plan.md, tasks.md), then
+src/rizzume/components/vault/evals/files_spec.py.
 
-Task: V-004-any-file, steps 1-2 only (CLAUDE.md section 2): reason about arbitrary files
-(certificate image, transcript, project doc, notes), each yielding the expected kinds of
-facts or an "ignored, because..." line. Interview me a few questions at a time
-(AskUserQuestion), then write specs/vault/V-004-any-file/spec.md from
-specs/TEMPLATE-spec.md with exact acceptance checks, and stop for my approval. Check
-installed deepagents/langchain versions and the LangChain docs MCP before naming any API.
+Task: V-004 tasks 13-15. Run one manual live ingest of each of the 7 files in
+files_dataset.jsonl into a temp data folder seeded with files_spec.seed (scratch script,
+LLM_MODEL_MAIN=cx/gpt-5.6-luna), write research/notes/2026-12-04_v004_live_eval.md, and
+STOP to bring me the token budget numbers before writing them in. After my approval:
+run `vault eval --dataset files` and `vault eval` live once each with
+LLM_EVAL_MODEL=cx/gpt-5.6-luna, show me both tables, update PRD/spec/D48/plan "Changes
+during implementation", commit, and hand off.
 
 Rules not in CLAUDE.md: never import from conftest.py in tests (use fixtures); keep Python
 blocks in spec/plan Markdown ruff-formatted; they/them for me in docs; my sandbox reaches
 OmniRoute (localhost:20128) and Ollama (localhost:11434) for live checks; the OmniRoute key
 is only in .env, never print it; never use the shell's LANGSMITH_* key (D40/D41), and
 `unset LANGSMITH_TRACING LANGSMITH_ENDPOINT LANGSMITH_AGENT_ID LANGSMITH_AGENT_ENVIRONMENT
-LANGSMITH_API_KEY` before any scratch Python run outside pytest; run the live eval only at
-the end of a spec (it is expensive), with LLM_EVAL_MODEL=cx/gpt-5.6-luna (and
-LLM_MODEL_MAIN=cx/gpt-5.6-luna for manual ingests). Exclusions or deferrals go at the top
-of your reply. At the next natural break, tell me to clear the session and give me the
-next prompt (overwrite research/SESSION.md).
+LANGSMITH_API_KEY` before any scratch Python run outside pytest; live evals are expensive,
+run each once. Exclusions or deferrals go at the top of your reply. At the next natural
+break, tell me to clear the session and give me the next prompt (overwrite
+research/SESSION.md).
 ```
