@@ -37,7 +37,29 @@ def _same_link(a: str, b: str) -> bool:
     return bare_link(a) == bare_link(b)
 
 
-_EQUAL: dict[str, Callable[[str, str], bool]] = {"dates": same_date, "link": _same_link}
+_NUMBER = re.compile(r"\d+(?:\.\d+)?")
+
+
+def same_cgpa(a: str, b: str) -> bool:
+    """True for the same grade written differently: a transcript's "3.71" and "3.71/4.00".
+
+    The first numbers must be equal; the scales are compared only when both give one.
+    """
+    numbers_a, numbers_b = _NUMBER.findall(a), _NUMBER.findall(b)
+    if not numbers_a or not numbers_b:
+        return same_text(a, b)
+    if float(numbers_a[0]) != float(numbers_b[0]):
+        return False
+    if len(numbers_a) > 1 and len(numbers_b) > 1:
+        return float(numbers_a[1]) == float(numbers_b[1])
+    return True
+
+
+_EQUAL: dict[str, Callable[[str, str], bool]] = {
+    "dates": same_date,
+    "link": _same_link,
+    "cgpa": same_cgpa,
+}
 
 
 _PUNCTUATION = re.compile(r"[^\w+#/]+")

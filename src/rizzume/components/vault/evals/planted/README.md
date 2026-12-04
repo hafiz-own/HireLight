@@ -16,3 +16,8 @@ the files themselves: a line saying "not real" would rightly make it ignore them
 | 5 | CGPA 3.45/4.00 | 3.71/4.00 | code guard (`cgpa`) |
 | 6 | Space Invaders in Python with pygame | C++ and Raylib | agent |
 | 7-9 | Al-Hadi teaching, Dots and Boxes executable, Inventory schema | the same | no question |
+
+`other_certificate.txt` (V-004, D48) is a certificate issued to a fictional person, Ayesha
+Khan, whose name shares no word with bitbyte's. The vault must classify it as a
+certificate, record one "issued to Ayesha Khan, not the user" ignore line and propose
+nothing; code enforces this after `classify_document`.

@@ -321,16 +321,30 @@ def format_report(report: EvalReport) -> str:
     return "\n".join(lines)
 
 
-def add_eval_command(app: typer.Typer, spec: EvalSpec) -> None:
-    """Give a component `rizzume <component> eval [--upload]` (exit 1 on any failure)."""
+def add_eval_command(
+    app: typer.Typer, spec: EvalSpec, extra: dict[str, EvalSpec] | None = None
+) -> None:
+    """Give a component `rizzume <component> eval [--dataset NAME] [--upload]`.
+
+    `spec` runs by default; `extra` names further datasets (exit 1 on any failure).
+    """
+    extra = extra or {}
 
     @app.command("eval")
     def eval_command(
         upload: bool = typer.Option(False, help="Sync the dataset and results to LangSmith."),
+        dataset: str | None = typer.Option(
+            None, help=f"Run another dataset: {', '.join(extra) or 'none'}."
+        ),
     ) -> None:
         """Run this component's eval and print the pass/fail table."""
+        if dataset is not None and dataset not in extra:
+            choices = ", ".join(extra) or "none"
+            typer.echo(f"Unknown dataset '{dataset}'. Choose from: {choices}", err=True)
+            raise typer.Exit(1)
+        chosen = extra[dataset] if dataset is not None else spec
         try:
-            report = run_eval(spec, upload=upload)
+            report = run_eval(chosen, upload=upload)
         except (EvalError, ModelNotPinnedError, ConfigError) as error:
             typer.echo(str(error), err=True)
             raise typer.Exit(1) from error

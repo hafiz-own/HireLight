@@ -27,10 +27,11 @@ class LLMSettings(BaseSettings):
     llm_base_url: str = "http://localhost:20128/v1"
     llm_api_key: SecretStr
     llm_model: str
-    # Optional per-role model names; unset roles use `llm_model`.
+    # Optional per-role model names; unset roles use `llm_model` (vision: the main model).
     llm_model_main: str | None = None
     llm_model_cheap: str | None = None
     llm_model_judge: str | None = None
+    llm_model_vision: str | None = None
     # When set, every role uses this one model so eval scores stay comparable.
     llm_eval_model: str | None = None
     llm_timeout: float = 60.0

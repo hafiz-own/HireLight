@@ -1,7 +1,7 @@
 """The only place chat models and embeddings are created (CLAUDE.md section 6).
 
-Components ask for a model by role (`main`, `cheap`, `judge`) and never see URLs, keys or
-model names. All chat models go through OmniRoute's OpenAI-compatible endpoint.
+Components ask for a model by role (`main`, `cheap`, `judge`, `vision`) and never see URLs,
+keys or model names. All chat models go through OmniRoute's OpenAI-compatible endpoint.
 """
 
 import logging
@@ -19,7 +19,7 @@ from rizzume.config import LLMSettings
 
 logger = logging.getLogger(__name__)
 
-Role = Literal["main", "cheap", "judge"]
+Role = Literal["main", "cheap", "judge", "vision"]
 ROLES: tuple[Role, ...] = get_args(Role)
 
 
@@ -37,10 +37,14 @@ def model_name_for(role: Role, settings: LLMSettings) -> str:
     """Return the OmniRoute model name a role uses.
 
     A pinned eval model wins over everything; otherwise the role's own setting, otherwise
-    the shared `LLM_MODEL`.
+    the shared `LLM_MODEL`. The vision role falls back to the main model first (D48), since
+    reading images is part of the main model's job unless the user picks another.
     """
     _check_role(role)
-    return settings.llm_eval_model or getattr(settings, f"llm_model_{role}") or settings.llm_model
+    own = getattr(settings, f"llm_model_{role}")
+    if role == "vision":
+        own = own or settings.llm_model_main
+    return settings.llm_eval_model or own or settings.llm_model
 
 
 def get_chat_model(role: Role = "main", settings: LLMSettings | None = None) -> BaseChatModel:

@@ -10,6 +10,7 @@ from pydantic import BaseModel, ConfigDict
 SchemaVersion1 = Literal[1]
 SchemaVersion2 = Literal[2]
 SchemaVersion3 = Literal[3]
+SchemaVersion4 = Literal[4]
 
 
 class ContractModel(BaseModel):

@@ -12,6 +12,7 @@ from rizzume.contracts import (
     CONTRACTS,
     Evidence,
     Fact,
+    IngestReport,
     JobPosting,
     Preferences,
     Profile,
@@ -184,3 +185,26 @@ def test_v1_profile_is_read_with_v2_facts(load_fixture: Loader) -> None:
         del fact["original_text"]
 
     assert all(f.schema_version == 2 for f in Profile.model_validate(profile).facts)
+
+
+def test_v3_ingest_report_is_read_as_v4(load_fixture: Loader) -> None:
+    """Reports from before V-004 still load; v4 only added document types."""
+    stored = load_fixture("ingest_report") | {"schema_version": 3}
+
+    assert IngestReport.model_validate(stored).schema_version == 4
+
+
+@pytest.mark.parametrize("document_type", ["certificate", "transcript", "project_doc", "notes"])
+def test_ingest_report_accepts_v4_document_types(load_fixture: Loader, document_type: str) -> None:
+    report = load_fixture("ingest_report")
+    report["documents"][0]["document_type"] = document_type
+
+    assert IngestReport.model_validate(report).documents[0].document_type == document_type
+
+
+def test_ingest_report_rejects_unknown_document_type(load_fixture: Loader) -> None:
+    report = load_fixture("ingest_report")
+    report["documents"][0]["document_type"] = "receipt"
+
+    with pytest.raises(ValidationError, match="document_type"):
+        IngestReport.model_validate(report)

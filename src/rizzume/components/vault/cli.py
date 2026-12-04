@@ -9,6 +9,7 @@ from pydantic import ValidationError
 
 from rizzume.components.vault import memory, questions, review
 from rizzume.components.vault.api import ingest
+from rizzume.components.vault.evals.files_spec import FILES_SPEC
 from rizzume.components.vault.evals.spec import SPEC
 from rizzume.components.vault.prefs import (
     city_default,
@@ -407,4 +408,4 @@ def contact(
     typer.echo(current.model_dump_json(indent=2, exclude_none=True) if current else "No contact.")
 
 
-add_eval_command(app, SPEC)
+add_eval_command(app, SPEC, extra={"files": FILES_SPEC})

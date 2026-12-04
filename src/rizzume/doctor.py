@@ -17,6 +17,7 @@ from urllib.request import Request, urlopen
 from pydantic import ValidationError
 
 from rizzume.config import AppSettings, ConfigError, LangSmithSettings, LLMSettings, StorageSettings
+from rizzume.llm import model_name_for
 
 Status = Literal["ok", "warn", "fail"]
 
@@ -81,7 +82,9 @@ def check_env_keys() -> tuple[CheckResult, LLMSettings | None]:
         ]
         fix = "cp .env.example .env and fill in or correct the values"
         return CheckResult(".env keys", "fail", ", ".join(sorted(problems)), fix), None
-    return CheckResult(".env keys", "ok", "LLM_MODEL and LLM_API_KEY set"), settings
+    vision = model_name_for("vision", settings)
+    detail = f"LLM_MODEL and LLM_API_KEY set; vision model: {vision}"
+    return CheckResult(".env keys", "ok", detail), settings
 
 
 def check_omniroute(settings: LLMSettings | None) -> CheckResult:

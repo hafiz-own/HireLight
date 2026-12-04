@@ -456,3 +456,43 @@ def test_a_different_bullet_under_the_same_entry_is_stored(
 
     assert not reply.startswith("Error")
     assert len(_facts(store)) == len(stored) + 1
+
+
+@pytest.mark.parametrize(
+    ("a", "b", "same"),
+    [
+        ("3.71", "3.71/4.00", True),
+        ("CGPA 3.71", "3.71/4.00", True),
+        ("3.71/4", "3.71 out of 4.00", True),
+        ("3.45/4.00", "3.71/4.00", False),
+        ("3.71/4.00", "3.71/5.00", False),
+    ],
+)
+def test_cgpa_is_compared_as_a_number(a: str, b: str, same: bool) -> None:
+    assert conflicts.same_cgpa(a, b) is same
+
+
+def test_transcript_cgpa_adds_evidence_and_asks_nothing(
+    run_for: RunFor, store: InMemoryStore, stored: dict[str, Fact]
+) -> None:
+    """A transcript prints "CGPA: 3.71" where the CV says "3.71/4.00" (V-004)."""
+    transcript = SourceDocument(
+        connector="files",
+        name="transcript.pdf",
+        uri="transcript.pdf",
+        media_type="application/pdf",
+        text="BS Computer Science\nCumulative Grade Point Average (CGPA) 3.71",
+    )
+    run = run_for(transcript, "transcript")
+
+    reply = run.propose_entry(
+        "education",
+        "BS Computer Science, CGPA 3.71",
+        quote="Cumulative Grade Point Average (CGPA) 3.71",
+        details={"degree": "BS Computer Science", "cgpa": "3.71"},
+        existing_fact_id="fact_edu01",
+    )
+
+    assert load_questions(store) == []
+    assert run.result.facts_unchanged == ["fact_edu01"], reply
+    assert len(_facts(store)["fact_edu01"].evidence) == len(stored["fact_edu01"].evidence) + 1

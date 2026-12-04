@@ -24,12 +24,13 @@ from rizzume.components.vault.tools import VaultRun
 from rizzume.config import LLMSettings, VaultSettings
 from rizzume.contracts import Profile, SourceDocument
 from rizzume.llm import get_chat_model
-from rizzume.storage import get_contact, load_facts, load_questions, put_fact
+from rizzume.storage import get_contact, load_facts, load_questions, put_contact, put_fact
 from rizzume.testing import FakeChatModel, tool_call
 
 LIMITS = VaultSettings()
-# Measured 4,233 with an empty AGENTS.md (V-003), rounded up to 50 plus 100 (D46, D47).
-FIXED_PROMPT_CEILING = 4_350
+# Measured 4,499 with an empty AGENTS.md (V-004: two skills, longer step 1 and
+# classify_document), rounded up to 50 plus 100 (D46, D47, D48). V-003 measured 4,233.
+FIXED_PROMPT_CEILING = 4_600
 STOCK_MEMORY_PHRASE = "As you learn from your interactions with the user"
 VAULT_TOOLS = {
     "classify_document",
@@ -160,7 +161,20 @@ def test_model_sees_only_read_file_grep_and_vault_tools(
     assert {tool["function"]["name"] for tool in model.bound} == {"read_file", "grep"} | VAULT_TOOLS
     [ask] = [t for t in model.bound if t["function"]["name"] == "ask_question"]
     assert {"kind", "options"} <= set(ask["function"]["parameters"]["properties"])
-    assert "conflict-check" in _system_text(model) and "read-cv" in _system_text(model)
+    system = _system_text(model)
+    for skill in ["read-cv", "read-certificate", "read-document", "conflict-check"]:
+        assert skill in system
+    [classify] = [t for t in model.bound if t["function"]["name"] == "classify_document"]
+    properties = classify["function"]["parameters"]["properties"]
+    assert "holder_name" in properties
+    assert set(properties["document_type"]["enum"]) == {
+        "cv",
+        "certificate",
+        "transcript",
+        "project_doc",
+        "notes",
+        "other",
+    }
 
 
 def test_task_message_holds_the_full_text(cv_tex: SourceDocument) -> None:
@@ -168,6 +182,22 @@ def test_task_message_holds_the_full_text(cv_tex: SourceDocument) -> None:
 
     assert cv_tex.text in message
     assert f"/sources/{cv_tex.id}.txt" in message
+
+
+def test_task_message_names_a_vision_transcript_and_its_image() -> None:
+    image = SourceDocument(
+        connector="files",
+        name="certificate.PNG",
+        uri="/in/certificate.PNG",
+        media_type="image/png",
+        text="Certificate of Completion",
+        metadata={"transcribed_by": "vision-model"},
+    )
+
+    message = task_message(image)
+
+    assert f"vision model transcribed from the image /sources/{image.id}.png" in message
+    assert "Certificate of Completion" in message
 
 
 def test_scripted_entry_and_skills_run_completes(
@@ -372,3 +402,44 @@ def test_planted_contradiction_becomes_a_question_and_changes_nothing(
     [question] = load_questions(store, status="open")
     assert (question.kind, question.field) == ("conflict", "dates")
     assert run.result.questions == [question.id]
+
+
+def test_someone_elses_certificate_records_nothing(tmp_path: Path, store: InMemoryStore) -> None:
+    """V-004: a certificate issued to a name sharing no word with the user's is ignored."""
+    profile = Profile.model_validate_json(
+        (Path(__file__).parents[3] / "fixtures" / "contracts" / "profile.json").read_text()
+    )
+    for fact in profile.facts:
+        put_fact(store, fact)
+    put_contact(store, profile.contact)
+    before = load_facts(store)
+    planted = Path(__file__).parents[3] / "src/rizzume/components/vault/evals/planted"
+    text = (planted / "other_certificate.txt").read_text()
+    document = SourceDocument(
+        connector="files",
+        name="other_certificate.txt",
+        uri="other_certificate.txt",
+        media_type="text/plain",
+        text=text,
+    )
+    run = VaultRun.start(document, store=store)
+    model = _scripted(
+        tool_call(
+            "classify_document",
+            {"document_type": "certificate", "reason": "a cert", "holder_name": "Ayesha Khan"},
+            "c1",
+        ),
+        tool_call(
+            "propose_fact",
+            {"kind": "certificate", "text": "Data Analysis", "quote": "Ayesha Khan"},
+            "c2",
+        ),
+    )
+
+    build_agent(model, _sources(tmp_path, document), LIMITS, store).invoke(
+        {"messages": [task_message(document)]}, context=run
+    )
+
+    assert load_facts(store) == before
+    assert run.result.facts_proposed == []
+    assert [i.item for i in run.result.ignored] == ["whole document"]

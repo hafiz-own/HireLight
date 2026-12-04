@@ -5,6 +5,7 @@ an agent. Every check runs in code; a refused call returns a short `Error: ...` 
 model can act on, and stores nothing. No tool can confirm or reject a fact.
 """
 
+import re
 from collections.abc import Iterable
 from dataclasses import dataclass, field
 from typing import Any, Literal, get_args
@@ -33,6 +34,7 @@ from rizzume.components.vault.text import (
 from rizzume.contracts import (
     Contact,
     DocumentResult,
+    DocumentType,
     Evidence,
     Fact,
     FactKind,
@@ -52,10 +54,15 @@ from rizzume.storage import (
     put_question,
 )
 
-DocumentType = Literal["cv", "other"]
 QuestionKind = Literal["conflict", "ambiguity"]
 EntryKind = Literal["education", "experience", "project"]
 FACT_KINDS: tuple[str, ...] = get_args(FactKind)
+# Documents issued to a named person: whose they are is checked in code (V-004, D48).
+ISSUED_TYPES = ("certificate", "transcript")
+HolderMatch = Literal["user", "partial", "other", "unknown"]
+NOT_USERS = "Error: this document is not the user's; nothing is recorded from it. Finish now."
+_NAME_SPLIT = re.compile(r"[\s.,-]+")
+_TITLES = frozenset({"mr", "ms", "mrs", "dr"})
 ENTRY_KINDS: tuple[str, ...] = get_args(EntryKind)
 
 
@@ -109,6 +116,8 @@ class VaultRun:
     # New values offered in this run's open questions, text -> question id (V-003): the
     # agent may not also propose them, so review never shows two versions.
     option_texts: dict[str, str] = field(default_factory=dict)
+    # Set when the holder's name shares no word with the user's (V-004): nothing is recorded.
+    not_users: bool = False
 
     @classmethod
     def start(
@@ -143,13 +152,39 @@ class VaultRun:
             quote=quote.strip(),
         )
 
-    def classify(self, document_type: str, reason: str) -> str:
-        """Record what kind of document this is."""
-        if document_type not in get_args(DocumentType):
-            return "Error: document_type must be 'cv' or 'other'."
+    def classify(self, document_type: str, reason: str, holder_name: str | None = None) -> str:
+        """Record what kind of document this is and, if issued to someone, whether to the user."""
+        types = get_args(DocumentType)
+        holder = (holder_name or "").strip()
+        if document_type not in types:
+            return f"Error: document_type must be one of {', '.join(types)}."
+        if document_type in ISSUED_TYPES and not holder:
+            return f"Error: a {document_type} needs holder_name, the name it is issued to."
         self.document_type = document_type  # type: ignore[assignment]
         self.result.document_type = document_type  # type: ignore[assignment]
-        return f"Classified as {document_type}."
+        done = f"Classified as {document_type}"
+        if document_type not in ISSUED_TYPES:
+            return f"{done}."
+        contact = get_contact(self.store, self.user_id)
+        stored = contact.name if contact else ""
+        match = holder_match(holder, stored)
+        if match == "user":
+            return f"{done}; issued to the user."
+        if match == "partial":
+            return (
+                f"{done}; the name only partly matches the user's ({stored}). Unless a user "
+                "rule says this name is theirs, ask one ambiguity question whether it is the "
+                "user. Then record the document as usual."
+            )
+        if match == "unknown":
+            return (
+                f"{done}; no name is stored to compare with. Ask one ambiguity question "
+                "whether this is the user's, then record the document as usual."
+            )
+        self.not_users = True
+        reason_line = f"issued to {holder}, not the user ({stored})"
+        self.result.ignored.append(IgnoredItem(item="whole document", reason=reason_line))
+        return f"{done}; {reason_line}. Nothing is recorded from it. Finish now."
 
     def propose_fact(
         self,
@@ -190,6 +225,8 @@ class VaultRun:
 
     def propose_skills(self, category: str, quote: str, items: list[SkillItem]) -> str:
         """Store every item of one skills line as a skill fact, each checked against the line."""
+        if self.not_users:
+            return NOT_USERS
         if self.document_type is None:
             return "Error: classify the document first with classify_document."
         if self._evidence(quote) is None:
@@ -223,6 +260,8 @@ class VaultRun:
         with a different detail (a question is filed instead); or an `Error: ...` string
         when nothing was stored.
         """
+        if self.not_users:
+            return NOT_USERS
         if self.document_type is None:
             return "Error: classify the document first with classify_document."
         if kind not in FACT_KINDS:
@@ -452,6 +491,8 @@ class VaultRun:
         links: dict[str, str] | None = None,
     ) -> str:
         """Save the contact if none is stored; never overwrite one (D43)."""
+        if self.not_users:
+            return NOT_USERS
         contact = Contact(
             name=name.strip(),
             email=email,
@@ -497,6 +538,25 @@ class VaultRun:
             f"links.{key}" for key, url in contact.links.items() if bare_link(url) not in text
         ]
         return missing
+
+
+def _name_words(name: str) -> set[str]:
+    words = (word for word in _NAME_SPLIT.split(name.casefold()) if len(word) > 1)
+    return {word for word in words if word not in _TITLES}
+
+
+def holder_match(holder: str, stored: str) -> HolderMatch:
+    """Whether a document issued to `holder` is the user's, whose stored name is `stored`.
+
+    By words, so "HAFIZ MUHAMMAD OWN MUSTAFVI" is "Hafiz Own" (one name holds the other),
+    "Hafiz Muhammad Mustafvi" only partly matches, and "Ayesha Khan" is someone else.
+    """
+    holder_words, stored_words = _name_words(holder), _name_words(stored)
+    if not stored_words:
+        return "unknown"
+    if holder_words and (holder_words <= stored_words or stored_words <= holder_words):
+        return "user"
+    return "partial" if holder_words & stored_words else "other"
 
 
 def _line(recorded: Recorded) -> str:
@@ -570,15 +630,22 @@ def _differing_fields(stored: Contact, new: Contact) -> list[str]:
 
 @tool
 def classify_document(
-    document_type: DocumentType, reason: str, runtime: ToolRuntime[VaultRun]
+    document_type: DocumentType,
+    reason: str,
+    runtime: ToolRuntime[VaultRun],
+    holder_name: str | None = None,
 ) -> str:
     """Say what the document is. Call this first, before any other vault tool.
 
     Args:
-        document_type: "cv" for a CV or resume, "other" for anything else.
+        document_type: "cv" a CV or resume; "certificate" a certificate or award issued to
+            a named person; "transcript" a result card or grade sheet; "project_doc" a
+            write-up of a project; "notes" the user's own notes about themselves; "other"
+            anything else, including notes not about the user.
         reason: One short sentence on why.
+        holder_name: For a certificate or transcript, the name it is issued to, as printed.
     """
-    return runtime.context.classify(document_type, reason)
+    return runtime.context.classify(document_type, reason, holder_name)
 
 
 @tool

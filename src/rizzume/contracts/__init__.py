@@ -19,6 +19,7 @@ from rizzume.contracts.profile import (
 )
 from rizzume.contracts.vault import (
     DocumentResult,
+    DocumentType,
     IgnoredItem,
     IngestReport,
     MemorySuggestion,
@@ -51,6 +52,7 @@ __all__ = [
     "Contact",
     "ContractModel",
     "DocumentResult",
+    "DocumentType",
     "Evidence",
     "Fact",
     "FactKind",

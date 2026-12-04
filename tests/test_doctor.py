@@ -100,6 +100,7 @@ def test_all_checks_ok(services: dict[str, object]) -> None:
     ]
     assert [line.split("]", 1)[1].split(":")[0].strip() for line in lines] == names
     assert all(line.startswith("[ok]") for line in lines)
+    assert "vision model: base-model" in _line(lines, ".env keys")
 
 
 def test_omniroute_unreachable_fails(services: dict[str, object]) -> None:

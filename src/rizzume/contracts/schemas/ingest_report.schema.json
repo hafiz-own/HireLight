@@ -31,6 +31,10 @@
             {
               "enum": [
                 "cv",
+                "certificate",
+                "transcript",
+                "project_doc",
+                "notes",
                 "other"
               ],
               "type": "string"
@@ -200,8 +204,8 @@
       "title": "Finished At"
     },
     "schema_version": {
-      "const": 3,
-      "default": 3,
+      "const": 4,
+      "default": 4,
       "title": "Schema Version",
       "type": "integer"
     },

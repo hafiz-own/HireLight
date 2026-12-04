@@ -78,7 +78,7 @@ Never use (removed, legacy or sunset):
 
 ## 6. Models and keys
 
-- All models come from **`src/rizzume/llm.py`**, nothing else creates one. Roles: `main`, `cheap`, `judge`, plus embeddings.
+- All models come from **`src/rizzume/llm.py`**, nothing else creates one. Roles: `main`, `cheap`, `judge`, `vision` (image transcription, defaults to `main`, D48), plus embeddings.
 - Default provider: **OmniRoute** (OpenAI-compatible): `LLM_BASE_URL`, `LLM_MODEL`, `LLM_API_KEY` in `.env`. Other providers come later through the same file.
 - Embeddings: local Ollama (`ollama:nomic-embed-text`) by default.
 - Evals pin one model with auto-routing off.

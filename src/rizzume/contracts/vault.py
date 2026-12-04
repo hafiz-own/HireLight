@@ -1,17 +1,20 @@
 """What one Profile vault ingest did: per document, what was proposed, asked and ignored."""
 
 from functools import partial
-from typing import Literal
+from typing import Any, Literal
 
-from pydantic import AwareDatetime, Field
+from pydantic import AwareDatetime, Field, model_validator
 
 from rizzume.contracts.base import (
     ContractModel,
     SchemaVersion1,
-    SchemaVersion3,
+    SchemaVersion4,
     new_id,
     utc_now,
 )
+
+# What a document is (V-004, D48); the agent sets it with `classify_document`.
+DocumentType = Literal["cv", "certificate", "transcript", "project_doc", "notes", "other"]
 
 
 class IgnoredItem(ContractModel):
@@ -26,7 +29,7 @@ class DocumentResult(ContractModel):
 
     document_id: str
     name: str
-    document_type: Literal["cv", "other"] | None = None  # None until the agent classifies it
+    document_type: DocumentType | None = None  # None until the agent classifies it
     status: Literal["complete", "incomplete", "skipped"]
     reason: str | None = None  # why it was skipped or is incomplete
     facts_proposed: list[str] = Field(default_factory=list)
@@ -53,7 +56,7 @@ class SkippedFile(ContractModel):
 class IngestReport(ContractModel):
     """Everything one `vault ingest` call did, for the CLI and later the Orchestrator UI."""
 
-    schema_version: SchemaVersion3 = 3
+    schema_version: SchemaVersion4 = 4
     user_id: str = "default"
     target: str
     started_at: AwareDatetime = Field(default_factory=utc_now)
@@ -61,6 +64,14 @@ class IngestReport(ContractModel):
     documents: list[DocumentResult] = Field(default_factory=list)
     skipped_files: list[SkippedFile] = Field(default_factory=list)
     tokens: dict[str, int] = Field(default_factory=dict)  # model name -> total tokens
+
+    @model_validator(mode="before")
+    @classmethod
+    def _upgrade_v3(cls, data: Any) -> Any:
+        """Read a v3 report as v4: v4 only added document types, so v3 values stay valid."""
+        if isinstance(data, dict) and data.get("schema_version") == 3:
+            return {**data, "schema_version": 4}
+        return data
 
 
 class MemorySuggestion(ContractModel):

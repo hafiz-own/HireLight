@@ -13,12 +13,14 @@ def test_reads_values_from_environment(
     llm_settings: Callable[..., LLMSettings], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setenv("LLM_MODEL_JUDGE", "judge-model")
+    monkeypatch.setenv("LLM_MODEL_VISION", "vision-model")
     monkeypatch.setenv("LLM_TIMEOUT", "15")
 
     settings = llm_settings()
 
     assert settings.llm_model == "base-model"
     assert settings.llm_model_judge == "judge-model"
+    assert settings.llm_model_vision == "vision-model"
     assert settings.llm_timeout == 15.0
     assert settings.llm_base_url == "http://localhost:20128/v1"
     assert settings.llm_max_retries == 2

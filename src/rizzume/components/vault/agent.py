@@ -36,7 +36,10 @@ what it says about the user, so they can confirm it later. You never decide what
 you propose, with evidence, and the user confirms.
 
 How to work (the document's full text is in the first message):
-1. Call classify_document first. For a CV, load and follow the read-cv skill.
+1. Call classify_document first. Then load the skill for the type: read-cv for a CV,
+   read-certificate for a certificate or transcript, read-document for a project
+   write-up or notes. For anything else, record what is about the user with the same
+   tools, or ignore the whole document with a reason.
 2. Call find_facts before proposing, to see what is already stored. For a fact already
    stored under other wording, pass its id as existing_fact_id.
 3. Propose with propose_entry, propose_skills and propose_fact. Every fact needs a quote
@@ -144,9 +147,19 @@ def task_message(document: SourceDocument, facts_stored: bool = False) -> str:
         if facts_stored
         else ""
     )
+    if document.metadata.get("transcribed_by"):
+        image = f"/sources/{document.id}{Path(document.uri).suffix.lower()}"
+        source = (
+            f"Below is the text a vision model transcribed from the image {image} "
+            f"({document.name}); /sources/{document.id}.txt holds the same text"
+        )
+    else:
+        source = (
+            f"Below is the full text of /sources/{document.id}.txt ({document.name}, "
+            f"{document.media_type})"
+        )
     return (
-        f"Below is the full text of /sources/{document.id}.txt ({document.name}, "
-        f"{document.media_type}); you do not need to read it. Record what it says about "
+        f"{source}; you do not need to read it. Record what it says about "
         f"the user.{check}\n\n<document>\n{document.text}\n</document>"
     )
 

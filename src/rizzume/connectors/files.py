@@ -146,6 +146,8 @@ class FilesConnector(Connector):
                 return SkippedItem(uri, "larger than 10 MB")
             data = file.read_bytes()
             text, extra = _EXTRACTORS[suffix](data)
+            # Some PDFs extract lost ligatures as NUL ("Certi\x00cates"); NUL is never text.
+            text = text.replace("\x00", "")
         except _Unreadable as error:
             return SkippedItem(uri, str(error))
         except Exception as error:  # files are arbitrary input; one must never abort a fetch

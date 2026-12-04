@@ -34,6 +34,12 @@ def cv_pdf() -> Path:
 
 
 @pytest.fixture
+def certificate_pdf() -> Path:
+    """bitbyte's Coursera certificate; its text layer has NUL characters and broken spacing."""
+    return FIXTURES / "master" / "Coursera 13PNUJUYJCPN.pdf"
+
+
+@pytest.fixture
 def contact() -> dict[str, str]:
     """Contact details from the profile fixture, to look for in extracted CV text."""
     return json.loads((FIXTURES / "contracts" / "profile.json").read_text())["contact"]

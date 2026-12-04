@@ -46,7 +46,14 @@ SPEC = EvalSpec(
     evaluators=[exact_match],
     thresholds=[Threshold(metric="exact_match", op=">=", value={minimum})],
 )
-add_eval_command(app, SPEC)
+OTHER = EvalSpec(
+    component="dummy-other",
+    dataset=SPEC.dataset,
+    target=lambda inputs: {{"answer": "wrong"}},
+    evaluators=[exact_match],
+    thresholds=[Threshold(metric="exact_match", op=">=", value=0.5)],
+)
+add_eval_command(app, SPEC, extra={{"other": OTHER}})
 """
 
 DATASET = Path(__file__).parent / "toy" / "dataset.jsonl"
@@ -56,10 +63,10 @@ DATASET = Path(__file__).parent / "toy" / "dataset.jsonl"
 def dummy_eval(make_component: Callable[..., Path], model_env: Path) -> Callable[..., object]:
     """Install the dummy component with the given threshold, then run `rizzume dummy eval`."""
 
-    def run(minimum: float = 0.6, uses_model: bool = False) -> object:
+    def run(minimum: float = 0.6, uses_model: bool = False, args: tuple = ()) -> object:
         source = _MANIFEST.format(dataset=str(DATASET), minimum=minimum, uses_model=uses_model)
         make_component("dummy", manifest_src=source)
-        return CliRunner().invoke(build_app(), ["dummy", "eval"])
+        return CliRunner().invoke(build_app(), ["dummy", "eval", *args])
 
     return run
 
@@ -82,3 +89,17 @@ def test_eval_needs_pinned_model(dummy_eval: Callable[..., object]) -> None:
     assert result.exit_code == 1
     assert "LLM_EVAL_MODEL" in result.stderr
     assert result.stdout == ""
+
+
+def test_dataset_option_runs_the_named_spec(dummy_eval: Callable[..., object]) -> None:
+    result = dummy_eval(args=("--dataset", "other"))
+
+    assert result.exit_code == 1  # the other spec's target always answers wrong
+    assert "Eval: dummy-other" in result.stdout
+
+
+def test_unknown_dataset_lists_the_names(dummy_eval: Callable[..., object]) -> None:
+    result = dummy_eval(args=("--dataset", "nope"))
+
+    assert result.exit_code == 1
+    assert "Unknown dataset 'nope'. Choose from: other" in result.stderr

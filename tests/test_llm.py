@@ -54,7 +54,7 @@ def test_chat_model_uses_settings(llm_settings: Callable[..., LLMSettings]) -> N
 
 
 def test_unknown_role_raises_value_error(llm_settings: Callable[..., LLMSettings]) -> None:
-    with pytest.raises(ValueError, match="main, cheap, judge"):
+    with pytest.raises(ValueError, match="main, cheap, judge, vision"):
         llm.get_chat_model("boss", llm_settings())
 
 
@@ -105,3 +105,22 @@ def test_model_factories_only_in_llm_py() -> None:
     ]
 
     assert offenders == []
+
+
+def test_vision_falls_back_to_main_then_shared_model(
+    llm_settings: Callable[..., LLMSettings],
+) -> None:
+    """D48: vision uses its own model, else the main model, else `LLM_MODEL`; a pin wins."""
+    assert llm.model_name_for("vision", llm_settings()) == "base-model"
+    assert llm.model_name_for("vision", llm_settings(llm_model_main="main-model")) == "main-model"
+    own = llm_settings(llm_model_main="main-model", llm_model_vision="vision-model")
+    assert llm.model_name_for("vision", own) == "vision-model"
+    pinned = llm_settings(llm_model_vision="vision-model", llm_eval_model="pinned-model")
+    assert llm.model_name_for("vision", pinned) == "pinned-model"
+
+
+def test_main_never_falls_back_to_vision(llm_settings: Callable[..., LLMSettings]) -> None:
+    settings = llm_settings(llm_model_vision="vision-model")
+
+    assert llm.model_name_for("main", settings) == "base-model"
+    assert llm.get_chat_model("vision", settings).model_name == "vision-model"

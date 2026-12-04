@@ -3,7 +3,8 @@
 A quote must really occur in the document (no fuzzy matching). Only differences that
 layout and typesetting introduce are folded: runs of whitespace (PDF lines wrap
 mid-sentence), dash styles (`--` in LaTeX, `–` in the PDF), curly quotes and LaTeX
-escapes such as `\\&`.
+escapes such as `\\&`. If that fails, spaces are ignored altogether, because some PDF text
+layers split words ("J un  12,  2025"); the characters must still match exactly.
 """
 
 import re
@@ -61,12 +62,21 @@ def find_quote(text: str, quote: str) -> int | None:
         return None
     haystack, origin = _normalise_with_map(text)
     position = haystack.find(needle)
-    return None if position < 0 else origin[position]
+    if position >= 0:
+        return origin[position]
+    kept = [index for index, char in enumerate(haystack) if char != " "]
+    position = "".join(haystack[index] for index in kept).find(needle.replace(" ", ""))
+    return None if position < 0 else origin[kept[position]]
 
 
 def location(document: SourceDocument, offset: int) -> str:
-    """`page N` for a PDF (pages are joined by form feeds), otherwise `line N`."""
+    """`page N` for a PDF (pages are joined by form feeds), otherwise `line N`.
+
+    Text a vision model transcribed from an image says so (V-004, D48).
+    """
     before = document.text[:offset]
+    if document.metadata.get("transcribed_by"):
+        return f"vision transcript, line {before.count(chr(10)) + 1}"
     if document.media_type == "application/pdf":
         return f"page {before.count(chr(12)) + 1}"
     return f"line {before.count(chr(10)) + 1}"

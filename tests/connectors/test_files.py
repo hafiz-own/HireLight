@@ -179,3 +179,17 @@ def test_unexpected_error_skips_one_file(tmp_path: Path, monkeypatch: pytest.Mon
 
     assert [d.name for d in result.documents] == ["good.txt"]
     assert result.skipped[0].reason == "could not read .md file: boom"
+
+
+def test_nul_characters_are_dropped(tmp_path: Path) -> None:
+    path = tmp_path / "notes.txt"
+    path.write_bytes(b"Google Career Certi\x00cates\n")
+
+    assert _one(path).text == "Google Career Certicates\n"
+
+
+def test_certificate_pdf_has_no_nul(certificate_pdf: Path) -> None:
+    document = _one(certificate_pdf)
+
+    assert "\x00" not in document.text
+    assert "Tools of the Trade: Linux and SQL" in document.text

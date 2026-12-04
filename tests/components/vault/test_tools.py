@@ -467,3 +467,115 @@ def test_new_tools_need_classification_first(
         "Languages", LANGUAGES, [SkillItem(text="Python")]
     )
     assert load_facts(store) == []
+
+
+# --- document types and the holder's name (V-004) ---
+
+CERTIFICATE = """\
+Certificate of Completion
+Awarded to {holder}
+Tools of the Trade: Linux and SQL
+"""
+
+
+def _certificate(holder: str) -> SourceDocument:
+    text = CERTIFICATE.format(holder=holder)
+    return SourceDocument(
+        connector="files", name="cert.txt", uri="cert.txt", media_type="text/plain", text=text
+    )
+
+
+def _with_contact(store: InMemoryStore, name: str = "Hafiz Own") -> None:
+    put_contact(store, Contact(name=name))
+
+
+@pytest.mark.parametrize(
+    "document_type", ["cv", "certificate", "transcript", "project_doc", "notes", "other"]
+)
+def test_classify_accepts_the_six_types(
+    document_type: str, run_for: RunFor, store: InMemoryStore
+) -> None:
+    _with_contact(store)
+    run = run_for(_certificate("Hafiz Own"), document_type=None)
+
+    reply = run.classify(document_type, "test", holder_name="Hafiz Own")
+
+    assert reply.startswith(f"Classified as {document_type}")
+    assert run.result.document_type == document_type
+
+
+def test_classify_refuses_an_unknown_type(run_for: RunFor) -> None:
+    run = run_for(_certificate("Hafiz Own"), document_type=None)
+
+    assert run.classify("receipt", "test").startswith("Error: document_type must be one of")
+    assert run.document_type is None
+
+
+@pytest.mark.parametrize("document_type", ["certificate", "transcript"])
+def test_issued_documents_need_the_holder_name(document_type: str, run_for: RunFor) -> None:
+    run = run_for(_certificate("Hafiz Own"), document_type=None)
+
+    assert "needs holder_name" in run.classify(document_type, "test", holder_name="  ")
+    assert run.document_type is None
+
+
+@pytest.mark.parametrize(
+    ("holder", "words"),
+    [
+        ("HAFIZ MUHAMMAD OWN MUSTAFVI", "issued to the user"),
+        ("Mr. H. Own", "issued to the user"),
+        ("Hafiz Muhammad Mustafvi", "only partly matches the user's (Hafiz Own)"),
+    ],
+)
+def test_holder_that_is_or_may_be_the_user_allows_proposals(
+    holder: str, words: str, run_for: RunFor, store: InMemoryStore
+) -> None:
+    _with_contact(store)
+    run = run_for(_certificate(holder), document_type=None)
+
+    assert words in run.classify("certificate", "test", holder_name=holder)
+    reply = run.propose_fact(
+        "certificate", "Tools of the Trade: Linux and SQL", quote="Tools of the Trade"
+    )
+    assert not reply.startswith("Error"), reply
+
+
+def test_someone_elses_document_records_nothing(run_for: RunFor, store: InMemoryStore) -> None:
+    _with_contact(store)
+    run = run_for(_certificate("Ayesha Khan"), document_type=None)
+
+    reply = run.classify("certificate", "test", holder_name="Ayesha Khan")
+
+    assert "Finish now" in reply
+    assert [(i.item, i.reason) for i in run.result.ignored] == [
+        ("whole document", "issued to Ayesha Khan, not the user (Hafiz Own)")
+    ]
+    replies = [
+        run.propose_fact("certificate", "Linux and SQL", quote="Tools of the Trade"),
+        run.propose_entry("education", "Linux and SQL", quote="Tools of the Trade"),
+        run.propose_skills("Tools", "Tools of the Trade: Linux and SQL", [SkillItem(text="SQL")]),
+        run.propose_contact("Ayesha Khan", quote="Awarded to Ayesha Khan"),
+    ]
+    assert all(r.startswith("Error: this document is not the user's") for r in replies)
+    assert load_facts(store) == []
+    assert get_contact(store).name == "Hafiz Own"
+
+
+def test_no_stored_contact_asks_and_allows_proposals(run_for: RunFor, store: InMemoryStore) -> None:
+    run = run_for(_certificate("Hafiz Own"), document_type=None)
+
+    assert "no name is stored" in run.classify("certificate", "test", holder_name="Hafiz Own")
+    assert not run.propose_fact("certificate", "Linux and SQL", quote="Linux and SQL").startswith(
+        "Error"
+    )
+
+
+@pytest.mark.parametrize(("document_type", "source"), [("cv", "cv"), ("certificate", "file")])
+def test_only_a_cv_gives_cv_evidence(
+    document_type: str, source: str, run_for: RunFor, store: InMemoryStore
+) -> None:
+    run_for(_certificate("Hafiz Own"), document_type=document_type).propose_fact(
+        "certificate", "Linux and SQL", quote="Linux and SQL"
+    )
+
+    assert load_facts(store)[0].evidence[0].source_type == source
