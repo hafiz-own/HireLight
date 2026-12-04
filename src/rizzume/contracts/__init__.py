@@ -14,6 +14,7 @@ from rizzume.contracts.profile import (
     FactKind,
     Preferences,
     Profile,
+    QuestionOption,
     VaultQuestion,
 )
 from rizzume.contracts.vault import (
@@ -61,6 +62,7 @@ __all__ = [
     "MemorySuggestion",
     "Preferences",
     "Profile",
+    "QuestionOption",
     "SkippedFile",
     "SourceDocument",
     "VaultQuestion",

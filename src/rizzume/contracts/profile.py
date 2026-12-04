@@ -108,26 +108,59 @@ class Profile(ContractModel):
         return self
 
 
-class VaultQuestion(ContractModel):
-    """A question the vault needs the user to answer before it can propose or change a fact."""
+class QuestionOption(ContractModel):
+    """One possible answer to a conflict: the related fact as it would read after it."""
 
-    schema_version: SchemaVersion1 = 1
+    label: str  # what the user reads, e.g. "Jan 2026 - Present (stored, line 140)"
+    fact_id: str  # the fact this option sets
+    text: str = Field(min_length=1)  # the fact's whole text after choosing this option
+    details: dict[str, str] = Field(default_factory=dict)  # the fact's whole details after it
+    evidence: Evidence | None = None  # where this value comes from; None for "keep stored"
+
+
+class VaultQuestion(ContractModel):
+    """A question the vault needs the user to answer before it can propose or change a fact.
+
+    A conflict lists options; option 0 keeps the stored fact as it was when the question
+    was asked (V-003, D47).
+    """
+
+    schema_version: SchemaVersion2 = 2
     id: str = Field(default_factory=partial(new_id, "q"))
+    kind: Literal["conflict", "ambiguity"] = "ambiguity"
     question: str = Field(min_length=1)
     context: str
     related_fact_ids: list[str] = Field(default_factory=list)
+    field: str | None = None  # for a conflict found by code, the detail that differs
+    options: list[QuestionOption] = Field(default_factory=list)
     source_document_id: str | None = None
     status: Literal["open", "answered", "dismissed"] = "open"
-    answer: str | None = None
+    answer: str | None = None  # the typed answer, or the chosen option's label
+    chosen_option: int | None = None  # index into options when the user picked one
+    dismiss_reason: str | None = None
     created_at: AwareDatetime = Field(default_factory=utc_now)
-    answered_at: AwareDatetime | None = None
+    answered_at: AwareDatetime | None = None  # when it was answered or dismissed
+
+    @model_validator(mode="before")
+    @classmethod
+    def _upgrade_v1(cls, data: Any) -> Any:
+        """Read a stored v1 question as v2: an ambiguity question with no options."""
+        if isinstance(data, dict) and data.get("schema_version") == 1:
+            return {**data, "schema_version": 2}
+        return data
 
     @model_validator(mode="after")
-    def _check_answer_matches_status(self) -> Self:
-        """An answered question has an answer and a time; an open one has neither."""
-        has_answer = self.answer is not None and self.answered_at is not None
-        if self.status == "answered" and not has_answer:
-            raise ValueError("an answered question needs answer and answered_at")
-        if self.status == "open" and (self.answer is not None or self.answered_at is not None):
+    def _check_status(self) -> Self:
+        """The fields that go with each status, and the shape of a conflict's options."""
+        if self.kind == "conflict" and len(self.options) < 2:
+            raise ValueError("a conflict question needs at least two options")
+        if self.chosen_option is not None and not 0 <= self.chosen_option < len(self.options):
+            raise ValueError("chosen_option is not one of the options")
+        decided = (self.answer, self.chosen_option, self.answered_at, self.dismiss_reason)
+        if self.status == "open" and any(value is not None for value in decided):
             raise ValueError("an open question cannot have an answer yet")
+        if self.status == "answered" and (self.answer is None or self.answered_at is None):
+            raise ValueError("an answered question needs answer and answered_at")
+        if self.status == "dismissed" and (self.answered_at is None or self.answer is not None):
+            raise ValueError("a dismissed question needs answered_at and has no answer")
         return self
