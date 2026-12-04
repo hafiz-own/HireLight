@@ -45,7 +45,9 @@ class Threshold(BaseModel):
 
     def passes(self, score: float) -> bool:
         """Whether `score` (a mean, or a failure count when hard) meets the threshold."""
-        return _OPS[self.op](score, self.value)
+        # A mean of floats drifts (three cases at 0.95 average to 0.9499999999999998), so
+        # compare at 9 decimals: far finer than any threshold, coarser than float noise.
+        return _OPS[self.op](round(score, 9), self.value)
 
     def describe(self) -> str:
         """The threshold as shown in the report, e.g. `>= 0.60` or `== 0 (hard)`."""

@@ -227,3 +227,16 @@ def test_masking_client_masks_and_becomes_global(monkeypatch: pytest.MonkeyPatch
     client = masking_client()
     assert run_trees.get_cached_client() is client
     assert client._anonymizer({"a": ["x@y.com"]}) == {"a": ["<email>"]}
+
+
+@pytest.mark.parametrize(
+    ("op", "score", "passes"),
+    [
+        (">=", sum([0.95, 0.95, 0.95]) / 3, True),  # 0.9499999999999998, float noise only
+        (">=", 0.949, False),
+        ("<=", 0.95 + 1e-12, True),
+        ("==", 0.1 + 0.2, True),
+    ],
+)
+def test_threshold_ignores_float_noise(op: str, score: float, passes: bool) -> None:
+    assert Threshold(metric="m", op=op, value=0.3 if op == "==" else 0.95).passes(score) is passes
