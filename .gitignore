@@ -2,6 +2,8 @@
 .env
 data/
 *.pdf
+# The committed CV fixture is the one exception (D37).
+!fixtures/**/*.pdf
 
 # Python and tooling
 .venv/

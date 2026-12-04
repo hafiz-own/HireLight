@@ -16,7 +16,7 @@ repos:
         name: block private files (.env, data/, PDFs)
         entry: "These files are private (secrets, user data or generated CVs) and must never be committed. Unstage them."
         language: fail
-        files: '(^\.env$|^data/|\.pdf$)'
+        files: '(^\.env$|^data/|^(?!fixtures/).*\.pdf$)'
 
   - repo: https://github.com/pre-commit/pre-commit-hooks
     rev: v6.0.0
