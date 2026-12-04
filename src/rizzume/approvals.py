@@ -54,13 +54,18 @@ def payload_hash(payload: Payload) -> str:
 
     A changed attachment changes the hash, so what goes out is exactly what was approved.
     """
+    attachments = payload.get("attachments") or []
+    if not isinstance(attachments, list) or not all(isinstance(p, str) for p in attachments):
+        raise ApprovalError("attachments must be a list of file paths")
     canonical = json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
     digest = hashlib.sha256(canonical.encode())
-    for path in payload.get("attachments") or []:
+    for path in attachments:
         try:
-            digest.update(hashlib.sha256(Path(str(path)).read_bytes()).digest())
+            digest.update(hashlib.sha256(Path(path).read_bytes()).digest())
         except FileNotFoundError as error:
             raise ApprovalError(f"attachment not found: {path}") from error
+        except OSError as error:  # a folder, no permission: never leave a request half-claimed
+            raise ApprovalError(f"attachment unreadable: {path}: {error}") from error
     return digest.hexdigest()
 
 

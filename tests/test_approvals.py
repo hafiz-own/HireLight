@@ -121,6 +121,7 @@ def test_changed_attachment_refused(approval_store: ApprovalStore, spy, tmp_path
 
     assert spy.calls == []
     assert approval_store.get(request.id).status == "approved"
+    assert [r.id for r in approval_store.list(status="approved")] == [request.id]
 
 
 def test_deleted_attachment_refused(approval_store: ApprovalStore, spy, tmp_path: Path) -> None:
@@ -132,6 +133,41 @@ def test_deleted_attachment_refused(approval_store: ApprovalStore, spy, tmp_path
 
     assert spy.calls == []
     assert approval_store.get(request.id).status == "approved"
+    assert [r.id for r in approval_store.list(status="approved")] == [request.id]
+
+
+def test_unreadable_attachment_refused(approval_store: ApprovalStore, spy, tmp_path: Path) -> None:
+    request, cv = _with_attachment(approval_store, tmp_path)
+    cv.unlink()
+    cv.mkdir()  # same path, now a folder: reading it raises IsADirectoryError
+
+    with pytest.raises(NotApprovedError, match="attachment unreadable"):
+        approval_store.run_approved(request.id, spy)
+
+    assert spy.calls == []
+    assert [r.id for r in approval_store.list(status="approved")] == [request.id]
+
+
+@pytest.mark.parametrize("attachments", ["cv.pdf", [1, 2]])
+def test_attachments_must_be_a_list_of_paths(
+    attachments: object, approval_store: ApprovalStore
+) -> None:
+    with pytest.raises(ApprovalError, match="list of file paths"):
+        _file(approval_store, {**EMAIL, "attachments": attachments})
+
+
+def test_nested_run_cannot_get_through(approval_store: ApprovalStore, spy) -> None:
+    request = _file(approval_store)
+    approval_store.decide(request.id, APPROVE)
+
+    def action_that_reenters(payload: dict[str, Any]) -> str:
+        with pytest.raises(NotApprovedError, match="executing"):
+            approval_store.run_approved(request.id, spy)
+        return "outer"
+
+    assert approval_store.run_approved(request.id, action_that_reenters) == "outer"
+    assert spy.calls == []
+    assert approval_store.get(request.id).status == "executed"
 
 
 def test_failing_action_marks_failed(approval_store: ApprovalStore, spy) -> None:
