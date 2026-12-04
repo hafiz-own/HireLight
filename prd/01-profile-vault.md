@@ -51,18 +51,20 @@ Python API: `ingest(source) -> IngestReport`, `sync(source=None) -> IngestReport
 - **Subagents:** none in V-001 to V-004; the skills do the work. V-005 adds a `repo-reader` subagent (with the `read-github-repo` skill) so each repo is summarised in its own context. The general-purpose subagent is off.
 - **Backend** (`CompositeBackend`):
   - `/sources/`: `FilesystemBackend(root_dir=data/vault/sources, virtual_mode=True)`. It holds each document's extracted text (`<doc_id>.txt`) and the original images, so the agent can read certificates with vision. Writes are denied with `FilesystemPermission`. The agent can grep past sources when checking conflicts, and the user can open the same files.
-  - `/memories/`: `StoreBackend` in the Foundation LangGraph store, namespaced by `user_id`.
+  - `/memories/`: `StoreBackend` in the Foundation LangGraph store, namespaced by `user_id` (added in V-002 with the memory flow, D43).
   - Everything else: `StateBackend` (scratch for one run).
 - **Tools** (the only way the agent changes anything):
   - `propose_fact` stores a `proposed` fact after checking it in code: the kind is valid, the evidence quote occurs in the source text, and it is not an exact duplicate.
   - `ask_question` stores an `open` `VaultQuestion`.
+  - `classify_document` says whether the document is a CV or something else; it must come first (V-001).
   - `ignore_item` records an "ignored, because..." line for the `IngestReport`.
   - `find_facts(kind, query)` returns existing facts so the agent can spot conflicts and duplicates.
-  - `suggest_memory(note, reason)` stores a pending memory suggestion (see Memory).
+  - `suggest_memory(note, reason)` stores a pending memory suggestion (see Memory; V-002, D43).
+  - `propose_contact` saves the contact from a CV header when none is stored, never overwriting (V-001, D43).
 
   The agent can never confirm a fact.
 - **Human in the loop:** the user confirms, edits or rejects facts after the run (`vault review`) and answers questions in `vault questions`. There is no `interrupt_on`, because nothing leaves the machine.
-- **Memory:** `memory=["/memories/AGENTS.md"]`. It holds how-to-work notes only (for example what not to propose, or how to word facts), never facts about the user.
+- **Memory** (built in V-002, D43): `memory=["/memories/AGENTS.md"]`. It holds how-to-work notes only (for example what not to propose, or how to word facts), never facts about the user.
   - The agent only reads it: writes to `/memories/` are denied, so an ingested document cannot plant a lasting instruction.
   - The agent may call `suggest_memory`. At the end of an interactive `vault ingest`, the CLI asks the user y / n / edit for each suggestion. Suggestions from unattended runs (daily check) wait for `vault review`.
   - Vault code also writes a note when the user says "save as rule" after answering a question or rejecting a fact with a reason, or runs `vault remember "..."`.
@@ -73,7 +75,7 @@ Python API: `ingest(source) -> IngestReport`, `sync(source=None) -> IngestReport
 
 - PV-1 Must accept PDF, .tex, .docx, .md, .txt and images (vision model) through the file connector.
 - PV-2 Must classify each source and produce an `IngestReport`: facts proposed, facts unchanged, conflicts, questions, items ignored with reasons.
-- PV-3 Must never mark a fact confirmed without the user (except contact details the user typed themselves in `prefs`).
+- PV-3 Must never mark a fact confirmed without the user. Contact details are not facts: those the user typed in `prefs`, or the header of the user's own CV (saved only when no contact exists, never overwritten, D43), need no confirmation.
 - PV-4 Must keep `Evidence` for every fact.
 - PV-5 Must turn contradictions and ambiguities into `VaultQuestion`s.
 - PV-6 Must read GitHub repos the user allows, through a token with read scope (or a GitHub MCP server via `MCPAdapter`).
@@ -89,13 +91,13 @@ Python API: `ingest(source) -> IngestReport`, `sync(source=None) -> IngestReport
 | Spec | Goal | Acceptance (summary) |
 |---|---|---|
 | `V-001-cv-ingest` | Ingest the CV (PDF + .tex) into proposed facts with evidence | On bitbyte's CV fixture: facts extracted match a hand-checked list (precision and recall thresholds below) |
-| `V-002-review-flow` | Confirm, edit, reject facts in the CLI; preferences | Only confirmed facts are returned by `ProfileReader` (test) |
+| `V-002-review-flow` | Confirm, edit, reject facts in the CLI; preferences; the memory flow (`suggest_memory`, `AGENTS.md`, "save as rule", `vault remember`, D43) | Only confirmed facts are returned by `ProfileReader` (test) |
 | `V-003-questions` | Conflict and ambiguity detection, question queue, answering updates facts | Planted contradictions in a fixture produce questions, not overwrites |
 | `V-004-any-file` | Reason about arbitrary files (certificate image, transcript, project doc, notes) | Each fixture file yields the expected kinds of facts or an "ignored, because..." line |
 | `V-005-github` | GitHub connector (allowlisted repos), repo-to-project reasoning, contribution share | On saved API fixtures: correct project facts, forks and tutorial repos handled sensibly |
 | `V-006-sync-and-daily` | On-demand sync and optional daily check producing proposals only | A new repo in the fixture produces one proposal and no confirmed change |
 | `V-007-reader-and-search` | `ProfileReader` API, embeddings, cross-component proposals | Query "React frontend job" returns the React project facts first |
-| `V-008-eval` | Vault eval dataset and evaluators | Thresholds below met with the pinned model |
+| `V-008-eval` | Vault eval dataset and evaluators, including the second sample CV, repeated runs, and a meaning-based second matching pass (embeddings or judge) for unmatched facts (D43) | Thresholds below met with the pinned model |
 
 ## 7. Judgment criteria and thresholds
 

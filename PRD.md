@@ -94,6 +94,7 @@ All components exchange data only through Pydantic v2 models in `src/rizzume/con
 | `Preferences` (roles, cities from profile, remote, experience level, salary floor optional and unset by default, daily send cap) | Profile vault / Settings | Scout, Apply |
 | `SourceDocument` (any ingested file or connector item, with type and text) | Connectors | Profile vault |
 | `VaultQuestion` (a question the vault needs the user to answer, with context) | Profile vault | Orchestrator UI, CLI |
+| `IngestReport` (per ingested document: type, status, facts proposed and unchanged, questions, ignored items, contact outcome, tokens; D43) | Profile vault | Orchestrator UI, CLI |
 | `JobPosting` (normalised job with source, source_url, freshness fields, flags) | Job scout, or pasted by the user | Tailor, Writer, Apply, Interview prep |
 | `JobRequirements` (must-haves, nice-to-haves, knockouts, apply method) | Job scout (or Tailor when given a raw JD) | Tailor, Writer |
 | `TriageResult` (score, matched, missing, reason, knockout flags) | Job scout | Orchestrator, Apply |

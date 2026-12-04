@@ -128,6 +128,9 @@ One place for every source, site, API, tool, project and reference found while r
 | `langsmith.anonymizer.create_anonymizer` | Mask PII in traces with `mask_pii`; set globally with `langsmith.run_trees.configure(client=...)` | Core (F-008, D39) | notes/2026-12-04_langsmith_evals |
 | openevals | Prebuilt LLM-as-judge evaluators | Not used: not installed; our `llm_judge` is a few lines over `llm.py` | notes/2026-12-04_langsmith_evals |
 | `deepagents.create_deep_agent` (deepagents 0.7.44) | Profile vault agent: skills, backends, memory, permissions | Core (D42) | notes/2026-12-04_vault_agent_shape |
+| `deepagents` harness profiles (`register_harness_profile`, `GeneralPurposeSubagentProfile(enabled=False)`) | Switch off the general-purpose subagent in the vault agent | Use (D42); key = the model's own `provider:identifier` (V-001 plan) | notes/2026-12-04_v001_api_check |
+| `deepagents.middleware.FilesystemMiddleware(tools=[...])` | Allowlist so the vault agent sees only read tools | Not used in V-001: the write deny is enforced and tested; one line to add later | notes/2026-12-04_v001_api_check |
+| `rapidfuzz` (3.14.7) | `token_set_ratio` for the vault eval matcher (later Scout dedupe) | Use (D43) | notes/2026-12-04_v001_live_eval |
 | `CompositeBackend` + `FilesystemBackend(virtual_mode=True)` + `StoreBackend` (deepagents 0.7.44) | Vault: read-only `/sources/`, scratch in state, `/memories/` in the LangGraph store | Core (D42) | notes/2026-12-04_vault_agent_shape |
 | `FilesystemPermission` (deepagents 0.7.44) | Deny agent writes to `/sources/` | Core (D42) | notes/2026-12-04_vault_agent_shape |
 | `HarnessProfile.general_purpose_subagent` (deepagents.profiles, beta) | Switch off the general-purpose subagent | Core (D42), beta API; exact call checked in the first agent spec | notes/2026-12-04_vault_agent_shape |
