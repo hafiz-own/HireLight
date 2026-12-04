@@ -8,11 +8,14 @@ Overwritten at every session break. It holds the state and the prompt for the ne
 - **Profile vault step 0 is done:** D42 in `research/DECISIONS.md`, section 4.1 of `prd/01-profile-vault.md`, research in `research/notes/2026-12-04_vault_agent_shape.md`. The shape:
   - a deep agent, one run per `SourceDocument`, with skills only until V-005;
   - a read-only `/sources/` FilesystemBackend, a `/memories/AGENTS.md` StoreBackend (how-to-work notes only) and StateBackend scratch;
+  - the agent never writes memory: it calls `suggest_memory`, and the user approves y / n / edit, or saves a rule themselves ("save as rule", `vault remember`);
   - proposal tools validated in code, and `find_facts` for conflicts;
   - no `interrupt_on`, and call limits on every run.
 - **Open points for later specs:**
   - The call that switches off the general-purpose subagent goes through `HarnessProfile` (beta). Check it in the first spec that builds the agent.
-  - How the agent learns memory notes (mainly from answers to questions) gets settled in that spec's interview.
+  - Which spec builds the memory flow (`suggest_memory`, "save as rule", `vault remember`) is settled in the V-001 or V-002 interview.
+  - Original images in `/sources/` need a vision-capable `main` model through OmniRoute (the same multimodal risk that ruled out raw PDFs). Check it live in V-004, or use a separate vision call there.
+  - The `StoreBackend` namespace for `user_id` (namespace factory over the runtime) is not checked yet. Check it in the first spec that builds the agent.
 - **Known limits carried over:**
   - Tectonic can't compile Jake's template (D21 reopened for T-001).
   - MCP is deferred (needs `fastmcp`).

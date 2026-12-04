@@ -58,10 +58,15 @@ Python API: `ingest(source) -> IngestReport`, `sync(source=None) -> IngestReport
   - `ask_question` stores an `open` `VaultQuestion`.
   - `ignore_item` records an "ignored, because..." line for the `IngestReport`.
   - `find_facts(kind, query)` returns existing facts so the agent can spot conflicts and duplicates.
+  - `suggest_memory(note, reason)` stores a pending memory suggestion (see Memory).
 
   The agent can never confirm a fact.
 - **Human in the loop:** the user confirms, edits or rejects facts after the run (`vault review`) and answers questions in `vault questions`. There is no `interrupt_on`, because nothing leaves the machine.
-- **Memory:** `memory=["/memories/AGENTS.md"]`. It holds how-to-work notes only (for example what not to propose, or how to word facts), never facts about the user. A test enforces this in the first spec that writes memory.
+- **Memory:** `memory=["/memories/AGENTS.md"]`. It holds how-to-work notes only (for example what not to propose, or how to word facts), never facts about the user.
+  - The agent only reads it: writes to `/memories/` are denied, so an ingested document cannot plant a lasting instruction.
+  - The agent may call `suggest_memory`. At the end of an interactive `vault ingest`, the CLI asks the user y / n / edit for each suggestion. Suggestions from unattended runs (daily check) wait for `vault review`.
+  - Vault code also writes a note when the user says "save as rule" after answering a question or rejecting a fact with a reason, or runs `vault remember "..."`.
+  - Only vault code writes `AGENTS.md`. Tests enforce this and the no-facts rule in the first spec that touches memory.
 - **Limits:** `ModelCallLimitMiddleware` and `ToolCallLimitMiddleware` on every run. Tokens are logged with `llm.track_usage("vault")` and reported in the `IngestReport`.
 
 ## 5. Functional requirements
