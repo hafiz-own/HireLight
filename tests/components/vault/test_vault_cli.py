@@ -1,6 +1,7 @@
 """`rizzume vault ...`: ingest, show, review, script commands, rules, prefs, contact."""
 
 from collections.abc import Callable
+from datetime import timedelta
 from pathlib import Path
 
 import pytest
@@ -10,10 +11,19 @@ from typer.testing import CliRunner
 
 from rizzume import approvals
 from rizzume.cli import build_app
-from rizzume.components.vault import api, cli, memory
+from rizzume.components.vault import api, cli, memory, questions, review
+from rizzume.components.vault.conflicts import keep_option
 from rizzume.components.vault.store import resolve_store
-from rizzume.contracts import Contact, Evidence, Fact, MemorySuggestion
-from rizzume.storage import get_contact, load_facts, put_contact, put_fact
+from rizzume.contracts import (
+    Contact,
+    Evidence,
+    Fact,
+    MemorySuggestion,
+    QuestionOption,
+    VaultQuestion,
+    utc_now,
+)
+from rizzume.storage import get_contact, load_facts, put_contact, put_fact, put_question
 from rizzume.testing import tool_call
 
 runner = CliRunner()
@@ -407,3 +417,238 @@ def test_contact_needs_a_name_then_changes_fields_and_links(vault: SqliteStore) 
     stored = get_contact(vault)
     assert (stored.name, stored.city, stored.links) == ("Hafiz", "Lahore", {"site": "h.dev"})
     assert '"city": "Lahore"' in result.output
+
+
+# --- V-003: questions ---
+
+OLD_TA = "TA at PUCIT, Jan 2026 - Present"
+NEW_TA = "TA at PUCIT, Sep 2025 - Present"
+
+
+def _entry(store: SqliteStore) -> Fact:
+    return _put(
+        store,
+        "fact_e",
+        OLD_TA,
+        kind="experience",
+        status="confirmed",
+        details={"dates": "Jan 2026 - Present"},
+    )
+
+
+def _conflict(store: SqliteStore, entry: Fact, minutes: int = 0) -> VaultQuestion:
+    question = VaultQuestion(
+        id="q_dates",
+        kind="conflict",
+        question="Which dates?",
+        context="notes.md, line 2",
+        related_fact_ids=[entry.id],
+        field="dates",
+        options=[
+            keep_option(entry),
+            QuestionOption(
+                label=f"{NEW_TA} (notes.md, line 2)",
+                fact_id=entry.id,
+                text=NEW_TA,
+                details={"dates": "Sep 2025 - Present"},
+                evidence=Evidence(source_type="file", source_ref="notes.md", quote="Sep 2025"),
+            ),
+        ],
+        created_at=utc_now() + timedelta(minutes=minutes),
+    )
+    put_question(store, question)
+    return question
+
+
+def _ambiguity(store: SqliteStore, minutes: int = 0) -> VaultQuestion:
+    question = VaultQuestion(
+        id="q_team",
+        question="Was it a team role?",
+        context="notes.md",
+        related_fact_ids=["fact_e"],
+        created_at=utc_now() + timedelta(minutes=minutes),
+    )
+    put_question(store, question)
+    return question
+
+
+def _fact(store: SqliteStore, fact_id: str) -> Fact:
+    return next(f for f in load_facts(store) if f.id == fact_id)
+
+
+def test_questions_pick_the_new_value(vault: SqliteStore) -> None:
+    _conflict(vault, _entry(vault))
+
+    result = _vault("questions", input="2\n\n")
+
+    assert result.exit_code == 0, result.output
+    assert "1. " + OLD_TA in result.output and "2. " + NEW_TA in result.output
+    assert _fact(vault, "fact_e").text == NEW_TA
+    assert "answered 1, dismissed 0, left 0, rules saved 0" in result.output
+
+
+def test_questions_type_and_edit_the_fact(
+    vault: SqliteStore, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _entry(vault)
+    _ambiguity(vault)
+    forms: list[str] = []
+
+    def editor(text: str) -> str:
+        forms.append(text)
+        return "TA at PUCIT, team of three\ndates: Jan 2026 - Present\n# your answer: x\n"
+
+    monkeypatch.setattr(approvals, "edit_text", editor)
+
+    result = _vault("questions", input="t\nTeam of three TAs\ne\n\n")
+
+    assert result.exit_code == 0, result.output
+    assert "# your answer: Team of three TAs" in forms[0]
+    fact = _fact(vault, "fact_e")
+    assert (fact.text, fact.original_text) == ("TA at PUCIT, team of three", OLD_TA)
+
+
+def test_questions_type_and_add_a_new_fact(vault: SqliteStore) -> None:
+    _entry(vault)
+    _ambiguity(vault)
+
+    result = _vault("questions", input="t\nRan weekly lab quizzes\na\n\n\n\n")
+
+    assert result.exit_code == 0, result.output
+    [new] = [f for f in load_facts(vault) if f.id != "fact_e"]
+    assert (new.text, new.part_of, new.status) == ("Ran weekly lab quizzes", "fact_e", "confirmed")
+
+
+def test_questions_keep_an_answer_only(vault: SqliteStore) -> None:
+    entry = _entry(vault)
+    _ambiguity(vault)
+
+    result = _vault("questions", input="t\nNot sure\nk\n\n")
+
+    assert result.exit_code == 0, result.output
+    assert load_facts(vault) == [entry]
+    assert "answered 1" in result.output
+
+
+def test_questions_dismiss_and_save_the_reason_as_a_rule(vault: SqliteStore) -> None:
+    _entry(vault)
+    _ambiguity(vault)
+
+    result = _vault("questions", input="d\nDo not ask about team size.\ny\n")
+
+    assert memory.list_rules(store=vault) == ["Do not ask about team size."]
+    assert "dismissed 1, left 0, rules saved 1" in result.output
+    assert (
+        "<!-- questions" in vault.get(("default", "memories"), memory.AGENTS_FILE).value["content"]
+    )
+
+
+def test_questions_refused_rule_does_not_stop_the_walk(vault: SqliteStore) -> None:
+    entry = _entry(vault)
+    _ambiguity(vault)
+    _conflict(vault, entry, minutes=1)
+
+    result = _vault("questions", input="d\nMail me at a@b.com\ny\n1\n\n")
+
+    assert "Not saved:" in result.output
+    assert "answered 1, dismissed 1, left 0, rules saved 0" in result.output
+
+
+def test_questions_skip_and_quit(vault: SqliteStore) -> None:
+    entry = _entry(vault)
+    _ambiguity(vault)
+    _conflict(vault, entry, minutes=1)
+
+    result = _vault("questions", input="s\nq\n")
+
+    assert "answered 0, dismissed 0, left 2, rules saved 0" in result.output
+
+
+def test_questions_stale_refuses_the_new_value(vault: SqliteStore) -> None:
+    _conflict(vault, _entry(vault))
+    review.edit("fact_e", review.FactEdit(text="TA at PUCIT since 2025"), store=vault)
+
+    result = _vault("questions", input="2\n1\n\n")
+
+    assert "(fact changed since asked)" in result.output
+    assert "Not saved: the fact changed since this was asked" in result.output
+    assert _fact(vault, "fact_e").text == "TA at PUCIT since 2025"
+    assert "answered 1" in result.output
+
+
+def test_questions_needs_a_terminal_but_list_does_not(
+    vault: SqliteStore, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _conflict(vault, _entry(vault))
+    monkeypatch.setattr(cli, "_is_interactive", lambda: False)
+
+    walked = _vault("questions")
+    listed = _vault("questions", "--list")
+
+    assert walked.exit_code == 1 and "Not a terminal" in walked.output
+    assert listed.exit_code == 0
+    assert "q_dates | conflict | dates | fact_e" in listed.output
+    assert "2. " + NEW_TA in listed.output
+    assert questions.open_count(store=vault) == 1
+
+
+def test_list_with_nothing_open(vault: SqliteStore) -> None:
+    assert "No open questions." in _vault("questions", "--list").output
+
+
+def test_answer_and_dismiss_scripts(vault: SqliteStore) -> None:
+    entry = _entry(vault)
+    _conflict(vault, entry)
+    _ambiguity(vault)
+
+    picked = _vault("answer", "q_dates", "--option", "2")
+    dismissed = _vault("dismiss", "q_team", "--reason", "not relevant")
+
+    assert picked.exit_code == 0, picked.output
+    assert (
+        "q_dates: answered" in picked.output
+        and f"fact_e | confirmed | - | {NEW_TA}" in picked.output
+    )
+    assert dismissed.exit_code == 0 and "q_team: dismissed" in dismissed.output
+    assert questions.open_count(store=vault) == 0
+
+
+@pytest.mark.parametrize(
+    "args",
+    [
+        ["answer", "q_team", "--option", "1", "--text", "x"],
+        ["answer", "q_team"],
+        ["answer", "q_nope", "--text", "x"],
+        ["answer", "q_team", "--option", "1"],
+        ["dismiss", "q_nope"],
+    ],
+)
+def test_answer_and_dismiss_refusals_exit_1(vault: SqliteStore, args: list[str]) -> None:
+    _entry(vault)
+    _ambiguity(vault)
+
+    result = _vault(*args)
+
+    assert result.exit_code == 1
+    assert questions.open_count(store=vault) == 1
+
+
+def test_answer_text_changes_no_fact(vault: SqliteStore) -> None:
+    entry = _entry(vault)
+    _ambiguity(vault)
+
+    result = _vault("answer", "q_team", "--text", "Team of three")
+
+    assert result.exit_code == 0 and "q_team: answered" in result.output
+    assert load_facts(vault) == [entry]
+
+
+def test_review_and_show_point_at_open_questions(vault: SqliteStore) -> None:
+    _entry(vault)
+    _ambiguity(vault)
+
+    reviewed = _vault("review")
+    shown = _vault("show")
+
+    assert "1 open questions (see vault questions)" in reviewed.output
+    assert "1 open questions (see vault questions)" in shown.output

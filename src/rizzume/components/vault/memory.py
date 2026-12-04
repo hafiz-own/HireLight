@@ -28,7 +28,7 @@ SUGGESTIONS = "memory_suggestions"
 MAX_NOTE = 300
 MAX_FILE = 4_000  # characters, resent on every model turn (about 1K tokens)
 
-Origin = Literal["ingest", "review", "remember"]
+Origin = Literal["ingest", "review", "remember", "questions"]
 _COMMENT = re.compile(r"\s*<!--.*?-->")
 
 

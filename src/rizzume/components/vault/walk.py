@@ -45,14 +45,19 @@ def ask(prompt: str, choices: str) -> str:
             return answer
 
 
-def edit_form(fact: Fact) -> review.FactEdit | None:
+def edit_form(fact: Fact, note: str | None = None) -> review.FactEdit | None:
     """Edit a fact in `$EDITOR`: the text on the first line, then `key: value` details.
 
-    Returns `None` when the editor fails, the form cannot be read, or nothing changed.
+    `note` (the user's answer to a question) is shown as a `#` line, and `#` lines are
+    dropped. Returns `None` when the editor fails, the form cannot be read, or nothing changed.
     """
     form = fact.text + "\n" + "".join(f"{key}: {value}\n" for key, value in fact.details.items())
+    if note:
+        form += f"# your answer: {note}\n"
     saved = approvals.edit_text(form)
-    lines = [line for line in (saved or "").splitlines() if line.strip()]
+    lines = [
+        line for line in (saved or "").splitlines() if line.strip() and not line.startswith("#")
+    ]
     if not lines:
         return None
     details = {}
@@ -193,7 +198,7 @@ class Walk:
                     if self._reject_entry(fact):
                         return
                     continue
-                reason = _reason()
+                reason = reason_prompt()
                 review.reject(fact.id, **self._kw())
                 self.counts.rejected += 1
                 self._offer_rule(reason)
@@ -228,7 +233,7 @@ class Walk:
 
     def _reject_entry(self, entry: Fact) -> bool:
         """Decide every bullet not said elsewhere, then reject. False when cancelled."""
-        reason = _reason()
+        reason = reason_prompt()
         plan: list[tuple[str, Fact, str | None]] = []  # (action, bullet, target id)
         for match in review.bullet_matches(entry.id, **self._kw()):
             if match.verdict == "same":
@@ -354,7 +359,7 @@ class Walk:
             return
         choice = ask("Save as a rule for future ingests? [y]es, [n]o, [e]dit", "yne")
         note = reason if choice == "y" else _edited_note(reason) if choice == "e" else None
-        if note and _save_rule(note, "review", self.store, self.user_id):
+        if note and save_rule(note, "review", self.store, self.user_id):
             self.counts.rules += 1
 
 
@@ -382,7 +387,8 @@ def decide_suggestions(
     return saved
 
 
-def _save_rule(note: str, origin: memory.Origin, store: BaseStore, user_id: str) -> bool:
+def save_rule(note: str, origin: memory.Origin, store: BaseStore, user_id: str) -> bool:
+    """Save a rule the user approved; print why when it is refused. True when saved."""
     try:
         memory.add_rule(note, origin, user_id=user_id, store=store)
     except memory.RuleError as error:
@@ -397,7 +403,8 @@ def _edited_note(note: str) -> str | None:
     return text or None
 
 
-def _reason() -> str:
+def reason_prompt() -> str:
+    """Ask for an optional reason; empty when the user just presses Enter."""
     return typer.prompt("Reason (optional)", default="", show_default=False).strip()
 
 

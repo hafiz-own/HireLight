@@ -2,8 +2,8 @@
 
 `ingest` reads files through the files connector, keeps each document's text in a
 read-only sources folder, and runs the vault agent once per new document. Review,
-memory rules, preferences and contact (V-002) are plain Python, re-exported here so other
-code imports only this module (CLAUDE.md section 8).
+memory rules, preferences and contact (V-002) and answering questions (V-003) are plain
+Python, re-exported here so other code imports only this module (CLAUDE.md section 8).
 """
 
 import logging
@@ -18,6 +18,13 @@ from langgraph.store.base import BaseStore
 from rizzume.components.vault.agent import build_agent, task_message
 from rizzume.components.vault.memory import add_rule, forget_rule, list_rules
 from rizzume.components.vault.prefs import get_preferences, set_contact, set_preferences
+from rizzume.components.vault.questions import (
+    QuestionError,
+    add_user_fact,
+    answer,
+    dismiss,
+    open_questions,
+)
 from rizzume.components.vault.review import (
     FactEdit,
     bullet_matches,
@@ -40,9 +47,13 @@ logger = logging.getLogger(__name__)
 
 __all__ = [
     "FactEdit",
+    "QuestionError",
     "add_rule",
+    "add_user_fact",
+    "answer",
     "bullet_matches",
     "confirm",
+    "dismiss",
     "edit",
     "forget_rule",
     "get_preferences",
@@ -50,6 +61,7 @@ __all__ = [
     "list_rules",
     "merge",
     "move",
+    "open_questions",
     "pending_facts",
     "reject",
     "set_contact",

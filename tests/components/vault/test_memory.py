@@ -38,6 +38,12 @@ def test_add_rule_writes_a_bullet_with_its_origin(store: InMemoryStore) -> None:
     assert list_rules(store=store) == [RULE]
 
 
+def test_a_rule_saved_after_a_question_has_the_questions_origin(store: InMemoryStore) -> None:
+    add_rule("Do not ask about months.", "questions", store=store)
+
+    assert _file(store).startswith("- Do not ask about months. <!-- questions 20")
+
+
 @pytest.mark.parametrize(
     ("note", "reason"),
     [

@@ -4,9 +4,10 @@ import sys
 from typing import Annotated
 
 import typer
+from langgraph.store.base import BaseStore
 from pydantic import ValidationError
 
-from rizzume.components.vault import memory, review
+from rizzume.components.vault import memory, questions, review
 from rizzume.components.vault.api import ingest
 from rizzume.components.vault.evals.spec import SPEC
 from rizzume.components.vault.prefs import (
@@ -15,6 +16,7 @@ from rizzume.components.vault.prefs import (
     set_contact,
     set_preferences,
 )
+from rizzume.components.vault.question_walk import QuestionWalk, block
 from rizzume.components.vault.store import resolve_store
 from rizzume.components.vault.walk import Walk, decide_suggestions, edit_form
 from rizzume.config import ConfigError
@@ -113,6 +115,7 @@ def show(
     lost = review.orphans(store=store)
     if lost:
         typer.echo(f"\n{len(lost)} bullets need a new entry (see vault review)")
+    _open_questions_line(store)
     contact = get_contact(store)
     typer.echo(f"\ncontact: {contact.model_dump_json(exclude_none=True) if contact else 'none'}")
 
@@ -129,8 +132,16 @@ def review_command() -> None:
     if not review.pending_facts(store=store) and not review.orphans(store=store):
         if not memory.pending_suggestions(store=store):
             typer.echo("Nothing to review.")
+            _open_questions_line(store)
             return
     typer.echo(Walk(store).run().line())
+    _open_questions_line(store)
+
+
+def _open_questions_line(store: BaseStore) -> None:
+    count = questions.open_count(store=store)
+    if count:
+        typer.echo(f"\n{count} open questions (see vault questions)")
 
 
 @app.command("confirm")
@@ -221,6 +232,69 @@ def merge_command(
 
 def _changed_lines(facts: list[Fact]) -> str:
     return "\n".join(f"{f.id} | {f.status} | {f.part_of or '-'} | {f.text}" for f in facts)
+
+
+# --- questions ---
+
+
+@app.command("questions")
+def questions_command(
+    list_only: Annotated[
+        bool, typer.Option("--list", help="Print open questions without asking.")
+    ] = False,
+) -> None:
+    """Answer the vault's open questions: pick an option, type an answer or dismiss."""
+    store = resolve_store(None)
+    if list_only:
+        facts = {fact.id: fact for fact in load_facts(store)}
+        blocks = [block(q, facts) for q in questions.open_questions(store=store)]
+        typer.echo("\n\n".join(blocks) or "No open questions.")
+        return
+    if not _is_interactive():
+        raise _fail(
+            "Not a terminal: nothing was answered. "
+            "Use vault questions --list, vault answer or vault dismiss."
+        )
+    if not questions.open_questions(store=store):
+        typer.echo("No open questions.")
+        return
+    typer.echo(QuestionWalk(store).run().line())
+
+
+@app.command("answer")
+def answer_command(
+    question_id: Annotated[str, typer.Argument(help="The question to answer.")],
+    option: Annotated[int | None, typer.Option(help="The option's number, as listed.")] = None,
+    text: Annotated[str | None, typer.Option(help="A typed answer; changes no fact.")] = None,
+) -> None:
+    """Answer a question with one of its options or a typed answer."""
+    if (option is None) == (text is None):
+        raise _fail("Give exactly one of --option and --text.")
+    store = resolve_store(None)
+    before = {fact.id: fact for fact in load_facts(store)}
+    try:
+        answered = questions.answer(
+            question_id, option=None if option is None else option - 1, text=text, store=store
+        )
+    except questions.QuestionError as error:
+        raise _fail(f"{question_id}: {error}") from error
+    typer.echo(f"{answered.id}: {answered.status}")
+    changed = [f for f in load_facts(store) if before.get(f.id) != f]
+    if changed:
+        typer.echo(_changed_lines(changed))
+
+
+@app.command("dismiss")
+def dismiss_command(
+    question_id: Annotated[str, typer.Argument(help="The question to dismiss.")],
+    reason: Annotated[str | None, typer.Option(help="Why, for your own record.")] = None,
+) -> None:
+    """Close a question without an answer; no fact changes."""
+    try:
+        dismissed = questions.dismiss(question_id, reason, store=resolve_store(None))
+    except questions.QuestionError as error:
+        raise _fail(f"{question_id}: {error}") from error
+    typer.echo(f"{dismissed.id}: {dismissed.status}")
 
 
 # --- rules ---
