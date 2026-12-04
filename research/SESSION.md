@@ -4,18 +4,16 @@ Overwritten at every session break. It holds the state and the prompt for the ne
 
 ## Status (4 Dec 2026)
 
-- **Foundation is done** (F-001 to F-009, 270 offline tests, ruff clean).
-- **Profile vault step 0 is done:** D42 in `research/DECISIONS.md`, section 4.1 of `prd/01-profile-vault.md`, research in `research/notes/2026-12-04_vault_agent_shape.md`. The shape:
-  - a deep agent, one run per `SourceDocument`, with skills only until V-005;
-  - a read-only `/sources/` FilesystemBackend, a `/memories/AGENTS.md` StoreBackend (how-to-work notes only) and StateBackend scratch;
-  - the agent never writes memory: it calls `suggest_memory`, and the user approves y / n / edit, or saves a rule themselves ("save as rule", `vault remember`);
-  - proposal tools validated in code, and `find_facts` for conflicts;
-  - no `interrupt_on`, and call limits on every run.
+- **Foundation is done** (F-001 to F-009).
+- **V-001-cv-ingest is done** (`specs/vault/V-001-cv-ingest/`, D43 and its addendum, notes `2026-12-04_v001_api_check` and `2026-12-04_v001_live_eval`). 338 offline tests pass and ruff is clean. The live `rizzume vault eval` (run 5, pinned `cx/gpt-5.6-luna`) passes: recall 0.99, precision 0.99, all hard gates.
+  - The vault deep agent has six validated tools: `classify_document`, `propose_fact`, `find_facts`, `ask_question`, `ignore_item` and `propose_contact`. Sources (`/sources/`) and skills (`/skills/`) are read-only, there are call limits, and the general-purpose subagent is off (a harness profile under the model's own key).
+  - `IngestReport` v1 is a shared contract. `vault ingest [--force]`, `vault show` and `vault eval` work. Re-ingesting the same bytes is skipped.
 - **Open points for later specs:**
-  - The call that switches off the general-purpose subagent goes through `HarnessProfile` (beta). Check it in the first spec that builds the agent.
-  - Which spec builds the memory flow (`suggest_memory`, "save as rule", `vault remember`) is settled in the V-001 or V-002 interview.
-  - Original images in `/sources/` need a vision-capable `main` model through OmniRoute (the same multimodal risk that ruled out raw PDFs). Check it live in V-004, or use a separate vision call there.
-  - The `StoreBackend` namespace for `user_id` (namespace factory over the runtime) is not checked yet. Check it in the first spec that builds the agent.
+  - The memory flow (`suggest_memory`, `/memories/AGENTS.md` StoreBackend route with `namespace=lambda rt: (...)`, "save as rule", `vault remember`) is part of **V-002** (D43).
+  - V-008 adds the second sample CV, repeated eval runs, and a meaning-based second matching pass (embeddings or judge) for unmatched facts.
+  - Cost: one CV ingest takes 73K to 240K tokens (every turn resends the CV and tool history). The eval takes about 730K. The `.tex` run used 29 of the 40 allowed model calls. Worth a look before V-008 (for example the CV text in the first message, or fewer turns).
+  - `.env` has no `LLM_EVAL_MODEL`. Evals were run with `LLM_EVAL_MODEL=cx/gpt-5.6-luna` in the command's environment. bitbyte may add it to `.env`.
+  - Original images in `/sources/` need a vision-capable model (V-004).
 - **Known limits carried over:**
   - Tectonic can't compile Jake's template (D21 reopened for T-001).
   - MCP is deferred (needs `fastmcp`).
@@ -23,24 +21,25 @@ Overwritten at every session break. It holds the state and the prompt for the ne
 
 ## Next step
 
-V-001-cv-ingest (`prd/01-profile-vault.md` section 6): interview, then spec, then stop for approval (CLAUDE.md section 2).
+V-002-review-flow (`prd/01-profile-vault.md` section 6): interview, then spec, then stop for approval (CLAUDE.md section 2). It includes the memory flow (D43).
 
 ## Prompt for the next session
 
 ```
-We are building Rizzume (PUCIT Agentic AI Lab). Foundation (F-001..F-009) is done and the
-Profile vault agent shape is decided (D42). Read, in order: CLAUDE.md, PRD.md,
-prd/01-profile-vault.md (especially section 4.1), research/SESSION.md, D37-D42 in
-research/DECISIONS.md and research/notes/2026-12-04_vault_agent_shape.md. Skim src/rizzume/
-(contracts/profile.py, contracts/documents.py, storage/profile.py, connectors, llm.py,
-testing.py, evals) only for the APIs V-001 will use.
+We are building Rizzume (PUCIT Agentic AI Lab). Foundation (F-001..F-009) and V-001-cv-ingest
+are done. Read, in order: CLAUDE.md, PRD.md, prd/01-profile-vault.md (sections 4.1 and 6),
+research/SESSION.md, D42-D43 (with the D43 addendum) in research/DECISIONS.md, and
+specs/vault/V-001-cv-ingest/spec.md. Skim src/rizzume/components/vault/ (tools.py, api.py,
+agent.py, cli.py), storage/profile.py and contracts/profile.py only for the APIs V-002 will use.
 
-Task: V-001-cv-ingest, steps 1-2 only (CLAUDE.md section 2): interview me a few questions at
-a time (AskUserQuestion) about behaviour, inputs, outputs, edge cases, the hand-checked fact
-list for my CV fixture (fixtures/master/), judgment criteria and what is out of scope; then
-write specs/vault/V-001-cv-ingest/spec.md from specs/TEMPLATE-spec.md with exact acceptance
-checks, and stop for my approval. Check installed deepagents/langchain versions and the
-LangChain docs MCP before naming any API.
+Task: V-002-review-flow, steps 1-2 only (CLAUDE.md section 2): interview me a few questions at
+a time (AskUserQuestion) about confirm / edit / reject in the CLI, preferences (`vault prefs`),
+and the memory flow moved here by D43 (`suggest_memory`, `/memories/AGENTS.md` StoreBackend,
+y / n / edit at the end of `vault ingest`, "save as rule", `vault remember`, tests that only
+vault code writes AGENTS.md and that it holds no user facts), plus edge cases, judgment
+criteria and what is out of scope. Then write specs/vault/V-002-review-flow/spec.md from
+specs/TEMPLATE-spec.md with exact acceptance checks, and stop for my approval. Check installed
+deepagents/langchain versions and the LangChain docs MCP before naming any API.
 
 Rules not in CLAUDE.md: never import from conftest.py in tests (use fixtures); keep Python
 blocks in spec/plan Markdown ruff-formatted; they/them for me in docs; my sandbox reaches
