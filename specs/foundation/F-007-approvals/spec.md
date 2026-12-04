@@ -64,12 +64,16 @@ Both are added to `CONTRACTS`, with schemas regenerated and fixtures in `fixture
 
 `ApprovalStore(conn)` creates the table `approvals` on first use, with columns `id TEXT PRIMARY KEY`, `component TEXT`, `action TEXT`, `status TEXT` (indexed), `created_at TEXT` and `data TEXT` (the contract as JSON). This is the `JobStore` pattern, on the same `data/rizzume.db` connection (D34). Methods:
 
-- `create(component, action, target, summary, preview, payload) -> ApprovalRequest`: computes the hash (so attachments must exist), saves the request as `pending` and returns it.
+- `create(component, action, target, summary, preview, payload) -> ApprovalRequest`:
+  - makes attachment paths absolute, so the request runs the same from any folder (edits do the same);
+  - requires `attachments` to be a list of strings;
+  - computes the hash (so attachments must exist; an unreadable one, such as a folder, raises `ApprovalError`);
+  - saves the request as `pending` and returns it.
 - `get(id) -> ApprovalRequest | None`.
 - `list(status=None) -> list[ApprovalRequest]`, oldest first.
 - `decide(id, decision) -> ApprovalRequest`. Only a `pending` request can be decided; anything else raises `ApprovalError`.
   - approve sets `approved`;
-  - edit replaces `payload`, recomputes `payload_hash` and sets `approved`;
+  - edit replaces `payload`, recomputes `payload_hash` and sets `approved`. It also rebuilds `preview` as `Edited by you:` plus the payload JSON, and takes `target` from `payload["to"]` or `payload["target"]` when present, so the record shows what will actually run (D38 addendum);
   - reject sets `rejected` and `message`;
   - all three set `decided_at`.
 - `run_approved(id, action: Callable[[dict[str, Any]], T]) -> T`, **the only way an outward action runs**:
@@ -113,7 +117,7 @@ Both are added to `CONTRACTS`, with schemas regenerated and fixtures in `fixture
   - approve gives `{"type": "approve"}`;
   - edit gives `{"type": "edit", "edited_action": {"name": request.action, "args": decision.payload}}`;
   - reject gives `{"type": "reject", "message": decision.message}`, without `message` when it is `None`.
-- The agent pause is the second layer (CLAUDE.md rule 1). A component's outward tool still calls `run_approved` in its own code.
+- The agent pause is the second layer (CLAUDE.md rule 1). After a resume the tool has only its arguments, so it calls `store.run_approved_action(action, args, run)`. That finds the oldest approved request for `action` whose hash matches these exact arguments and runs it through `run_approved`. Without a match it raises `NotApprovedError` and nothing runs (D38 addendum).
 
 ## Edge cases and errors
 
@@ -158,7 +162,14 @@ Both are added to `CONTRACTS`, with schemas regenerated and fixtures in `fixture
 - [x] `uv run pytest tests/test_approvals.py::test_agent_pause_and_resume`:
   - `create_agent` with a `GenericFakeChatModel` subclass, an `InMemorySaver` and `HumanInTheLoopMiddleware(interrupt_on={"send_email": True})` pauses before the tool, and the spy tool has not run;
   - `request_from_action` files the request;
-  - resuming with `to_hitl_decision` runs the tool for approve, runs it with the edited args for edit, and does not run it for reject (parametrized).
+  - resuming with `to_hitl_decision` runs the tool for approve, runs it with the edited args for edit, and does not run it for reject (parametrized);
+  - the tool's own body goes through `run_approved_action`, so both layers are proven. The request ends `executed`, or `rejected` for a reject.
+- [x] `uv run pytest tests/test_approvals.py` addendum tests:
+  - `run_approved_action` refuses without a matching approval and with changed arguments, runs once, then refuses;
+  - an edit refreshes the target and preview;
+  - a relative attachment is stored absolute and runs from another folder;
+  - an unreadable attachment and a malformed `attachments` value are refused without leaving the request stuck;
+  - a nested run on the same id cannot get through.
 - [x] `uv run pytest tests/test_approvals_cli.py` (fake editor; `isatty` faked):
   - `approvals list` shows pending requests only, and `--all` shows the others;
   - `review` with input `a` approves, `r` plus a reason rejects with that reason, and `s` leaves the request pending;

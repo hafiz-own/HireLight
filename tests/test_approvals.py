@@ -104,6 +104,49 @@ def test_edit_runs_edited_payload(approval_store: ApprovalStore, spy) -> None:
     assert spy.calls == [edited]
 
 
+def test_edit_refreshes_target_and_preview(approval_store: ApprovalStore) -> None:
+    request = _file(approval_store)
+    edited = {**EMAIL, "to": "jobs@example.com"}
+
+    decided = approval_store.decide(request.id, ApprovalDecision(type="edit", payload=edited))
+
+    assert decided.target == "jobs@example.com"
+    assert decided.preview.startswith("Edited by you:")
+    assert "jobs@example.com" in decided.preview
+
+
+def test_relative_attachment_stored_absolute(
+    approval_store: ApprovalStore, spy, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    Path("cv.pdf").write_bytes(b"cv")
+    request = _file(approval_store, {**EMAIL, "attachments": ["cv.pdf"]})
+    approval_store.decide(request.id, APPROVE)
+    monkeypatch.chdir(tmp_path.parent)  # run from another folder
+
+    approval_store.run_approved(request.id, spy)
+
+    assert request.payload["attachments"] == [str(tmp_path / "cv.pdf")]
+    assert spy.calls[0]["attachments"] == [str(tmp_path / "cv.pdf")]
+
+
+def test_run_approved_action_needs_matching_approval(approval_store: ApprovalStore, spy) -> None:
+    request = _file(approval_store)
+
+    with pytest.raises(NotApprovedError, match="no approved send_email"):
+        approval_store.run_approved_action("send_email", EMAIL, spy)
+    approval_store.decide(request.id, APPROVE)
+    with pytest.raises(NotApprovedError):
+        approval_store.run_approved_action("send_email", {**EMAIL, "body": "changed"}, spy)
+    assert spy.calls == []
+
+    assert approval_store.run_approved_action("send_email", EMAIL, spy) == "sent"
+    assert approval_store.get(request.id).status == "executed"
+    with pytest.raises(NotApprovedError):
+        approval_store.run_approved_action("send_email", EMAIL, spy)
+    assert len(spy.calls) == 1
+
+
 def _with_attachment(store: ApprovalStore, tmp_path: Path) -> tuple[ApprovalRequest, Path]:
     cv = tmp_path / "cv.pdf"
     cv.write_bytes(b"version 1")
@@ -291,8 +334,14 @@ def test_agent_pause_and_resume(
     @tool
     def send_email(to: str, subject: str) -> str:
         """Send an email."""
-        sent.append((to, subject))
-        return "sent"
+
+        def deliver(payload: dict[str, Any]) -> str:
+            sent.append((payload["to"], payload["subject"]))
+            return "sent"
+
+        # The second layer: the tool's own code refuses unless this exact call was approved.
+        payload = {"to": to, "subject": subject}
+        return approval_store.run_approved_action("send_email", payload, deliver)
 
     model = _FakeModel(
         messages=iter(
@@ -332,3 +381,5 @@ def test_agent_pause_and_resume(
     agent.invoke(Command(resume={"decisions": [to_hitl_decision(decided, decision)]}), config)
 
     assert sent == expected_calls
+    expected_status = "rejected" if decision.type == "reject" else "executed"
+    assert approval_store.get(request.id).status == expected_status

@@ -49,14 +49,28 @@ class NotApprovedError(ApprovalError):
     """An action was asked to run without a valid, unused approval. Nothing ran."""
 
 
+def _attachments(payload: Payload) -> list[str]:
+    """The payload's attachment paths; raises `ApprovalError` if they are not a list of strings."""
+    attachments = payload.get("attachments") or []
+    if not isinstance(attachments, list) or not all(isinstance(p, str) for p in attachments):
+        raise ApprovalError("attachments must be a list of file paths")
+    return attachments
+
+
+def _resolve_attachments(payload: Payload) -> Payload:
+    """Make attachment paths absolute, so the request runs the same from any folder."""
+    attachments = _attachments(payload)
+    if not attachments:
+        return payload
+    return {**payload, "attachments": [str(Path(p).expanduser().resolve()) for p in attachments]}
+
+
 def payload_hash(payload: Payload) -> str:
     """Hash the payload and the contents of every file in its `attachments` list.
 
     A changed attachment changes the hash, so what goes out is exactly what was approved.
     """
-    attachments = payload.get("attachments") or []
-    if not isinstance(attachments, list) or not all(isinstance(p, str) for p in attachments):
-        raise ApprovalError("attachments must be a list of file paths")
+    attachments = _attachments(payload)
     canonical = json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
     digest = hashlib.sha256(canonical.encode())
     for path in attachments:
@@ -100,6 +114,7 @@ class ApprovalStore:
         payload: Payload,
     ) -> ApprovalRequest:
         """File a pending request; every attachment must exist, because it is hashed now."""
+        payload = _resolve_attachments(payload)
         request = ApprovalRequest(
             component=component,
             action=action,
@@ -144,11 +159,26 @@ class ApprovalStore:
         else:
             update["status"] = "approved"
         if decision.type == "edit" and decision.payload is not None:
-            update |= {"payload": decision.payload, "payload_hash": payload_hash(decision.payload)}
+            update |= _edited_fields(request, _resolve_attachments(decision.payload))
         decided = request.model_copy(update=update)
         self._save(decided)
         logger.info("approval %s %s", request_id, decided.status)
         return decided
+
+    def run_approved_action[T](
+        self, action: str, payload: Payload, run: Callable[[Payload], T]
+    ) -> T:
+        """Run an agent tool's call through the gate, found by its action and exact arguments.
+
+        After an agent resumes, the tool only has its arguments, not a request id. The oldest
+        approved request for `action` whose hash matches these arguments is run with
+        `run_approved`; without one, `NotApprovedError` is raised and nothing runs.
+        """
+        wanted = payload_hash(_resolve_attachments(payload))
+        for request in self.list("approved"):
+            if request.action == action and request.payload_hash == wanted:
+                return self.run_approved(request.id, run)
+        raise NotApprovedError(f"no approved {action} request with exactly these arguments")
 
     def _status_of(self, request_id: str) -> str:
         request = self.get(request_id)
@@ -188,6 +218,17 @@ class ApprovalStore:
         self._save(request.model_copy(update={"status": "executed", "executed_at": utc_now()}))
         logger.info("approval %s executed", request_id)
         return result
+
+
+def _edited_fields(request: ApprovalRequest, payload: Payload) -> dict[str, Any]:
+    """New payload, hash, preview and target after an edit, so the record shows what will run."""
+    target = payload.get("to") or payload.get("target")
+    return {
+        "payload": payload,
+        "payload_hash": payload_hash(payload),
+        "preview": "Edited by you:\n" + json.dumps(payload, indent=2, ensure_ascii=False),
+        "target": target if isinstance(target, str) else request.target,
+    }
 
 
 def _edit_text(text: str) -> str | None:
