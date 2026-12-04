@@ -1,0 +1,69 @@
+{
+ "/repos/hafiz-own/dotfiles": {
+  "body": {
+   "archived": false,
+   "default_branch": "main",
+   "description": "The ML4W Dotfiles for Hyprland - An advanced and full-featured configuration for the dynamic tiling window manager Hyprland. Ready to install with the Dotfiles Installer app with setup scripts for Arch Linux (Fedora and openSuse with limitations).",
+   "fork": true,
+   "full_name": "hafiz-own/dotfiles",
+   "homepage": "https://www.ml4w.com",
+   "html_url": "https://github.com/hafiz-own/dotfiles",
+   "name": "dotfiles",
+   "private": false,
+   "pushed_at": "2026-01-16T21:42:04Z",
+   "topics": []
+  },
+  "status": 200
+ },
+ "/repos/hafiz-own/dotfiles/commits?per_page=1": {
+  "body": [
+   {
+    "commit": {
+     "committer": {
+      "date": "2026-01-16T21:42:00Z"
+     }
+    }
+   }
+  ],
+  "headers": {
+   "Link": "<https://api.github.com/repositories/1136482588/commits?per_page=1&page=2>; rel=\"next\", <https://api.github.com/repositories/1136482588/commits?per_page=1&page=2586>; rel=\"last\""
+  },
+  "status": 200
+ },
+ "/repos/hafiz-own/dotfiles/languages": {
+  "body": {
+   "CSS": 118401,
+   "Go Template": 114,
+   "Shell": 156308,
+   "Vim Script": 3797
+  },
+  "status": 200
+ },
+ "/repos/hafiz-own/dotfiles/readme": {
+  "body": {
+   "content": "IyBNTDRXIERvdGZpbGVzIGZvciBIeXBybGFuZAoKQW4gYWR2YW5jZWQgY29u\nZmlndXJhdGlvbiBvZiBIeXBybGFuZCBmb3IgQXJjaCBMaW51eCBiYXNlZCBk\naXN0cmlidXRpb25zLiBGdWxsIGZlYXR1cmVkIGRlc2t0b3AgZW52aXJvbm1l\nbnQgYmFzZWQgb24gdGhlIGR5bmFtaWMgdGlsaW5nIHdpbmRvdyBtYW5hZ2Vy\nIEh5cHJsYW5kIHdpdGggYWRhcHRpdmUgbWF0ZXJpYWwgY29sb3IgdGhlbWVz\nIGJhc2VkIG9uIHRoZSBzZWxlY3RlZCB3YWxscGFwZXIgZm9yIGFsbCBjb21w\nb25lbnRzLiBJbmNsdWRpbmcgYSBjb21wcmVoZW5zaXZlIHNlbGVjdGlvbiBv\nZiBhcHBzIHdpdGggdGhlIGFiaWxpdHkgdG8gY3VzdG9taXplIHRoZSBjb25m\naWd1cmF0aW9uIHRvIHlvdXIgcGVyc29uYWwgbmVlZHMuCgohW2RvdGZpbGVz\nMjk5NV0oaHR0cHM6Ly9naXRodWIuY29tL3VzZXItYXR0YWNobWVudHMvYXNz\nZXRzL2ZiM2U5MmVlLWVhNWEtNDk1MC1iMWFhLWIwNzQ2OThiMTdmZSkKCiMj\nIEluc3RhbGxhdGlvbiBhbmQgRG9jdW1lbnRhdGlvbgoKWW91IGNhbiBmaW5k\nIHRoZSBpbnN0YWxsYXRpb24gZ3VpZGUgYW5kIHRoZSBkb2N1bWVudGF0aW9u\nIG9mIHRoZSBNTDRXIERvdGZpbGVzIGZvciBIeXBybGFuZCBoZXJlOjxicj48\nYj5odHRwczovL215bGludXhmb3J3b3JrLmdpdGh1Yi5pby9kb3RmaWxlcy88\nL2I+CgpZb3UgY2FuIGluc3RhbGwgdGhlIE1MNFcgRG90ZmlsZXMgZm9yIEh5\ncHJsYW5kIHdpdGggdGhlIERvdGZpbGVzIEluc3RhbGxlciAoQXZhaWxhYmxl\nIG9uIEZsYXRodWIpLjxicj5DbGljayBvbiB0aGUgYmFkZ2UgYmVsb3cgdG8g\naW5zdGFsbCB0aGUgYXBwLgoKPGEgaHJlZj0iaHR0cHM6Ly9teWxpbnV4Zm9y\nd29yay5naXRodWIuaW8vZG90ZmlsZXMtaW5zdGFsbGVyLyIgdGFyZ2V0PSJf\nYmxhbmsiPjxpbWcgc3JjPSJodHRwczovL215bGludXhmb3J3b3JrLmdpdGh1\nYi5pby9kb3RmaWxlcy1pbnN0YWxsZXIvZG90ZmlsZXMtaW5zdGFsbGVyLWJh\nZGdlLnBuZyIgc3R5bGU9ImJvcmRlcjowO21hcmdpbi1ib3R0b206MTBweCI+\nPC9hPgoKQ29weSB0aGUgZm9sbG93aW5nIHVybCBpbnRvIHRoZSBEb3RmaWxl\ncyBJbnN0YWxsZXIgYW5kIHN0YXJ0IHRoZSBpbnN0YWxsYXRpb24uCgojIyMj\nIFN0YWJsZSBSZWxlYXNlCgpgYGAKaHR0cHM6Ly9yYXcuZ2l0aHVidXNlcmNv\nbnRlbnQuY29tL215bGludXhmb3J3b3JrL2RvdGZpbGVzL21haW4vaHlwcmxh\nbmQtZG90ZmlsZXMtc3RhYmxlLmRvdGluc3QKYGBgCiMjIyMgUm9sbGluZyBS\nZWxlYXNlCgpgYGAKaHR0cHM6Ly9yYXcuZ2l0aHVidXNlcmNvbnRlbnQuY29t\nL215bGludXhmb3J3b3JrL2RvdGZpbGVzL21haW4vaHlwcmxhbmQtZG90Zmls\nZXMuZG90aW5zdApgYGAKClNldHVwIHNjcmlwdHMgdG8gaW5zdGFsbCB0aGUg\ncmVxdWlyZWQgZGVwZW5kZW5jaWVzIGFyZSBpbmNsdWRlZCBmb3IgPGkgY2xh\nc3M9ImRldmljb24tYXJjaGxpbnV4LXBsYWluIj48L2k+ICoqQXJjaCwgPGkg\nY2xhc3M9ImRldmljb24tZmVkb3JhLXBsYWluIj48L2k+IEZlZG9yYSBhbmQg\nPGkgY2xhc3M9ImRldmljb24tb3BlbnN1c2UtcGxhaW4iPjwvaT4gb3BlblN1\nc2UgVHVtYmxld2VlZCoqLjxicj4KRm9yIG90aGVyIGRpc3Ryb3MsIHBsZWFz\nZSBpbnN0YWxsIDxhIGhyZWY9Imh0dHBzOi8vbXlsaW51eGZvcndvcmsuZ2l0\naHViLmlvL2RvdGZpbGVzL2dldHRpbmctc3RhcnRlZC9kZXBlbmRlbmNpZXMi\nIHRhcmdldD0iX2JsYW5rIj50aGUgZGVwZW5kZW5jaWVzPC9hPiBmaXJzdC4K\nCiMjIFNwZWNpYWwgVGhhbmtzCgpJIHdhbnQgdG8gc2F5IHRoYW5rIHlvdSB0\nbyBhbGwgY29udHJpYnV0b3JzIG9mIHRoZSBNTDRXIERvdGZpbGVzIGFuZCBh\nbGwgb3RoZXIgRGV2ZWxvcGVycyB3aG8gYXJlIGNyZWF0aW5nIGF3ZXNvbWUg\nY29uZmlndXJhdGlvbnMgZm9yIG91ciBmYXZvcml0ZSBUaWxpbmcgV2luZG93\nIE1hbmFnZXIgSHlwcmxhbmQuIFlvdXIgc3VwcG9ydCwgdGhlIHRlc3Rpbmcg\nb2YgZXZlcnkgdmVyc2lvbiBhbmQgYWxsIHlvdXIgdmFsdWFibGUgUHVsbCBS\nZXF1ZXN0cyB3aXRoIGltcHJvdmVtZW50cyBhbmQgYnVnIGZpeGVzIGhhdmUg\ncmVwZWF0ZWRseSBpbXByb3ZlZCB0aGUgb3ZlcmFsbCBwcm9qZWN0IGFuZCBp\nbmNyZWFzZWQgaXRzIHJlbGV2YW5jZSBhbmQgcXVhbGl0eS4KClNwZWNpYWwg\nVGhhbmtzIGRvIHRvLi4uCgpodHRwczovL2dpdGh1Yi5jb20vQWZmYW5tbSBm\nb3IgdGhlIGdyZWF0IGFuZCBwcm9mZXNzaW9uYWwgTUw0VyBMb2dvIERlc2ln\nbiBhbmQgbXVjaCBtb3JlLgpodHRwczovL2dpdGh1Yi5jb20vaGFyaWx2ZnMg\nZm9yIHN1cHBvcnRpbmcgbWUgaW4gY3JlYXRpbmcgdGhlIG5ldyBXaWtpIGh0\ndHBzOi8vbXlsaW51eGZvcndvcmsuZ2l0aHViLmlvL2RvdGZpbGVzLwpodHRw\nczovL2dpdGh1Yi5jb20vZHdpbGxpYW02MiBmb3IgYWxsIHlvdXIgc3VwcG9y\ndCBhbmQgdGVzdGluZ3Mgc2luY2UgdGhlIHN0YXJ0IG9mIHRoZSBQcm9qZWN0\nCmFuZCBzbyBtYW55IG1vcmUuLi4KCiMjIEluc3BpcmF0aW9ucwoKVGhlIGZv\nbGxvd2luZyBwcm9qZWN0cyBoYXZlIGluc3BpcmVkIG1lOgoKLSBodHRwczov\nL2dpdGh1Yi5jb20vSmFLb29MaXQvSHlwcmxhbmQtRG90cwotIGh0dHBzOi8v\nZ2l0aHViLmNvbS9wcmFzYW50aHJhbmdhbi9oeXByZG90cwotIGh0dHBzOi8v\nZ2l0aHViLmNvbS9zdWRvLWhhcnVuL2RvdGZpbGVzCi0gaHR0cHM6Ly9naXRo\ndWIuY29tL2RpYW5hdzM1My9oeXBybGFuZC1jb25maWd1cmF0aW9uLXJvb3Rm\ncwoKYW5kIG1hbnkgbW9yZS4uLgo=\n",
+   "encoding": "base64",
+   "path": "README.md"
+  },
+  "status": 200
+ },
+ "/repos/hafiz-own/dotfiles/releases?per_page=5": {
+  "body": [],
+  "status": 200
+ },
+ "/repositories/1136482588/commits?page=2586&per_page=1": {
+  "body": [
+   {
+    "commit": {
+     "committer": {
+      "date": "2023-01-22T17:27:01Z"
+     }
+    }
+   }
+  ],
+  "headers": {
+   "Link": "<https://api.github.com/repositories/1136482588/commits?per_page=1&page=2587>; rel=\"next\", <https://api.github.com/repositories/1136482588/commits?per_page=1&page=2586>; rel=\"last\", <https://api.github.com/repositories/1136482588/commits?per_page=1&page=1>; rel=\"first\", <https://api.github.com/repositories/1136482588/commits?per_page=1&page=2585>; rel=\"prev\""
+  },
+  "status": 200
+ }
+}

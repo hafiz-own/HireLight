@@ -1,0 +1,73 @@
+{
+ "/repos/hafiz-own/Dots_and_Boxes": {
+  "body": {
+   "archived": false,
+   "default_branch": "master",
+   "description": null,
+   "fork": false,
+   "full_name": "hafiz-own/Dots_and_Boxes",
+   "homepage": null,
+   "html_url": "https://github.com/hafiz-own/Dots_and_Boxes",
+   "name": "Dots_and_Boxes",
+   "private": false,
+   "pushed_at": "2025-07-16T08:04:32Z",
+   "topics": []
+  },
+  "status": 200
+ },
+ "/repos/hafiz-own/Dots_and_Boxes/commits?per_page=1": {
+  "body": [
+   {
+    "commit": {
+     "committer": {
+      "date": "2025-07-16T08:04:26Z"
+     }
+    }
+   }
+  ],
+  "headers": {
+   "Link": "<https://api.github.com/repositories/1020405465/commits?per_page=1&page=2>; rel=\"next\", <https://api.github.com/repositories/1020405465/commits?per_page=1&page=13>; rel=\"last\""
+  },
+  "status": 200
+ },
+ "/repos/hafiz-own/Dots_and_Boxes/languages": {
+  "body": {
+   "Python": 77111
+  },
+  "status": 200
+ },
+ "/repos/hafiz-own/Dots_and_Boxes/readme": {
+  "body": {
+   "content": "IyBEb3RzIGFuZCBCb3hlcyDigJQgQSBDbGFzc2ljIFB1enpsZSBSZWltYWdp\nbmVkIGluIFB5dGhvbgoKV2VsY29tZSB0byAqKkRvdHMgYW5kIEJveGVzKios\nIGEgbW9kZXJuIFB5dGhvbiBpbXBsZW1lbnRhdGlvbiBvZiB0aGUgdGltZWxl\nc3MgcGVuY2lsLWFuZC1wYXBlciBnYW1lLiBXaXRoIHNtb290aCBhbmltYXRp\nb25zLCBpbnR1aXRpdmUgR1VJLCBtdWx0aXBsZSBkaWZmaWN1bHR5IGxldmVs\ncywgYW5kIHNvdW5kIGVmZmVjdHMsIHRoaXMgZ2FtZSBicmluZ3MgY2hpbGRo\nb29kIG5vc3RhbGdpYSBiYWNrIHRvIGxpZmUgaW4gYSBmcmVzaCBkaWdpdGFs\nIGZvcm0uIAotLS0KCiMjICBGZWF0dXJlcwoKKiAgKipUd28gR2FtZSBNb2Rl\nczoqKiAxLVBsYXllciB2cyBBSSBvciAyLVBsYXllciBMb2NhbCBNdWx0aXBs\nYXllcgoqICAqKkFJIERpZmZpY3VsdHkgTGV2ZWxzOioqIEJlZ2lubmVyICYg\nQWR2YW5jZWQKKiAgKipUaHJlZSBHcmlkIFNpemVzOioqIEVhc3kgKDZ4Niks\nIE1lZGl1bSAoMTB4MTApLCBIYXJkICgxNXgxNSkKKiAgKipQb2xpc2hlZCBH\nVUk6KiogQW5pbWF0aW9ucywgdHJhbnNpdGlvbnMsIGhvdmVyIGVmZmVjdHMs\nIGFuZCBzdHlsZWQgVUkKKiAgKipJbW1lcnNpdmUgQXVkaW86KiogQmFja2dy\nb3VuZCBtdXNpYyBhbmQgcmVzcG9uc2l2ZSBzb3VuZCBlZmZlY3RzCiogICoq\nRnVsbHkgT2ZmbGluZToqKiBObyBpbnRlcm5ldCBuZWVkZWQgYWZ0ZXIgc2V0\ndXAKKiAgKipPcHRpbWl6ZWQgZm9yIExpbnV4Kiogd2l0aCBzdGFuZGFsb25l\nIGJpbmFyeSBzdXBwb3J0CgotLS0KCiMjIPCfjJAgU2NyZWVuc2hvdHMKCiMj\nIyBHYW1lIFNldHVwIFNjcmVlbgoKIVtTZXR1cCBTY3JlZW5dKHNjcmVlbnNo\nb3RzL3NldHVwc2NyZWVuLnBuZykKCiMjIyBHYW1lcGxheSBpbiBBY3Rpb24K\nCiFbR2FtZXBsYXldKHNjcmVlbnNob3RzL2dhbWVwbGF5LnBuZykKCiMjIyBH\nYW1lIE92ZXIgU2NyZWVuCgohW0dhbWUgT3Zlcl0oc2NyZWVuc2hvdHMvZ2Ft\nZW92ZXIucG5nKQoKLS0tCgojIyAgUnVuIHRoZSBHYW1lCgojIyMgT3B0aW9u\nIDE6IFN0YW5kYWxvbmUgTGludXggQmluYXJ5CgpEb3dubG9hZCB0aGUgcmVs\nZWFzZSBmcm9tIGdpdGh1YiByZWxlYXNlIHNlY3Rpb24uCmBgYGJhc2gKY2Qg\nRG93bmxvYWRzLwpjaG1vZCAreCBtYWluCi4vbWFpbgpgYGAKCj4gIE5vIFB5\ndGhvbiBvciBpbnN0YWxsYXRpb24gbmVlZGVkLgoKLS0tCgojIyMgT3B0aW9u\nIDI6IFJ1biB3aXRoIFB5dGhvbgoKIyMjIyBTdGVwIDE6IENsb25lIHRoZSBS\nZXBvc2l0b3J5CgpgYGBiYXNoCmdpdCBjbG9uZSBodHRwczovL2dpdGh1Yi5j\nb20vaGFmaXotb3duL0RvdHNBbmRCb3hlcy5naXQKY2QgRG90c0FuZEJveGVz\nCmBgYAoKIyMjIyBTdGVwIDI6IFNldCBVcCBWaXJ0dWFsIEVudmlyb25tZW50\nCgpgYGBiYXNoCnB5dGhvbjMgLW0gdmVudiAudmVudgpzb3VyY2UgLnZlbnYv\nYmluL2FjdGl2YXRlCmBgYAoKIyMjIyBTdGVwIDM6IEluc3RhbGwgRGVwZW5k\nZW5jaWVzCgpgYGBiYXNoCnBpcCBpbnN0YWxsIC1yIHJlcXVpcmVtZW50cy50\neHQKYGBgCgojIyMjIFN0ZXAgNDogUnVuIHRoZSBHYW1lCgpgYGBiYXNoCnB5\ndGhvbiBtYWluLnB5CmBgYAoKLS0tCgojIyDwn5K7IEJ1aWxkIEJpbmFyeSBm\ncm9tIFNvdXJjZSAoTGludXgpCgpgYGBiYXNoCnB5aW5zdGFsbGVyIC0tb25l\nZmlsZSAtLXdpbmRvd2VkIC0tYWRkLWRhdGE9ImFzc2V0czphc3NldHMiIG1h\naW4ucHkKYGBgCgoqIE91dHB1dCBiaW5hcnkgd2lsbCBiZSBwbGFjZWQgaW5z\naWRlIHRoZSBgZGlzdC9gIGZvbGRlcgoqIEFzc2V0cyBhcmUgYXV0b21hdGlj\nYWxseSBidW5kbGVkIGluc2lkZSB0aGUgZXhlY3V0YWJsZQoKLS0tCgojIyAg\nUnVubmluZyBvbiBXaW5kb3dzCgoxLiBJbnN0YWxsIFB5dGhvbiBhbmQgUHln\nYW1lCjIuIENsb25lIG9yIGNvcHkgdGhlIHByb2plY3QgZm9sZGVyCjMuIFJ1\nbjoKCmBgYGJhc2gKcHl0aG9uIGd1aS5weQpgYGAKCk9yIGJ1aWxkIGFuIGAu\nZXhlYCBmaWxlOgoKYGBgYmFzaApweWluc3RhbGxlciAtLW9uZWZpbGUgLS13\naW5kb3dlZCAtLWFkZC1kYXRhPSJhc3NldHM7YXNzZXRzIiBtYWluLnB5CmBg\nYAoKLS0tCgojIyAgQUkgU3RyYXRlZ3kKCiogIENvbXBsZXRlcyBhdmFpbGFi\nbGUgYm94ZXMKKiAgQXZvaWRzIHJpc2t5IDMtc2lkZWQgYm94IHRyYXBzCiog\nIFNpbXVsYXRlcyBjaGFpbiByZWFjdGlvbnMgdG8gbWluaW1pemUgbG9zc2Vz\nCgotLS0KCiMjIPCfm6DvuI8gVGVjaCBTdGFjawoKKiBQeXRob24gMy4xMwoq\nIFB5Z2FtZQoqIFB5SW5zdGFsbGVyIChmb3IgcGFja2FnaW5nKQoKLS0tCgoj\nIyDwn5OaIFByb2plY3QgU3RydWN0dXJlCgpgYGAKRG90c0FuZEJveGVzLwri\nlJzilIDilIAgYXNzZXRzLyAgICAgICAgICAgICAgIyBTb3VuZHMgYW5kIGlt\nYWdlcwrilJzilIDilIAgZ2FtZS8gICAgICAgICAgICAgICAgIyBHYW1lIGxv\nZ2ljIGFuZCBtb2R1bGVzCuKUnOKUgOKUgCBndWkucHkgICAgICAgICAgICAg\nICAjIEdyYXBoaWNhbCB1c2VyIGludGVyZmFjZQrilJzilIDilIAgbWFpbi5w\neSAgICAgICAgICAgICAgIyBHYW1lIGxhdW5jaGVyCuKUnOKUgOKUgCB0ZXN0\ncy8gICAgICAgICAgICAgICAjIFVuaXQgdGVzdHMK4pSc4pSA4pSAIFJFQURN\nRS5tZCAgICAgICAgICAgICMgVGhpcyBmaWxlCmBgYAoKLS0tCgojIyDwn5qa\nIEZ1dHVyZSBFbmhhbmNlbWVudHMKCiogU2F2ZS9sb2FkIGdhbWVzCiogT25s\naW5lIG11bHRpcGxheWVyCiogQW5pbWF0ZWQgcGFydGljbGUgZWZmZWN0cwoq\nIEFkdmFuY2VkIEFJIGxlYXJuaW5nCgotLS0KCiMjIPCfmYsgQXV0aG9yCgoq\nKk93biBNdXN0YWZ2aSoqCkdpdEh1YjogW0BIYWZpei1Pd25dKGh0dHBzOi8v\nZ2l0aHViLmNvbS9oYWZpei1vd24pCgotLS0KV2FudCB0byBpbXByb3ZlIHRo\nZSBBST8gQWRkIG11bHRpcGxheWVyIG92ZXIgbmV0d29yaz8gSW1wcm92ZSBV\nST8KV2Ugd2VsY29tZSBjb250cmlidXRpb25zIOKAlCBqdXN0IGZvcmsgdGhl\nIHJlcG8gYW5kIHN1Ym1pdCBhIHB1bGwgcmVxdWVzdCEKCj4gRmVlbCBmcmVl\nIHRvIGZvcmssIG1vZGlmeSwgYW5kIGNvbnRyaWJ1dGUhIFN1Z2dlc3Rpb25z\nIGFuZCBQUnMgYXJlIGFsd2F5cyB3ZWxjb21lLgoKPiDwn5qAICpFbmpveSBw\nbGF5aW5nIERvdHMgYW5kIEJveGVzIGFzIG11Y2ggYXMgSSBlbmpveWVkIGJ1\naWxkaW5nIGl0ISoK\n",
+   "encoding": "base64",
+   "path": "README.md"
+  },
+  "status": 200
+ },
+ "/repos/hafiz-own/Dots_and_Boxes/releases?per_page=5": {
+  "body": [
+   {
+    "draft": false,
+    "name": "v1.0.0 dots_and_boxes",
+    "published_at": "2025-07-16T07:28:48Z",
+    "tag_name": "first_release"
+   }
+  ],
+  "status": 200
+ },
+ "/repositories/1020405465/commits?page=13&per_page=1": {
+  "body": [
+   {
+    "commit": {
+     "committer": {
+      "date": "2025-07-15T20:26:27Z"
+     }
+    }
+   }
+  ],
+  "headers": {
+   "Link": "<https://api.github.com/repositories/1020405465/commits?per_page=1&page=14>; rel=\"next\", <https://api.github.com/repositories/1020405465/commits?per_page=1&page=13>; rel=\"last\", <https://api.github.com/repositories/1020405465/commits?per_page=1&page=1>; rel=\"first\", <https://api.github.com/repositories/1020405465/commits?per_page=1&page=12>; rel=\"prev\""
+  },
+  "status": 200
+ }
+}

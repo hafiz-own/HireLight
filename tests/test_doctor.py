@@ -11,6 +11,7 @@ from typer.testing import CliRunner
 
 from rizzume import doctor
 from rizzume.cli import build_app
+from rizzume.connectors import github
 
 runner = CliRunner()
 API_KEY = "sk-very-distinctive-test-key-123"
@@ -38,7 +39,8 @@ def services(isolated: Path, monkeypatch: pytest.MonkeyPatch) -> dict[str, objec
     """A healthy machine; tests change entries to break one service.
 
     Keys: `omniroute` and `ollama` (a body dict, an HTTP status int, or `None` for
-    unreachable) and `binaries` (names found on PATH).
+    unreachable), `binaries` (names found on PATH) and `gh_token` (what `gh auth token`
+    prints, or `None`; the real `gh` is never run).
     """
     monkeypatch.setenv("LLM_MODEL", "base-model")
     monkeypatch.setenv("LLM_API_KEY", API_KEY)
@@ -48,6 +50,7 @@ def services(isolated: Path, monkeypatch: pytest.MonkeyPatch) -> dict[str, objec
         "binaries": {"uv", "tectonic", "pdflatex"},
         "langsmith": None,
         "langsmith_requests": [],
+        "gh_token": None,
     }
 
     def fake_urlopen(request, timeout: float) -> FakeResponse:
@@ -71,6 +74,7 @@ def services(isolated: Path, monkeypatch: pytest.MonkeyPatch) -> dict[str, objec
     monkeypatch.setattr(doctor, "urlopen", fake_urlopen)
     monkeypatch.setattr(doctor.shutil, "which", fake_which)
     monkeypatch.setattr(doctor.subprocess, "run", fake_run)
+    monkeypatch.setattr(github, "_gh_token", lambda: state["gh_token"])
     return state
 
 
@@ -87,7 +91,7 @@ def test_all_checks_ok(services: dict[str, object]) -> None:
     code, lines = _run()
 
     assert code == 0
-    assert len(lines) == 8
+    assert len(lines) == 9
     names = [
         "Python",
         "uv",
@@ -97,6 +101,7 @@ def test_all_checks_ok(services: dict[str, object]) -> None:
         "LangSmith",
         "TeX engine",
         "Data folder",
+        "GitHub",
     ]
     assert [line.split("]", 1)[1].split(":")[0].strip() for line in lines] == names
     assert all(line.startswith("[ok]") for line in lines)
@@ -216,7 +221,7 @@ def test_invalid_toml_reported_not_blocking(isolated: Path, services: dict[str, 
     code, lines = _run()
 
     assert code == 1
-    assert len(lines) == 8
+    assert len(lines) == 9
     assert _line(lines, "TeX engine").startswith("[fail]")
     assert "rizzume.toml invalid" in _line(lines, "TeX engine")
 
@@ -229,7 +234,7 @@ def test_invalid_env_value_reported(
     code, lines = _run()
 
     assert code == 1
-    assert len(lines) == 8
+    assert len(lines) == 9
     assert "invalid LLM_TIMEOUT" in _line(lines, ".env keys")
     assert _line(lines, "Ollama").startswith("[warn]")
 
@@ -289,3 +294,34 @@ def test_langsmith_rows(
     assert detail in line
     assert LANGSMITH_KEY not in result.output
     assert bool(services["langsmith_requests"]) is contacted
+
+
+GITHUB_TOKEN = "github_pat_distinctive_test_token"
+
+
+@pytest.mark.parametrize(
+    ("dotenv", "gh_token", "status", "detail"),
+    [
+        (f"GITHUB_TOKEN={GITHUB_TOKEN}", GITHUB_TOKEN + "_gh", "ok", "token from .env"),
+        ("", GITHUB_TOKEN, "warn", "gh login (can write to your repos"),
+        ("GITHUB_TOKEN=changeme", None, "ok", "no token (optional)"),
+    ],
+    ids=["dotenv", "gh", "none"],
+)
+def test_github_rows(
+    isolated: Path,
+    services: dict[str, object],
+    dotenv: str,
+    gh_token: str | None,
+    status: str,
+    detail: str,
+) -> None:
+    (isolated / ".env").write_text(dotenv + "\n")
+    services["gh_token"] = gh_token
+
+    result = runner.invoke(build_app(), ["doctor"])
+    line = _line(result.output.splitlines(), "GitHub")
+
+    assert line.startswith(f"[{status}]")
+    assert detail in line
+    assert GITHUB_TOKEN not in result.output

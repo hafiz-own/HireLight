@@ -1,0 +1,69 @@
+{
+ "/repos/hafiz-own/Coding-Agent": {
+  "body": {
+   "archived": false,
+   "default_branch": "main",
+   "description": null,
+   "fork": false,
+   "full_name": "hafiz-own/Coding-Agent",
+   "homepage": null,
+   "html_url": "https://github.com/hafiz-own/Coding-Agent",
+   "name": "Coding-Agent",
+   "private": false,
+   "pushed_at": "2026-11-23T00:39:25Z",
+   "topics": []
+  },
+  "status": 200
+ },
+ "/repos/hafiz-own/Coding-Agent/commits?per_page=1": {
+  "body": [
+   {
+    "commit": {
+     "committer": {
+      "date": "2026-11-23T00:39:03Z"
+     }
+    }
+   }
+  ],
+  "headers": {
+   "Link": "<https://api.github.com/repositories/1468122055/commits?per_page=1&page=2>; rel=\"next\", <https://api.github.com/repositories/1468122055/commits?per_page=1&page=1>; rel=\"last\""
+  },
+  "status": 200
+ },
+ "/repos/hafiz-own/Coding-Agent/languages": {
+  "body": {
+   "CSS": 14936,
+   "HTML": 3077,
+   "JavaScript": 65048,
+   "Python": 139052
+  },
+  "status": 200
+ },
+ "/repos/hafiz-own/Coding-Agent/readme": {
+  "body": {
+   "content": "IyBDb2RpbmcgQWdlbnQKCkEgY29kaW5nIGFnZW50IGluIHRoZSBWUyBDb2Rl\nIHNpZGViYXIsIGJ1aWx0IG9uIHRoZSBQVUNJVCBBZ2VudGljIEFJIExhYiBz\ndGFjayAoTGFuZ0NoYWluIHYxLCBMYW5nR3JhcGgsIGEgc21hbGwgcGxhaW4t\nSmF2YVNjcmlwdCBleHRlbnNpb24pLiBJdCByZWFkcyBhbmQgc2VhcmNoZXMg\neW91ciBwcm9qZWN0LCBlZGl0cyBmaWxlcywgcnVucyBjb21tYW5kcyBhbmQg\nc2VhcmNoZXMgdGhlIHdlYiwgYW5kIGFza3MgeW91IGJlZm9yZSBpdCB3cml0\nZXMgYSBmaWxlLCBydW5zIGEgY29tbWFuZCBvciBmZXRjaGVzIGEgcGFnZS4K\nCiMjIFJlcXVpcmVtZW50cwoKLSBWUyBDb2RlIDEuOTAgb3IgbmV3ZXIKLSBb\nYHV2YF0oaHR0cHM6Ly9kb2NzLmFzdHJhbC5zaC91di9nZXR0aW5nLXN0YXJ0\nZWQvaW5zdGFsbGF0aW9uLykgb24geW91ciBQQVRIIChpdCBpbnN0YWxscyBQ\neXRob24gMy4xNCBhbmQgdGhlIHBhY2thZ2VzIG9uIGZpcnN0IHJ1bikKLSBB\nbiBPcGVuQUktY29tcGF0aWJsZSBjaGF0IGVuZHBvaW50IChhIGJhc2UgVVJM\nLCBhIG1vZGVsIG5hbWUgYW5kIGFuIEFQSSBrZXkpCi0gT3B0aW9uYWw6IFtP\nbGxhbWFdKGh0dHBzOi8vb2xsYW1hLmNvbSkgd2l0aCBgb2xsYW1hIHB1bGwg\nbm9taWMtZW1iZWQtdGV4dGAgZm9yIHRoZSBjb2RlYmFzZSBpbmRleCAoYHNl\nYXJjaF9jb2RlYmFzZWApCgojIyBJbnN0YWxsCgoxLiBHZXQgdGhlIHBhY2th\nZ2U6IGJ1aWxkIGl0IHdpdGggYG5weCBAdnNjb2RlL3ZzY2UgcGFja2FnZWAg\naW4gdGhpcyBmb2xkZXIgKGl0IGNyZWF0ZXMgYGNvZGluZy1hZ2VudC0wLjEu\nMC52c2l4YCksIG9yIGRvd25sb2FkIG9uZS4KMi4gSW4gVlMgQ29kZTogRXh0\nZW5zaW9ucyB2aWV3LCBgLi4uYCBtZW51LCAqKkluc3RhbGwgZnJvbSBWU0lY\nLi4uKiosIHBpY2sgdGhlIGZpbGUuIE9yIGluIGEgdGVybWluYWw6IGBjb2Rl\nIC0taW5zdGFsbC1leHRlbnNpb24gY29kaW5nLWFnZW50LTAuMS4wLnZzaXhg\nLgozLiBPcGVuIGEgcHJvamVjdCBmb2xkZXIsIHRoZW4gb3BlbiAqKkNvZGlu\nZyBBZ2VudCoqIGluIHRoZSBhY3Rpdml0eSBiYXIuIFRoZSBmaXJzdCBzdGFy\ndCBzaG93cyAiU2V0dGluZyB1cCBQeXRob24gKGZpcnN0IHJ1bikiIHdoaWxl\nIGB1dmAgaW5zdGFsbHMgdGhlIHBhY2thZ2VzLiBUaGlzIHRha2VzIGEgbWlu\ndXRlLgo0LiBSdW4gKipDb2RpbmcgQWdlbnQ6IFNldCBBUEkga2V5KiogZnJv\nbSB0aGUgY29tbWFuZCBwYWxldHRlICh0aGUga2V5IGlzIHN0b3JlZCBpbiBW\nUyBDb2RlJ3MgU2VjcmV0U3RvcmFnZSwgbmV2ZXIgaW4gc2V0dGluZ3MpLgo1\nLiBPcGVuIFNldHRpbmdzIGFuZCBzZWFyY2ggZm9yIGBjb2RpbmdBZ2VudGA6\nIHNldCBgY29kaW5nQWdlbnQubW9kZWxgIGFuZCBgY29kaW5nQWdlbnQuYmFz\nZVVybGAgdG8geW91ciBlbmRwb2ludC4KCiMjIFJ1biBmcm9tIHNvdXJjZSAo\nZGV2ZWxvcG1lbnQpCgoxLiBPcGVuIHRoaXMgZm9sZGVyIGluIFZTIENvZGUg\nYW5kIHJ1biBgY2QgYWdlbnQgJiYgdXYgc3luY2AuCjIuIFByZXNzIEY1IChF\neHRlbnNpb24gRGV2ZWxvcG1lbnQgSG9zdCkuCjMuIE9wZW4gYSBwcm9qZWN0\nIGZvbGRlciBpbiB0aGUgbmV3IHdpbmRvdyBhbmQgdXNlIHRoZSBzaWRlYmFy\nIGFzIGFib3ZlLgoKIyMgU2V0dGluZ3MKCnwgU2V0dGluZyB8IE1lYW5pbmcg\nfAp8LS0tfC0tLXwKfCBgY29kaW5nQWdlbnQubW9kZWxgLCBgY29kaW5nQWdl\nbnQuYmFzZVVybGAgfCBUaGUgT3BlbkFJLWNvbXBhdGlibGUgZW5kcG9pbnQg\nfAp8IGBjb2RpbmdBZ2VudC51dlBhdGhgIHwgUGF0aCB0byBgdXZgIGlmIGl0\nIGlzIG5vdCBvbiB0aGUgUEFUSCB8CnwgYGNvZGluZ0FnZW50LndlYlNlYXJj\naGAgfCBMZXQgdGhlIGFnZW50IHNlYXJjaCB0aGUgd2ViIHRocm91Z2ggRHVj\na0R1Y2tHbyAocXVlcmllcyBsZWF2ZSB5b3VyIG1hY2hpbmU7IHJlYWRpbmcg\nYSBwYWdlIGFsd2F5cyBhc2tzIGZpcnN0KSB8CnwgYGNvZGluZ0FnZW50LmFn\nZW50UGF0aGAgfCBEZXZlbG9wbWVudCBvbmx5OiBmb2xkZXIgb2YgdGhlIFB5\ndGhvbiBhZ2VudCB8CgojIyBTYWZldHkKCk5vdGhpbmcgaXMgd3JpdHRlbiBh\nbmQgbm8gY29tbWFuZCBydW5zIHVudGlsIHlvdSBhcHByb3ZlIGl0LiBFdmVy\neSBmaWxlIHBhdGggaXMgY2hlY2tlZCB0byBzdGF5IGluc2lkZSB0aGUgb3Bl\nbiBmb2xkZXIuIGAuZW52YCBmaWxlcyBhbmQgZm9sZGVycyBzdWNoIGFzIGAu\nZ2l0YCBhcmUgaW52aXNpYmxlIHRvIHRoZSBhZ2VudC4KCiMjIFRlc3RzCgpg\nYGAKY2QgYWdlbnQgJiYgdXYgcnVuIHB5dGVzdCAtcSAmJiB1diBydW4gcnVm\nZiBjaGVjayAuCm5vZGUgLS10ZXN0IGV4dGVuc2lvbi90ZXN0CmBgYAoKIyMg\nVGVybWluYWwgbW9kZQoKYGNkIGFnZW50ICYmIHV2IHJ1biBweXRob24gY2xp\nLnB5IDxmb2xkZXI+YCBydW5zIHRoZSBzYW1lIGFnZW50IGluIGEgdGVybWlu\nYWwgKGNvcHkgYGFnZW50Ly5lbnYuZXhhbXBsZWAgdG8gYGFnZW50Ly5lbnZg\nIGZpcnN0KS4KCkxpY2VuY2U6IE1JVC4gVGhlIGxpYnJhcmllcyBpbiBgZXh0\nZW5zaW9uL21lZGlhL3ZlbmRvci9gIGtlZXAgdGhlaXIgb3duIGxpY2VuY2Vz\nLgo=\n",
+   "encoding": "base64",
+   "path": "README.md"
+  },
+  "status": 200
+ },
+ "/repos/hafiz-own/Coding-Agent/releases?per_page=5": {
+  "body": [],
+  "status": 200
+ },
+ "/repositories/1468122055/commits?page=1&per_page=1": {
+  "body": [
+   {
+    "commit": {
+     "committer": {
+      "date": "2026-11-23T00:39:03Z"
+     }
+    }
+   }
+  ],
+  "headers": {
+   "Link": "<https://api.github.com/repositories/1468122055/commits?per_page=1&page=2>; rel=\"next\", <https://api.github.com/repositories/1468122055/commits?per_page=1&page=1>; rel=\"last\""
+  },
+  "status": 200
+ }
+}

@@ -1,14 +1,14 @@
 """Settings.
 
 Secrets and machine-specific values (`LLMSettings`, `StorageSettings`) come from environment
-variables and `.env`. LangSmith settings come from `.env` only (D41). Product settings
-(`AppSettings`) come from `rizzume.toml` only.
+variables and `.env`. LangSmith settings and the GitHub token come from `.env` only (D41,
+D49). Product settings (`AppSettings`) come from `rizzume.toml` only.
 """
 
 import os
 import tomllib
 from pathlib import Path
-from typing import Literal
+from typing import Literal, Self
 
 from pydantic import BaseModel, Field, SecretStr, ValidationError
 from pydantic_settings import (
@@ -67,15 +67,10 @@ def _validation_reason(error: ValidationError) -> str:
 PLACEHOLDER_KEYS = frozenset({"", "changeme"})
 
 
-class LangSmithSettings(BaseSettings):
-    """LangSmith tracing settings, read only from `.env` (D41): the shell's are ignored."""
+class _DotenvOnlySettings(BaseSettings):
+    """Settings read from `.env` only: the shell's values belong to other tools (D41)."""
 
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
-
-    langsmith_tracing: bool = False
-    langsmith_api_key: SecretStr | None = None
-    langsmith_project: str = "rizzume"
-    langsmith_endpoint: str = "https://api.smith.langchain.com"
 
     @classmethod
     def settings_customise_sources(
@@ -86,24 +81,48 @@ class LangSmithSettings(BaseSettings):
         dotenv_settings: PydanticBaseSettingsSource,
         file_secret_settings: PydanticBaseSettingsSource,
     ) -> tuple[PydanticBaseSettingsSource, ...]:
-        # The shell's LANGSMITH_* belong to other tools; Rizzume must never send with them.
         return (init_settings, dotenv_settings)
 
-    @property
-    def api_key(self) -> str | None:
-        """The key, or `None` when it is missing, blank or the `.env.example` placeholder."""
-        if self.langsmith_api_key is None:
-            return None
-        key = self.langsmith_api_key.get_secret_value().strip()
-        return None if key in PLACEHOLDER_KEYS else key
-
     @classmethod
-    def load(cls) -> LangSmithSettings:
+    def load(cls) -> Self:
         """Read `.env`; an invalid value raises `ConfigError` with a one-line reason."""
         try:
             return cls()
         except ValidationError as error:
             raise ConfigError(f".env: {_validation_reason(error)}") from error
+
+
+def _secret(value: SecretStr | None) -> str | None:
+    """The secret, or `None` when it is missing, blank or the `.env.example` placeholder."""
+    if value is None:
+        return None
+    secret = value.get_secret_value().strip()
+    return None if secret in PLACEHOLDER_KEYS else secret
+
+
+class LangSmithSettings(_DotenvOnlySettings):
+    """LangSmith tracing settings, read only from `.env` (D41): the shell's are ignored."""
+
+    langsmith_tracing: bool = False
+    langsmith_api_key: SecretStr | None = None
+    langsmith_project: str = "rizzume"
+    langsmith_endpoint: str = "https://api.smith.langchain.com"
+
+    @property
+    def api_key(self) -> str | None:
+        """The key, or `None` when it is missing, blank or the `.env.example` placeholder."""
+        return _secret(self.langsmith_api_key)
+
+
+class GitHubSettings(_DotenvOnlySettings):
+    """The GitHub token, read only from `.env` (D49): a shell token may be able to write."""
+
+    github_token: SecretStr | None = None
+
+    @property
+    def token(self) -> str | None:
+        """The token, or `None` when it is missing, blank or the `.env.example` placeholder."""
+        return _secret(self.github_token)
 
 
 class ComponentSettings(BaseModel):

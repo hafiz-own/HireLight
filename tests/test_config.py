@@ -6,7 +6,13 @@ from pathlib import Path
 import pytest
 from pydantic import ValidationError
 
-from rizzume.config import AppSettings, ConfigError, LangSmithSettings, LLMSettings
+from rizzume.config import (
+    AppSettings,
+    ConfigError,
+    GitHubSettings,
+    LangSmithSettings,
+    LLMSettings,
+)
 
 
 def test_reads_values_from_environment(
@@ -158,3 +164,26 @@ def test_langsmith_invalid_value(isolated: Path) -> None:
     with pytest.raises(ConfigError, match="langsmith_tracing") as error:
         LangSmithSettings.load()
     assert "\n" not in str(error.value)
+
+
+def test_github_token_read_from_dotenv_as_secret(isolated: Path) -> None:
+    (isolated / ".env").write_text("GITHUB_TOKEN=github_pat_test\n")
+
+    settings = GitHubSettings.load()
+
+    assert settings.token == "github_pat_test"
+    assert "github_pat_test" not in repr(settings)
+
+
+def test_github_token_ignores_shell(isolated: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A shell GITHUB_TOKEN belongs to other tools and may be able to write (plan)."""
+    monkeypatch.setenv("GITHUB_TOKEN", "shell-token")
+
+    assert GitHubSettings.load().token is None
+
+
+@pytest.mark.parametrize("line", ["GITHUB_TOKEN=changeme", "GITHUB_TOKEN=  ", ""])
+def test_github_placeholder_token_is_unset(isolated: Path, line: str) -> None:
+    (isolated / ".env").write_text(line + "\n")
+
+    assert GitHubSettings.load().token is None

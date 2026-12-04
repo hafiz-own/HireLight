@@ -17,6 +17,7 @@ from urllib.request import Request, urlopen
 from pydantic import ValidationError
 
 from rizzume.config import AppSettings, ConfigError, LangSmithSettings, LLMSettings, StorageSettings
+from rizzume.connectors import github
 from rizzume.llm import model_name_for
 
 Status = Literal["ok", "warn", "fail"]
@@ -195,8 +196,22 @@ def check_langsmith() -> CheckResult:
     return CheckResult("LangSmith", "ok", f"tracing to project {settings.langsmith_project}")
 
 
+def check_github() -> CheckResult:
+    """Where the GitHub token would come from; offline, and never the token itself (D49)."""
+    try:
+        found = github.resolve_token()
+    except ConfigError as error:
+        return CheckResult("GitHub", "fail", str(error), "fix GITHUB_TOKEN in .env")
+    if found is None:
+        return CheckResult("GitHub", "ok", "no token (optional)")
+    source = found[1]
+    return CheckResult(
+        "GitHub", "ok" if source == "env" else "warn", github.TOKEN_SOURCE_LINES[source]
+    )
+
+
 def run_checks() -> list[CheckResult]:
-    """Run the eight checks in order."""
+    """Run the nine checks in order."""
     env_result, settings = check_env_keys()
     return [
         check_python(),
@@ -207,6 +222,7 @@ def run_checks() -> list[CheckResult]:
         check_langsmith(),
         check_tex(),
         check_data_dir(),
+        check_github(),
     ]
 
 

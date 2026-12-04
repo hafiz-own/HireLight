@@ -7,6 +7,7 @@ import sys
 from collections.abc import Callable, Iterator
 from pathlib import Path
 
+import httpx
 import pytest
 from langsmith import run_trees
 from langsmith.utils import get_env_var, get_tracer_project
@@ -14,7 +15,9 @@ from langsmith.utils import get_env_var, get_tracer_project
 import rizzume.components
 from rizzume.approvals import ApprovalStore
 from rizzume.config import LLMSettings
+from rizzume.connectors import github
 from rizzume.storage import connect
+from rizzume.testing import github_replay as replay
 
 _MODEL_ENV_VARS = (
     "LLM_BASE_URL",
@@ -179,3 +182,33 @@ def spy() -> Spy:
 def approval_store() -> ApprovalStore:
     """An `ApprovalStore` over an in-memory database."""
     return ApprovalStore(connect(":memory:"))
+
+
+GITHUB_FIXTURES = Path(__file__).parent / "fixtures" / "github"
+
+
+@pytest.fixture
+def github_token(monkeypatch: pytest.MonkeyPatch) -> str:
+    """A fake token from `.env`: no `.env` is read and the real `gh` is never run."""
+    token = "ghp_fake_test_token_never_logged"
+    monkeypatch.setattr(github, "resolve_token", lambda: (token, "env"))
+    return token
+
+
+@pytest.fixture
+def github_replay(
+    github_token: str,
+) -> Callable[..., tuple[github.GitHubConnector, httpx.MockTransport]]:
+    """Return a factory for a GitHub connector over the saved responses of the 14 repos.
+
+    `make(overrides)` adds or replaces responses (hand-made edge cases); it returns the
+    connector and its transport, whose `requests` lists every `(method, url)` sent.
+    """
+
+    def make(
+        overrides: dict[str, dict] | None = None,
+    ) -> tuple[github.GitHubConnector, httpx.MockTransport]:
+        transport = replay(GITHUB_FIXTURES, overrides)
+        return github.GitHubConnector(transport=transport), transport
+
+    return make

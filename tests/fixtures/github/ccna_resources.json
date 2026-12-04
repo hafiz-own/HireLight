@@ -1,0 +1,62 @@
+{
+ "/repos/hafiz-own/ccna_resources": {
+  "body": {
+   "archived": false,
+   "default_branch": "main",
+   "description": null,
+   "fork": false,
+   "full_name": "hafiz-own/ccna_resources",
+   "homepage": null,
+   "html_url": "https://github.com/hafiz-own/ccna_resources",
+   "name": "ccna_resources",
+   "private": false,
+   "pushed_at": "2026-08-30T17:11:04Z",
+   "topics": []
+  },
+  "status": 200
+ },
+ "/repos/hafiz-own/ccna_resources/commits?per_page=1": {
+  "body": [
+   {
+    "commit": {
+     "committer": {
+      "date": "2026-08-30T17:10:38Z"
+     }
+    }
+   }
+  ],
+  "headers": {
+   "Link": "<https://api.github.com/repositories/1351586360/commits?per_page=1&page=2>; rel=\"next\", <https://api.github.com/repositories/1351586360/commits?per_page=1&page=1>; rel=\"last\""
+  },
+  "status": 200
+ },
+ "/repos/hafiz-own/ccna_resources/languages": {
+  "body": {},
+  "status": 200
+ },
+ "/repos/hafiz-own/ccna_resources/readme": {
+  "body": {
+   "message": "Not Found"
+  },
+  "status": 404
+ },
+ "/repos/hafiz-own/ccna_resources/releases?per_page=5": {
+  "body": [],
+  "status": 200
+ },
+ "/repositories/1351586360/commits?page=1&per_page=1": {
+  "body": [
+   {
+    "commit": {
+     "committer": {
+      "date": "2026-08-30T17:10:38Z"
+     }
+    }
+   }
+  ],
+  "headers": {
+   "Link": "<https://api.github.com/repositories/1351586360/commits?per_page=1&page=2>; rel=\"next\", <https://api.github.com/repositories/1351586360/commits?per_page=1&page=1>; rel=\"last\""
+  },
+  "status": 200
+ }
+}

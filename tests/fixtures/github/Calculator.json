@@ -1,0 +1,68 @@
+{
+ "/repos/hafiz-own/Calculator": {
+  "body": {
+   "archived": false,
+   "default_branch": "main",
+   "description": null,
+   "fork": false,
+   "full_name": "hafiz-own/Calculator",
+   "homepage": null,
+   "html_url": "https://github.com/hafiz-own/Calculator",
+   "name": "Calculator",
+   "private": false,
+   "pushed_at": "2024-09-03T18:49:21Z",
+   "topics": []
+  },
+  "status": 200
+ },
+ "/repos/hafiz-own/Calculator/commits?per_page=1": {
+  "body": [
+   {
+    "commit": {
+     "committer": {
+      "date": "2024-09-03T18:49:14Z"
+     }
+    }
+   }
+  ],
+  "headers": {
+   "Link": "<https://api.github.com/repositories/847236438/commits?per_page=1&page=2>; rel=\"next\", <https://api.github.com/repositories/847236438/commits?per_page=1&page=9>; rel=\"last\""
+  },
+  "status": 200
+ },
+ "/repos/hafiz-own/Calculator/languages": {
+  "body": {
+   "CSS": 2210,
+   "HTML": 2126,
+   "JavaScript": 4217
+  },
+  "status": 200
+ },
+ "/repos/hafiz-own/Calculator/readme": {
+  "body": {
+   "content": "IyBDdXN0b20gQ2FsY3VsYXRvcgoKIyMgT3ZlcnZpZXcKCldlbGNvbWUgdG8g\nbXkgY3VzdG9tIGNhbGN1bGF0b3IgcHJvamVjdCEgVGhpcyBwcm9qZWN0IGlz\nIGEgd2ViLWJhc2VkIGNhbGN1bGF0b3IgYnVpbHQgdXNpbmcgSFRNTCwgQ1NT\nLCBhbmQgSmF2YVNjcmlwdC4gSXQgc2hvd2Nhc2VzIHZhcmlvdXMgZnVuY3Rp\nb25hbGl0aWVzIGFuZCBwcm92aWRlcyBhIGhhbmRzLW9uIGV4cGVyaWVuY2Ug\nd2l0aCBjb3JlIEphdmFTY3JpcHQgY29uY2VwdHMuCgojIyBGZWF0dXJlcwoK\nLSAqKkJhc2ljIEFyaXRobWV0aWMgT3BlcmF0aW9ucyoqOiBBZGRpdGlvbiwg\nc3VidHJhY3Rpb24sIG11bHRpcGxpY2F0aW9uLCBhbmQgZGl2aXNpb24uCi0g\nKipNb2R1bG8gT3BlcmF0aW9uKio6IEltcGxlbWVudGVkIHdpdGggYSAncGVy\nY2VudCcgYnV0dG9uLgotICoqUmVzcG9uc2l2ZSBEZXNpZ24qKjogQWRhcHRz\nIHRvIGRpZmZlcmVudCBzY3JlZW4gc2l6ZXMuCgojIyBUZWNobm9sb2dpZXMg\nVXNlZAoKLSAqKkhUTUwqKjogRm9yIHN0cnVjdHVyaW5nIHRoZSB3ZWIgcGFn\nZS4KLSAqKkNTUyoqOiBGb3Igc3R5bGluZyBhbmQgbGF5b3V0LgotICoqSmF2\nYVNjcmlwdCoqOiBGb3IgaW1wbGVtZW50aW5nIHRoZSBjYWxjdWxhdG9yIGxv\nZ2ljIGFuZCBpbnRlcmFjdGl2aXR5LgoKIyMgSW5zdGFsbGF0aW9uCgoxLiBD\nbG9uZSB0aGUgcmVwb3NpdG9yeToKICAgYGBgYmFzaAogICBnaXQgY2xvbmUg\naHR0cHM6Ly9naXRodWIuY29tL0hhZml6LU93bi9jYWxjdWxhdG9yLmdpdAo=\n",
+   "encoding": "base64",
+   "path": "README.md"
+  },
+  "status": 200
+ },
+ "/repos/hafiz-own/Calculator/releases?per_page=5": {
+  "body": [],
+  "status": 200
+ },
+ "/repositories/847236438/commits?page=9&per_page=1": {
+  "body": [
+   {
+    "commit": {
+     "committer": {
+      "date": "2024-08-25T08:33:31Z"
+     }
+    }
+   }
+  ],
+  "headers": {
+   "Link": "<https://api.github.com/repositories/847236438/commits?per_page=1&page=10>; rel=\"next\", <https://api.github.com/repositories/847236438/commits?per_page=1&page=9>; rel=\"last\", <https://api.github.com/repositories/847236438/commits?per_page=1&page=1>; rel=\"first\", <https://api.github.com/repositories/847236438/commits?per_page=1&page=8>; rel=\"prev\""
+  },
+  "status": 200
+ }
+}

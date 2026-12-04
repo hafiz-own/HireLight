@@ -1,0 +1,66 @@
+{
+ "/repos/hafiz-own/Dots_and_boxes_CLI": {
+  "body": {
+   "archived": false,
+   "default_branch": "main",
+   "description": null,
+   "fork": false,
+   "full_name": "hafiz-own/Dots_and_boxes_CLI",
+   "homepage": null,
+   "html_url": "https://github.com/hafiz-own/Dots_and_boxes_CLI",
+   "name": "Dots_and_boxes_CLI",
+   "private": false,
+   "pushed_at": "2025-07-11T08:41:16Z",
+   "topics": []
+  },
+  "status": 200
+ },
+ "/repos/hafiz-own/Dots_and_boxes_CLI/commits?per_page=1": {
+  "body": [
+   {
+    "commit": {
+     "committer": {
+      "date": "2025-07-11T08:41:15Z"
+     }
+    }
+   }
+  ],
+  "headers": {
+   "Link": "<https://api.github.com/repositories/1017345842/commits?per_page=1&page=2>; rel=\"next\", <https://api.github.com/repositories/1017345842/commits?per_page=1&page=9>; rel=\"last\""
+  },
+  "status": 200
+ },
+ "/repos/hafiz-own/Dots_and_boxes_CLI/languages": {
+  "body": {
+   "Python": 5329
+  },
+  "status": 200
+ },
+ "/repos/hafiz-own/Dots_and_boxes_CLI/readme": {
+  "body": {
+   "content": "IyBEb3RzX2FuZF9ib3hlc19DTEkK\n",
+   "encoding": "base64",
+   "path": "README.md"
+  },
+  "status": 200
+ },
+ "/repos/hafiz-own/Dots_and_boxes_CLI/releases?per_page=5": {
+  "body": [],
+  "status": 200
+ },
+ "/repositories/1017345842/commits?page=9&per_page=1": {
+  "body": [
+   {
+    "commit": {
+     "committer": {
+      "date": "2025-07-10T11:51:43Z"
+     }
+    }
+   }
+  ],
+  "headers": {
+   "Link": "<https://api.github.com/repositories/1017345842/commits?per_page=1&page=10>; rel=\"next\", <https://api.github.com/repositories/1017345842/commits?per_page=1&page=9>; rel=\"last\", <https://api.github.com/repositories/1017345842/commits?per_page=1&page=1>; rel=\"first\", <https://api.github.com/repositories/1017345842/commits?per_page=1&page=8>; rel=\"prev\""
+  },
+  "status": 200
+ }
+}
