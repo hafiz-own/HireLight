@@ -144,6 +144,16 @@ One place for every source, site, API, tool, project and reference found while r
 | LangChain standard image content block in `HumanMessage(content_blocks=[...])` | One vision call that transcribes an image to text | Use (V-004, D48), live-checked through OmniRoute with `cx/gpt-5.6-luna` (704 tokens for a small PNG) | notes/2026-12-04_v004_api_check |
 | pypdfium2 | Render scanned PDF pages (`needs_ocr`) to images for transcription | Deferred (V-004, D48): new dependency; scanned PDFs are skipped with a reason | notes/2026-12-04_v004_api_check |
 | `deepagents[video]` extra, audio and video blocks | Read video or audio files | Not used (V-004): no user file type needs them | notes/2026-12-04_v004_api_check |
+| GitHub REST API (`/user`, `/user/repos`, `/repos/{o}/{r}`, `/languages`, `/readme`, `/commits` with the `Link` header, `/releases`) | GitHub connector reads repos (V-005) | Use (D49); live-checked 4 Dec with GET calls on a public repo; 5,000 requests per hour authenticated | notes/2026-12-05_v005_github_access |
+| GitHub REST `/stats/contributors` | Commit share per contributor | Not used (D49): answers 202 while computing, and bitbyte dropped the contribution share | notes/2026-12-05_v005_github_access |
+| GitHub GraphQL `pinnedItems` | Pinned repos (vault PRD section 4) | Deferred (D49): REST has no pinned endpoint as far as checked; unverified | notes/2026-12-05_v005_github_access |
+| Fine-grained personal access token (Metadata + Contents read-only) | GitHub auth that GitHub itself keeps read-only | Use (D49): `GITHUB_TOKEN` in `.env`, preferred | notes/2026-12-05_v005_github_access |
+| `gh auth token` (GitHub CLI, OAuth app token) | Zero-setup GitHub auth | Fallback only (D49): broad `repo` scope, so reads go through a GET-only client and doctor warns | notes/2026-12-05_v005_github_access |
+| GitHub App user access token, device flow | "Login with GitHub" that is read-only and repo-scoped | Deferred to the Orchestrator (D49): app registration plus device-flow and refresh code; tokens expire after 8 hours | notes/2026-12-05_v005_github_access |
+| github/github-mcp-server (`--read-only`, remote `/readonly`, `--toolsets`) | Agent reads GitHub through MCP (`MCPAdapter`, PV-6) | Deferred (D49): tool schemas on every call (estimated 1K-5K tokens), agent-fetched text breaks the quote check, fake server needed in tests, extra process | notes/2026-12-05_v005_github_access |
+| PyGithub | GitHub SDK | Not used (D49): a whole SDK for about seven GET endpoints | notes/2026-12-05_v005_github_access |
+| deepagents `SubAgent` dict (`tools`, `skills`, `middleware`, `response_format`; deepagents 0.7.44) | The vault's `repo-reader` subagent | Use (D42, D49); `tools=[]` must be explicit (tools are inherited otherwise); parent permissions and harness profile reach it; own call limits needed | notes/2026-12-05_v005_api_check |
+| httpx (0.29, today a transitive dependency) | HTTP client for the GitHub connector; `MockTransport` replays saved responses in tests | Use (D49), becomes a direct dependency | notes/2026-12-05_v005_github_access |
 
 ## 7b. Proxies (24 Nov)
 
