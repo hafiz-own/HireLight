@@ -59,12 +59,25 @@ def setup_logging(level: str = "INFO") -> None:
     root.setLevel(level)
 
 
-def configure_tracing() -> None:
-    """When LangSmith tracing is on, send every trace through a client that masks PII.
+# Masks every string inside a JSON-like payload (dicts, lists) with `mask_pii`.
+mask_payload = create_anonymizer(mask_pii)
 
-    LangChain's tracer uses the client set here, so emails, phone numbers and CNICs are
-    replaced before anything leaves the machine. With tracing off it does nothing.
+
+def masking_client() -> Client:
+    """A LangSmith client that masks PII in everything it sends; sets it as the global one.
+
+    LangChain's tracer and `evaluate()` both use the global client, so emails, phone numbers
+    and CNICs are replaced before anything leaves the machine.
     """
-    if not tracing_is_enabled():
-        return
-    run_trees.configure(client=Client(anonymizer=create_anonymizer(mask_pii)))
+    client = Client(anonymizer=mask_payload)
+    run_trees.configure(client=client)
+    return client
+
+
+def configure_tracing() -> None:
+    """When LangSmith tracing is on, send every trace through `masking_client()`.
+
+    With tracing off it does nothing (no client, no network).
+    """
+    if tracing_is_enabled():
+        masking_client()

@@ -36,7 +36,7 @@ First step after approval: copy this plan to `specs/foundation/F-008-eval-harnes
 | `src/rizzume/evals/judge.py` | `Verdict`, `llm_judge` |
 | `tests/evals/toy/dataset.jsonl` | 3 arithmetic examples |
 | `tests/evals/conftest.py` | Fixtures `toy_spec` (factory) and `pinned` (sets `LLM_EVAL_MODEL`) |
-| `tests/evals/test_harness.py`, `test_judge.py`, `test_cli.py`, `test_judge_live.py`, `test_upload_live.py` | New |
+| `tests/evals/test_harness.py`, `test_judge.py`, `test_eval_cli.py`, `test_judge_live.py`, `test_upload_live.py` | New |
 | `tests/test_testing.py` | New |
 | `tests/test_log.py` | Add `test_tracing_masks_pii`, `test_tracing_off_configures_nothing` |
 | `tests/test_approvals.py` | Drop `_FakeModel`; use `rizzume.testing` |
@@ -198,7 +198,7 @@ The target builds its fake at spec creation, and `max_concurrency=1` keeps the o
 
 `tests/evals/test_judge.py`: returns key, score and comment from a scripted verdict; `uses_model` is set; the captured prompt (a subclass that records `invoke` input) includes the criteria, outputs and reference, and leaves the reference out when there is none.
 
-`tests/evals/test_cli.py`: uses `make_component(manifest_src=...)` with a manifest whose app has a `hello` command, and `add_eval_command(app, spec)` pointing at the toy dataset by absolute path. It runs `rizzume dummy eval` through `CliRunner`:
+`tests/evals/test_eval_cli.py`: uses `make_component(manifest_src=...)` with a manifest whose app has a `hello` command, and `add_eval_command(app, spec)` pointing at the toy dataset by absolute path. It runs `rizzume dummy eval` through `CliRunner`:
 
 - passing exits 0 and the table contains PASS;
 - a strict threshold exits 1 and shows FAIL;

@@ -23,7 +23,7 @@ from pydantic import AwareDatetime, BaseModel, Field
 from rizzume.config import LLMSettings, StorageSettings
 from rizzume.contracts import utc_now
 from rizzume.llm import ModelNotPinnedError, pinned_model, track_usage
-from rizzume.log import configure_tracing, mask_pii
+from rizzume.log import configure_tracing, mask_payload, mask_pii, masking_client
 
 _OPS = {">=": operator.ge, "<=": operator.le, "==": operator.eq}
 
@@ -158,15 +158,22 @@ def _untraced[F: Callable[..., Any]](fn: F) -> F:
     return wrapper  # type: ignore[return-value]
 
 
-def _sync_dataset(component: str, examples: list[Example]) -> str:
-    """Create or extend the LangSmith dataset `rizzume-<component>`; return its name."""
-    client = Client()
+def _sync_dataset(client: Client, component: str, examples: list[Example]) -> str:
+    """Create or extend the LangSmith dataset `rizzume-<component>`; return its name.
+
+    Example inputs and outputs are masked first: datasets are built on the real profile.
+    """
     name = f"rizzume-{component}"
     if not client.has_dataset(dataset_name=name):
         client.create_dataset(name, description=f"Rizzume {component} eval (from JSONL)")
     existing = {e.id for e in client.list_examples(dataset_name=name)}
     new = [
-        {"id": e.id, "inputs": e.inputs, "outputs": e.outputs, "metadata": e.metadata}
+        {
+            "id": e.id,
+            "inputs": mask_payload(e.inputs),
+            "outputs": mask_payload(e.outputs),
+            "metadata": e.metadata,
+        }
         for e in examples
         if e.id not in existing
     ]
@@ -244,7 +251,9 @@ def run_eval(
     configure_tracing()
     started_at = utc_now()
     examples = load_dataset(spec.dataset)
-    data = _sync_dataset(spec.component, examples) if upload else examples
+    # Uploads always go through the masking client, whether or not tracing is on.
+    client = masking_client() if upload else None
+    data = _sync_dataset(client, spec.component, examples) if client else examples
     target, evaluators = spec.target, spec.evaluators
     if not upload:
         target, evaluators = _untraced(target), [_untraced(e) for e in evaluators]
@@ -255,6 +264,7 @@ def run_eval(
                 data=data,
                 evaluators=evaluators,
                 upload_runs=upload,
+                client=client,
                 experiment_prefix=f"rizzume-{spec.component}",
                 max_concurrency=1,
             )

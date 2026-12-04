@@ -148,7 +148,7 @@ Saved: data/evals/toy/20261204T101500Z.json
   - an empty dataset raises;
   - `--upload` without `LANGSMITH_API_KEY` raises `EvalError` before running.
 - [ ] `uv run pytest tests/evals/test_judge.py`: with a `FakeChatModel` scripted to return a `Verdict` tool call, the judge returns `{"key", "score", "comment"}`; the prompt includes the criteria, outputs and reference.
-- [ ] `uv run pytest tests/evals/test_cli.py`: a dummy component with `add_eval_command` gives `rizzume dummy eval`, which prints the table with PASS/FAIL and exits 0 when passing, 1 when a threshold fails, and 1 with one line when the model is not pinned.
+- [ ] `uv run pytest tests/evals/test_eval_cli.py`: a dummy component with `add_eval_command` gives `rizzume dummy eval`, which prints the table with PASS/FAIL and exits 0 when passing, 1 when a threshold fails, and 1 with one line when the model is not pinned.
 - [ ] `uv run pytest tests/test_log.py::test_tracing_masks_pii`: with `LANGSMITH_TRACING=true`, `configure_tracing()` sets a client whose anonymizer masks an email and phone in a nested payload, and `LangChainTracer().client` is that client. With tracing off, no client is configured.
 - [ ] `uv run pytest tests/test_testing.py`: `FakeChatModel.bind_tools` returns itself; `tool_call()` builds a parseable tool call. `tests/test_approvals.py` uses the shared fake.
 - [ ] `uv run pytest -m live tests/evals/test_judge_live.py`: `llm_judge` on the pinned OmniRoute model returns a score between 0 and 1 for one example. `tests/evals/test_upload_live.py` uploads the toy dataset and experiment, and skips without a real `LANGSMITH_API_KEY`.

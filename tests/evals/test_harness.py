@@ -6,6 +6,7 @@ from pathlib import Path
 
 import langsmith.client
 import pytest
+from langsmith import run_trees
 
 from rizzume.evals import (
     EvalError,
@@ -14,10 +15,12 @@ from rizzume.evals import (
     MetricResult,
     Threshold,
     format_report,
+    harness,
     load_dataset,
     run_eval,
 )
 from rizzume.llm import ModelNotPinnedError
+from rizzume.log import masking_client
 
 
 def _metric(report: EvalReport, name: str) -> MetricResult:
@@ -160,9 +163,63 @@ def test_offline_eval_sends_nothing(
     """Even with tracing on, an offline eval posts no runs (LangChain calls included)."""
     monkeypatch.setenv("LANGSMITH_TRACING", "true")
     monkeypatch.setenv("LANGSMITH_API_KEY", "test")
-    posted: list[str] = []
-    monkeypatch.setattr(
-        langsmith.client.Client, "create_run", lambda self, *a, **k: posted.append(k["name"])
-    )
+    sent: list[str] = []
+    for method in ("create_run", "update_run", "create_feedback", "multipart_ingest"):
+        monkeypatch.setattr(
+            langsmith.client.Client, method, lambda self, *a, _m=method, **k: sent.append(_m)
+        )
     assert run_eval(toy_spec()).passed
-    assert posted == []
+    assert sent == []
+
+
+class _CapturingClient:
+    """Stands in for the LangSmith client during `_sync_dataset`."""
+
+    def __init__(self) -> None:
+        self.created: list[dict] = []
+
+    def has_dataset(self, dataset_name: str) -> bool:
+        return True
+
+    def list_examples(self, dataset_name: str) -> list:
+        return []
+
+    def create_examples(self, dataset_name: str, examples: list[dict]) -> None:
+        self.created.extend(examples)
+
+
+def test_upload_masks_examples_and_uses_masking_client(
+    toy_spec: Callable[..., EvalSpec],
+    pinned: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    """`--upload` masks dataset examples and hands `evaluate` the masking client."""
+    dataset = tmp_path / "contact.jsonl"
+    dataset.write_text(
+        json.dumps({"inputs": {"question": "x@y.com"}, "outputs": {"answer": "0300-1234567"}})
+    )
+    monkeypatch.setenv("LANGSMITH_API_KEY", "test")
+    capturing = _CapturingClient()
+    seen: dict = {}
+    monkeypatch.setattr(harness, "masking_client", lambda: capturing)
+
+    def fake_evaluate(target: Callable, **kwargs: object) -> list:
+        seen.update(kwargs)
+        return []
+
+    monkeypatch.setattr(harness, "evaluate", fake_evaluate)
+    run_eval(toy_spec(dataset=dataset, thresholds=[]), upload=True)
+
+    assert capturing.created[0]["inputs"] == {"question": "<email>"}
+    assert capturing.created[0]["outputs"] == {"answer": "<phone>"}
+    assert seen["client"] is capturing
+    assert seen["data"] == "rizzume-toy"
+    assert seen["upload_runs"] is True
+
+
+def test_masking_client_masks_and_becomes_global(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("LANGSMITH_API_KEY", "test")
+    client = masking_client()
+    assert run_trees.get_cached_client() is client
+    assert client._anonymizer({"a": ["x@y.com"]}) == {"a": ["<email>"]}

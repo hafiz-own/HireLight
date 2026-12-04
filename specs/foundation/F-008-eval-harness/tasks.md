@@ -5,7 +5,7 @@
 - [x] 3. `log.configure_tracing()` + tests in `tests/test_log.py`; called from the CLI root callback.
 - [x] 4. `tests/evals/` toy dataset, conftest, `test_harness.py` (red), then `src/rizzume/evals/harness.py` (green).
 - [x] 5. `src/rizzume/evals/judge.py` + `tests/evals/test_judge.py`.
-- [x] 6. `add_eval_command` + `tests/evals/test_cli.py`.
+- [x] 6. `add_eval_command` + `tests/evals/test_eval_cli.py`.
 - [x] 7. Live tests: `test_judge_live.py` (run), `test_upload_live.py` (skips without a key).
 - [x] 8. `uv run pytest`, ruff check, ruff format --check, pre-commit.
 - [ ] 9. Commits (docs, feat); fast-forward `main`.
