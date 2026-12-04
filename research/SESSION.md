@@ -4,36 +4,40 @@ Overwritten at every session break. It holds the state and the prompt for the ne
 
 ## Status (4 Dec 2026)
 
-- **Foundation is done:** F-001 to F-009 pass. `main` is at the F-009 feat commit.
-- 270 tests pass offline; ruff and pre-commit are clean.
-- **Last decisions:** D39 (eval harness), D40 (never use the shell's LangSmith key), D41 (LangSmith settings come only from `.env`).
-- **Known limits:**
-  - Tectonic can't compile Jake's template, which reopens D21 for T-001.
-  - MCP is deferred (`langchain.mcp` needs `fastmcp`).
+- **Foundation is done** (F-001 to F-009, 270 offline tests, ruff clean).
+- **Profile vault step 0 is done:** D42 in `research/DECISIONS.md`, section 4.1 of `prd/01-profile-vault.md`, research in `research/notes/2026-12-04_vault_agent_shape.md`. The shape:
+  - a deep agent, one run per `SourceDocument`, with skills only until V-005;
+  - a read-only `/sources/` FilesystemBackend, a `/memories/AGENTS.md` StoreBackend (how-to-work notes only) and StateBackend scratch;
+  - proposal tools validated in code, and `find_facts` for conflicts;
+  - no `interrupt_on`, and call limits on every run.
+- **Open points for later specs:**
+  - The call that switches off the general-purpose subagent goes through `HarnessProfile` (beta). Check it in the first spec that builds the agent.
+  - How the agent learns memory notes (mainly from answers to questions) gets settled in that spec's interview.
+- **Known limits carried over:**
+  - Tectonic can't compile Jake's template (D21 reopened for T-001).
+  - MCP is deferred (needs `fastmcp`).
   - PII masking is regex-only.
-  - The LangSmith key check is untested live.
 
 ## Next step
 
-Component 1, Profile vault (`prd/01-profile-vault.md`), **step 0: decide the agent shape** with the user. CLAUDE.md section 2 step 0 covers the choice: deep agent, `create_agent`, a LangGraph workflow, or plain Python, along with subagents, skills, tools and memory.
-
-- Record the decision in `research/DECISIONS.md` (D42) and in the vault PRD.
-- Then stop. V-001-cv-ingest starts only when the user says so.
+V-001-cv-ingest (`prd/01-profile-vault.md` section 6): interview, then spec, then stop for approval (CLAUDE.md section 2).
 
 ## Prompt for the next session
 
 ```
-We are building Rizzume (PUCIT Agentic AI Lab). Foundation (F-001..F-009) is done and on main.
-Read, in order: CLAUDE.md, PRD.md, prd/01-profile-vault.md, research/SESSION.md, and the
-last rows of research/DECISIONS.md (D35-D41). Skim src/rizzume/ (contracts, storage,
-connectors, approvals, evals, llm.py, testing.py) only for the APIs the vault will use.
+We are building Rizzume (PUCIT Agentic AI Lab). Foundation (F-001..F-009) is done and the
+Profile vault agent shape is decided (D42). Read, in order: CLAUDE.md, PRD.md,
+prd/01-profile-vault.md (especially section 4.1), research/SESSION.md, D37-D42 in
+research/DECISIONS.md and research/notes/2026-12-04_vault_agent_shape.md. Skim src/rizzume/
+(contracts/profile.py, contracts/documents.py, storage/profile.py, connectors, llm.py,
+testing.py, evals) only for the APIs V-001 will use.
 
-Task: Profile vault, step 0 only (CLAUDE.md section 2): reason with me about the vault's
-agent shape (deep agent vs create_agent vs LangGraph vs plain Python; subagents, skills,
-tools, memory/backends, interrupt_on), checking the installed deepagents/langchain versions
-and the LangChain docs MCP before naming any API. Ask me a few questions at a time
-(AskUserQuestion). Record the decision as D42 in research/DECISIONS.md and in the vault PRD,
-then stop. Do not start V-001.
+Task: V-001-cv-ingest, steps 1-2 only (CLAUDE.md section 2): interview me a few questions at
+a time (AskUserQuestion) about behaviour, inputs, outputs, edge cases, the hand-checked fact
+list for my CV fixture (fixtures/master/), judgment criteria and what is out of scope; then
+write specs/vault/V-001-cv-ingest/spec.md from specs/TEMPLATE-spec.md with exact acceptance
+checks, and stop for my approval. Check installed deepagents/langchain versions and the
+LangChain docs MCP before naming any API.
 
 Rules not in CLAUDE.md: never import from conftest.py in tests (use fixtures); keep Python
 blocks in spec/plan Markdown ruff-formatted; they/them for me in docs; my sandbox reaches

@@ -127,6 +127,12 @@ One place for every source, site, API, tool, project and reference found while r
 | LangSmith `evaluate()` (langsmith 0.16.6) | Component evals; `upload_runs=False` runs offline (docs call it `upload_results`) | Core (F-008, D39) | notes/2026-12-04_langsmith_evals |
 | `langsmith.anonymizer.create_anonymizer` | Mask PII in traces with `mask_pii`; set globally with `langsmith.run_trees.configure(client=...)` | Core (F-008, D39) | notes/2026-12-04_langsmith_evals |
 | openevals | Prebuilt LLM-as-judge evaluators | Not used: not installed; our `llm_judge` is a few lines over `llm.py` | notes/2026-12-04_langsmith_evals |
+| `deepagents.create_deep_agent` (deepagents 0.7.44) | Profile vault agent: skills, backends, memory, permissions | Core (D42) | notes/2026-12-04_vault_agent_shape |
+| `CompositeBackend` + `FilesystemBackend(virtual_mode=True)` + `StoreBackend` (deepagents 0.7.44) | Vault: read-only `/sources/`, scratch in state, `/memories/` in the LangGraph store | Core (D42) | notes/2026-12-04_vault_agent_shape |
+| `FilesystemPermission` (deepagents 0.7.44) | Deny agent writes to `/sources/` | Core (D42) | notes/2026-12-04_vault_agent_shape |
+| `HarnessProfile.general_purpose_subagent` (deepagents.profiles, beta) | Switch off the general-purpose subagent | Core (D42), beta API; exact call checked in the first agent spec | notes/2026-12-04_vault_agent_shape |
+| `ModelCallLimitMiddleware`, `ToolCallLimitMiddleware` (langchain 1.5.2) | Stop runaway vault runs | Core (D42) | notes/2026-12-04_vault_agent_shape |
+| `PIIMiddleware` (langchain 1.5.2) | Mask PII inside agent runs | Not used in the vault: the CV must reach the model with contact details; logs use `mask_pii` | notes/2026-12-04_vault_agent_shape |
 
 ## 7b. Proxies (24 Nov)
 

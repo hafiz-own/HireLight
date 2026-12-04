@@ -5,7 +5,7 @@
 | Status | Draft v1.0 for review (3 Dec 2026) |
 | Build step | 2 |
 | Depends on | Foundation |
-| Agent shape | Recommended: deep agent (reasons over mixed files, plans, asks questions). Decide at the start of the cycle |
+| Agent shape | **Deep agent** (D42, 4 Dec 2026): see section 4.1 |
 
 ## 1. Purpose
 
@@ -41,9 +41,28 @@ Python API: `ingest(source) -> IngestReport`, `sync(source=None) -> IngestReport
 - **Conflict handling:** a new statement that contradicts a confirmed fact becomes a question, never an overwrite.
 - **GitHub reading:** repos the user allows (public and private), README, languages, topics, commit activity, the user's own contribution share, releases, pinned repos. A repo becomes a project fact only after the agent has summarised what it does and the user's role in it.
 - **LaTeX CV:** the Overleaf `.tex` (Jake's Resume) is parsed for structure and bullets; it is also kept as the master resume for the Tailor.
-- **Skills (deep-agent skills):** `read-cv`, `read-github-repo`, `read-certificate`, `conflict-check`. Each describes how to read that source and what a good fact looks like.
+- **Skills (deep-agent skills):** `read-cv`, `read-github-repo`, `read-certificate`, `conflict-check`. Each describes how to read that source and what a good fact looks like (`read-github-repo` belongs to the repo-reader subagent, section 4.1).
 - **Embeddings:** confirmed facts are embedded (local Ollama) so other components can ask "facts relevant to this job".
 - **Daily check:** off by default; enabled in settings; runs from the CLI scheduler now and the Orchestrator later.
+
+### 4.1 Agent shape (D42)
+
+- **Deep agent core.** `create_deep_agent` builds the vault agent in `agent.py`. Plain-Python `api.py` handles connectors, storage, review, the reader and the report, and runs one agent run per `SourceDocument`, each on its own thread. Model role `main`.
+- **Subagents:** none in V-001 to V-004; the skills do the work. V-005 adds a `repo-reader` subagent (with the `read-github-repo` skill) so each repo is summarised in its own context. The general-purpose subagent is off.
+- **Backend** (`CompositeBackend`):
+  - `/sources/`: `FilesystemBackend(root_dir=data/vault/sources, virtual_mode=True)`. It holds each document's extracted text (`<doc_id>.txt`) and the original images, so the agent can read certificates with vision. Writes are denied with `FilesystemPermission`. The agent can grep past sources when checking conflicts, and the user can open the same files.
+  - `/memories/`: `StoreBackend` in the Foundation LangGraph store, namespaced by `user_id`.
+  - Everything else: `StateBackend` (scratch for one run).
+- **Tools** (the only way the agent changes anything):
+  - `propose_fact` stores a `proposed` fact after checking it in code: the kind is valid, the evidence quote occurs in the source text, and it is not an exact duplicate.
+  - `ask_question` stores an `open` `VaultQuestion`.
+  - `ignore_item` records an "ignored, because..." line for the `IngestReport`.
+  - `find_facts(kind, query)` returns existing facts so the agent can spot conflicts and duplicates.
+
+  The agent can never confirm a fact.
+- **Human in the loop:** the user confirms, edits or rejects facts after the run (`vault review`) and answers questions in `vault questions`. There is no `interrupt_on`, because nothing leaves the machine.
+- **Memory:** `memory=["/memories/AGENTS.md"]`. It holds how-to-work notes only (for example what not to propose, or how to word facts), never facts about the user. A test enforces this in the first spec that writes memory.
+- **Limits:** `ModelCallLimitMiddleware` and `ToolCallLimitMiddleware` on every run. Tokens are logged with `llm.track_usage("vault")` and reported in the `IngestReport`.
 
 ## 5. Functional requirements
 
