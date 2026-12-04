@@ -13,7 +13,7 @@ from zipfile import BadZipFile
 
 from docx import Document
 from pypdf import PdfReader
-from pypdf.errors import PyPdfError
+from pypdf.errors import FileNotDecryptedError, PyPdfError
 
 from rizzume.connectors.base import Connector, ConnectorError, FetchResult, SkippedItem
 from rizzume.contracts import SourceDocument
@@ -50,11 +50,13 @@ def _read_text(data: bytes) -> Extracted:
 
 def _read_pdf(data: bytes) -> Extracted:
     """Text per page joined by form feeds; pages without text are listed for OCR."""
+    # No `is_encrypted` check: PDFs locked only by an owner password (permission limits) open
+    # with an empty password and are readable, yet still report `is_encrypted`.
     try:
         reader = PdfReader(io.BytesIO(data))
-        if reader.is_encrypted:
-            raise _Unreadable("encrypted PDF")
         pages = [page.extract_text() or "" for page in reader.pages]
+    except FileNotDecryptedError as error:
+        raise _Unreadable("encrypted PDF (password needed)") from error
     except PyPdfError as error:
         raise _Unreadable(f"could not read PDF: {error}") from error
     metadata = {"page_count": str(len(pages))}
@@ -139,13 +141,15 @@ class FilesConnector(Connector):
         suffix = file.suffix.lower()
         if suffix not in _EXTRACTORS:
             return SkippedItem(uri, f"unsupported file type '{suffix}'")
-        if file.stat().st_size > MAX_FILE_BYTES:
-            return SkippedItem(uri, "larger than 10 MB")
-        data = file.read_bytes()
         try:
+            if file.stat().st_size > MAX_FILE_BYTES:
+                return SkippedItem(uri, "larger than 10 MB")
+            data = file.read_bytes()
             text, extra = _EXTRACTORS[suffix](data)
         except _Unreadable as error:
             return SkippedItem(uri, str(error))
+        except Exception as error:  # files are arbitrary input; one must never abort a fetch
+            return SkippedItem(uri, f"could not read {suffix} file: {error}")
         metadata = {"sha256": hashlib.sha256(data).hexdigest(), "size_bytes": str(len(data))}
         if root is not None:
             metadata["relative_path"] = file.relative_to(root).as_posix()

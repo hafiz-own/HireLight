@@ -21,6 +21,7 @@ Date: 4 Dec 2026. Scratch runs in the session scratchpad, on bitbyte's real CV (
 - `PdfReader(...).pages[0].extract_text()`: 3078 characters; contact name, email and phone from `fixtures/contracts/profile.json` all present.
 - Blank page (`PdfWriter().add_blank_page(612, 792)`): `extract_text()` returns `''` -> basis for `needs_ocr`.
 - Encrypted (`writer.encrypt("pw")`): `reader.is_encrypted` is `True`; `extract_text()` raises `FileNotDecryptedError`.
+- Owner-password-only PDFs (`encrypt(user_password="", owner_password="owner")`, RC4-128 and AES-256): open without a password and `extract_text()` works, **but `is_encrypted` is still `True`**. So `is_encrypted` must not be used to skip; catch `FileNotDecryptedError` instead. `cryptography` 51.0.0 is installed (needed for AES).
 - Corrupt bytes (`b"%PDF-1.4 garbage"`): `PdfStreamError` (subclass of `PdfReadError` -> `PyPdfError`), and pypdf logs "EOF marker not found".
 
 ## python-docx

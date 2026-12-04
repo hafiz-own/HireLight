@@ -70,13 +70,19 @@ def make_png() -> Callable[[Path], Path]:
 
 @pytest.fixture
 def make_pdf() -> Callable[..., Path]:
-    """Return a builder for a one-page blank PDF, optionally encrypted (a scanned-PDF stand-in)."""
+    """Return a builder for a one-page blank PDF (a scanned-PDF stand-in).
 
-    def make(path: Path, *, encrypted: bool = False) -> Path:
+    `encrypted=True` needs a password to open; `owner_only=True` only restricts permissions.
+    """
+
+    def make(path: Path, *, encrypted: bool = False, owner_only: bool = False) -> Path:
         writer = PdfWriter()
         writer.add_blank_page(612, 792)
         if encrypted:
             writer.encrypt("secret")
+        if owner_only:
+            # Permission limits only: opens without a password.
+            writer.encrypt(user_password="", owner_password="owner", algorithm="AES-256")
         with path.open("wb") as file:
             writer.write(file)
         return path

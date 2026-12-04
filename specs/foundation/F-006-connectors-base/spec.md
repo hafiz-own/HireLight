@@ -64,7 +64,8 @@ Any component can turn a file or a folder of files into `SourceDocument`s throug
    - larger than 10 MB (`MAX_FILE_BYTES = 10 * 1024 * 1024`): skip with `larger than 10 MB`;
    - otherwise extract text by type (table below). An extraction error is skipped with a short reason:
      - a corrupt PDF (`pypdf.errors.PyPdfError`): `could not read PDF: <error>`;
-     - an encrypted PDF (`PdfReader.is_encrypted`): `encrypted PDF`;
+     - a PDF that needs a password (`FileNotDecryptedError`): `encrypted PDF (password needed)`. A PDF locked only by an owner password (permission limits) opens without one and is read normally, even though pypdf reports `is_encrypted`;
+     - any other unexpected error: `could not read <suffix> file: <error>`, so one file never aborts a fetch;
      - a bad `.docx` (`zipfile.BadZipFile`, `KeyError`, `ValueError`): `could not read .docx: <error>`.
 4. Every document gets:
    - `connector="files"`;
@@ -96,7 +97,7 @@ The connector never logs document text, only counts and file names, because CVs 
 
 ### Fixtures and repository rules
 
-- `fixtures/master/resume.tex`: a copy of `data/resume.tex` (bitbyte's real Jake's Resume CV, D32).
+- `fixtures/master/resume.tex`: a copy of `data/resume.tex` (bitbyte's real Jake's Resume CV, D32), with trailing whitespace trimmed by the pre-commit hook (no effect on the output).
 - `fixtures/master/resume.pdf`: compiled once from it with `pdflatex` (TeX Live), committed. Tectonic cannot compile Jake's template as written: `\input{glyphtounicode}` and `\pdfgentounicode=1` are pdfTeX-only and Tectonic runs XeTeX (verified 4 Dec 2026, note `research/notes/2026-12-04_file_extraction.md`). That matters for the Tailor's default engine (T-001), not for F-006.
 - `.gitignore` keeps `*.pdf` but adds `!fixtures/**/*.pdf`. The pre-commit `block-private-files` hook's regex no longer matches PDFs under `fixtures/`.
 - CLAUDE.md section 2, step 7 becomes "Never commit `.env`, `data/`, tokens or generated PDFs (except the committed CV fixture under `fixtures/`, D37)". The section 9 layout line for `fixtures/master/` mentions the PDF.
@@ -112,7 +113,7 @@ The connector never logs document text, only counts and file names, because CVs 
 - **Empty folder, or only hidden files:** an empty `FetchResult`.
 - **Mixed folder:** good files become documents; unsupported, oversized and broken files are listed in `skipped`. The call never fails because of one file.
 - **Scanned PDF** (every page empty): one document with `text` of only form feeds, plus `needs_ocr="true"`.
-- **Encrypted PDF:** skipped with `encrypted PDF`. Passwords are out of scope.
+- **Encrypted PDF:** skipped with `encrypted PDF (password needed)`; owner-password-only PDFs are read. Passwords are out of scope.
 - **Upper-case suffix** (`CV.PDF`): handled like `.pdf`.
 - **Same file reached twice** (a file target inside a folder that is fetched again later): no dedupe in the connector. The vault uses `sha256`.
 - **Broken connector module:** skipped with a warning; the others keep working.
@@ -144,7 +145,7 @@ The connector never logs document text, only counts and file names, because CVs 
   - **.docx:** a python-docx file built in `tmp_path` gives its heading, paragraphs and a table row as `Python | 5 years`, in order;
   - `.md` and `.txt` read as written; a file with invalid UTF-8 is read with `encoding_errors="true"`;
   - a PNG gives `text=""` and `needs_vision="true"`;
-  - a blank-page PDF gives `needs_ocr="true"` and `empty_pages="1"`; an encrypted PDF and a corrupt PDF are skipped with reasons;
+  - a blank-page PDF gives `needs_ocr="true"` and `empty_pages="1"`; an encrypted PDF and a corrupt PDF are skipped with reasons, an owner-password-only PDF is read, and an unexpected extractor error skips only that file;
   - a folder with good, unsupported, oversized (size faked by monkeypatching `MAX_FILE_BYTES`), hidden and nested files gives the right documents (with `relative_path`), the right skipped items, and no hidden files in either list;
   - `CV.PDF` is handled as a PDF;
   - a missing path raises `ConnectorError`;

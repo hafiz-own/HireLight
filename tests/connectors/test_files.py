@@ -96,7 +96,7 @@ def test_encrypted_and_corrupt_pdf_skipped(tmp_path: Path, make_pdf: Callable[..
     reasons = {Path(item.uri).name: item.reason for item in result.skipped}
 
     assert result.documents == []
-    assert reasons["locked.pdf"] == "encrypted PDF"
+    assert reasons["locked.pdf"] == "encrypted PDF (password needed)"
     assert reasons["broken.pdf"].startswith("could not read PDF:")
 
 
@@ -159,3 +159,23 @@ def test_documents_are_valid_contracts(
     for document in documents:
         assert SourceDocument.model_validate(document.model_dump()) == document
         assert all(isinstance(value, str) for value in document.metadata.values())
+
+
+def test_owner_password_pdf_is_read(tmp_path: Path, make_pdf: Callable[..., Path]) -> None:
+    document = _one(make_pdf(tmp_path / "transcript.pdf", owner_only=True))
+
+    assert document.metadata["page_count"] == "1"
+
+
+def test_unexpected_error_skips_one_file(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    def boom(data: bytes) -> tuple[str, dict[str, str]]:
+        raise RuntimeError("boom")
+
+    monkeypatch.setitem(files_module._EXTRACTORS, ".md", boom)
+    (tmp_path / "bad.md").write_text("x")
+    (tmp_path / "good.txt").write_text("fine")
+
+    result = CONNECTOR.fetch(str(tmp_path))
+
+    assert [d.name for d in result.documents] == ["good.txt"]
+    assert result.skipped[0].reason == "could not read .md file: boom"
