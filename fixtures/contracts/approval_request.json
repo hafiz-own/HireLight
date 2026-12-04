@@ -1,0 +1,24 @@
+{
+  "schema_version": 1,
+  "id": "apr_app00001",
+  "component": "apply",
+  "action": "send_email",
+  "target": "hr@example.com",
+  "summary": "Application email for Junior AI Engineer at Example Labs",
+  "preview": "To: hr@example.com\nSubject: Application: Junior AI Engineer\n\nDear Hiring Team,\n\nI would like to apply for the Junior AI Engineer role. My CV is attached.\n\nRegards,\nHafiz Own\n\nAttachments: resume.pdf",
+  "payload": {
+    "to": "hr@example.com",
+    "subject": "Application: Junior AI Engineer",
+    "body": "Dear Hiring Team,\n\nI would like to apply for the Junior AI Engineer role. My CV is attached.\n\nRegards,\nHafiz Own",
+    "attachments": [
+      "fixtures/master/resume.pdf"
+    ]
+  },
+  "payload_hash": "37a305556b5e43ee72294df07ccfca24200d76feeae7fb241aa8a1a325f3745b",
+  "status": "pending",
+  "message": null,
+  "error": null,
+  "created_at": "2026-12-04T00:00:00Z",
+  "decided_at": null,
+  "executed_at": null
+}

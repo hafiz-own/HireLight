@@ -100,6 +100,11 @@ _BROKEN_MANIFESTS = {
         "from rizzume.registry import ComponentManifest\n"
         "MANIFEST = ComponentManifest(name='doctor', description='x', version='1', cli='a:b')\n"
     ),
+    "approvals": (
+        "from rizzume.registry import ComponentManifest\n"
+        "MANIFEST = ComponentManifest(name='approvals', description='x', version='1', "
+        "cli='a:b')\n"
+    ),
     "connectors": (
         "from rizzume.registry import ComponentManifest\n"
         "MANIFEST = ComponentManifest(name='connectors', description='x', version='1', "
@@ -163,7 +168,12 @@ def test_no_components_lists_only_builtins(isolated: Path, monkeypatch: pytest.M
     result = runner.invoke(build_app(), ["--help"])
 
     assert result.exit_code == 0
-    assert sorted(_commands(result.output)) == ["connectors", "delete-my-data", "doctor"]
+    assert sorted(_commands(result.output)) == [
+        "approvals",
+        "connectors",
+        "delete-my-data",
+        "doctor",
+    ]
 
 
 def test_invalid_config_is_one_line_error(isolated: Path) -> None:

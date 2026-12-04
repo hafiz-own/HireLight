@@ -1,0 +1,11 @@
+{
+  "schema_version": 1,
+  "type": "edit",
+  "payload": {
+    "to": "hr@example.com",
+    "subject": "Application: Junior AI Engineer (Lahore)",
+    "body": "Dear Hiring Team,\n\nI would like to apply for the Junior AI Engineer role in Lahore. My CV is attached.\n\nRegards,\nHafiz Own",
+    "attachments": ["fixtures/master/resume.pdf"]
+  },
+  "message": null
+}

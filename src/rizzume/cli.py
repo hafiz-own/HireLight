@@ -5,6 +5,7 @@ manifest (`rizzume.registry`). A component's CLI module is imported only when it
 runs, so `--help` stays fast and a broken component cannot break it.
 """
 
+import sys
 from importlib.metadata import version
 from typing import Annotated, Any
 
@@ -12,12 +13,14 @@ import typer
 import typer.main
 from typer.core import TyperCommand, TyperGroup
 
+from rizzume.approvals import ApprovalError, ApprovalStore, prompt_decision
 from rizzume.config import AppSettings, ConfigError, ConnectorSettings, StorageSettings
 from rizzume.connectors import ConnectorError, discover_connectors, get_connector
 from rizzume.doctor import format_result, run_checks
 from rizzume.log import setup_logging
 from rizzume.privacy import delete_contents, unsafe_reason
 from rizzume.registry import ComponentManifest, EntryPointError, discover, load_entry
+from rizzume.storage import connect
 
 CONFIRM_PHRASE = "delete my data"
 PREVIEW_CHARS = 300
@@ -196,6 +199,73 @@ def fetch(
         typer.echo(f"skipped: {item.uri}: {item.reason}")
 
 
+approvals_app = typer.Typer(
+    help="Review what is waiting to leave the machine.", no_args_is_help=True
+)
+
+
+def _approval_store() -> ApprovalStore:
+    """The approvals table in the user's database."""
+    return ApprovalStore(connect(StorageSettings().db_path))
+
+
+def _is_interactive() -> bool:
+    """True when a person can answer prompts (stdin is a terminal)."""
+    return sys.stdin.isatty()
+
+
+@approvals_app.command("list")
+def list_approvals(
+    show_all: Annotated[bool, typer.Option("--all", help="Include decided requests.")] = False,
+) -> None:
+    """List pending approval requests (or all with --all)."""
+    requests = _approval_store().list(None if show_all else "pending")
+    if not requests:
+        typer.echo("No approvals." if show_all else "No pending approvals.")
+        return
+    for r in requests:
+        typer.echo(
+            f"{r.id}  {r.status:<10}{r.component:<10}{r.action:<16}{r.target:<28}{r.summary}"
+        )
+
+
+@approvals_app.command("review")
+def review_approvals(
+    request_id: Annotated[
+        str | None, typer.Argument(help="One request id; default: every pending one.")
+    ] = None,
+) -> None:
+    """Approve, edit or reject pending requests. Never decides without a person at a terminal."""
+    if not _is_interactive():
+        typer.echo("Not a terminal: nothing was decided.", err=True)
+        raise typer.Exit(1)
+    store = _approval_store()
+    if request_id is None:
+        requests = store.list("pending")
+    else:
+        request = store.get(request_id)
+        if request is None or request.status != "pending":
+            state = request.status if request else "unknown"
+            typer.echo(f"{request_id} is {state}, not pending.", err=True)
+            raise typer.Exit(1)
+        requests = [request]
+    if not requests:
+        typer.echo("No pending approvals.")
+        return
+    for request in requests:
+        decision = prompt_decision(request)
+        if decision is None:
+            typer.echo(f"{request.id} skipped (still pending)")
+            continue
+        try:
+            decided = store.decide(request.id, decision)
+        except ApprovalError as error:
+            typer.echo(f"{request.id}: {error}", err=True)
+            continue
+        edited = " (edited)" if decision.type == "edit" else ""
+        typer.echo(f"{request.id} {decided.status}{edited}")
+
+
 def build_app() -> typer.Typer:
     """Build the root CLI app with the built-in commands and the component groups."""
     root = typer.Typer(
@@ -207,6 +277,7 @@ def build_app() -> typer.Typer:
     root.command()(doctor)
     root.command("delete-my-data")(delete_my_data)
     root.add_typer(connectors_app, name="connectors")
+    root.add_typer(approvals_app, name="approvals")
     return root
 
 

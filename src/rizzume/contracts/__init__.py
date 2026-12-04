@@ -3,6 +3,7 @@
 More contracts are added by the specs that first need them (`prd/00-foundation.md`, D31).
 """
 
+from rizzume.contracts.approvals import ApprovalDecision, ApprovalRequest, ApprovalStatus
 from rizzume.contracts.base import ContractModel, new_id, utc_now
 from rizzume.contracts.documents import SourceDocument
 from rizzume.contracts.jobs import JobPosting, JobRequirements, Knockouts
@@ -28,10 +29,15 @@ CONTRACTS: dict[str, type[ContractModel]] = {
     "job_posting": JobPosting,
     "job_requirements": JobRequirements,
     "knockouts": Knockouts,
+    "approval_request": ApprovalRequest,
+    "approval_decision": ApprovalDecision,
 }
 
 __all__ = [
     "CONTRACTS",
+    "ApprovalDecision",
+    "ApprovalRequest",
+    "ApprovalStatus",
     "Contact",
     "ContractModel",
     "Evidence",

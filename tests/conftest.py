@@ -9,7 +9,9 @@ from pathlib import Path
 import pytest
 
 import rizzume.components
+from rizzume.approvals import ApprovalStore
 from rizzume.config import LLMSettings
+from rizzume.storage import connect
 
 _MODEL_ENV_VARS = (
     "LLM_BASE_URL",
@@ -134,3 +136,26 @@ def restore_logging() -> Iterator[None]:
     yield
     root.handlers[:] = handlers
     root.setLevel(level)
+
+
+class Spy:
+    """A stand-in outward action that records every payload it is called with."""
+
+    def __init__(self) -> None:
+        self.calls: list[dict] = []
+
+    def __call__(self, payload: dict) -> str:
+        self.calls.append(payload)
+        return "sent"
+
+
+@pytest.fixture
+def spy() -> Spy:
+    """An outward action that must stay uncalled unless a request was approved."""
+    return Spy()
+
+
+@pytest.fixture
+def approval_store() -> ApprovalStore:
+    """An `ApprovalStore` over an in-memory database."""
+    return ApprovalStore(connect(":memory:"))
