@@ -1,0 +1,222 @@
+%-------------------------
+% Resume in Latex
+% Author : Jake Gutierrez
+% Based off of: https://github.com/sb2nov/resume
+% License : MIT
+%------------------------
+
+\documentclass[letterpaper,11pt]{article}
+
+\usepackage{latexsym}
+\usepackage[empty]{fullpage}
+\usepackage{titlesec}
+\usepackage{marvosym}
+\usepackage[usenames,dvipsnames]{color}
+\usepackage{verbatim}
+\usepackage{enumitem}
+\usepackage[hidelinks]{hyperref}
+\usepackage{fancyhdr}
+\usepackage[english]{babel}
+\usepackage{tabularx}
+\input{glyphtounicode}
+
+
+%----------FONT OPTIONS----------
+% sans-serif
+% \usepackage[sfdefault]{FiraSans}
+% \usepackage[sfdefault]{roboto}
+% \usepackage[sfdefault]{noto-sans}
+% \usepackage[default]{sourcesanspro}
+
+% serif
+% \usepackage{CormorantGaramond}
+% \usepackage{charter}
+
+
+\pagestyle{fancy}
+\fancyhf{} % clear all header and footer fields
+\fancyfoot{}
+\renewcommand{\headrulewidth}{0pt}
+\renewcommand{\footrulewidth}{0pt}
+
+% Adjust margins
+\addtolength{\oddsidemargin}{-0.5in}
+\addtolength{\evensidemargin}{-0.5in}
+\addtolength{\textwidth}{1in}
+\addtolength{\topmargin}{-.5in}
+\addtolength{\textheight}{1.0in}
+
+\urlstyle{same}
+
+\raggedbottom
+\raggedright
+\setlength{\tabcolsep}{0in}
+
+% Sections formatting
+\titleformat{\section}{
+  \vspace{-4pt}\scshape\raggedright\large
+}{}{0em}{}[\color{black}\titlerule \vspace{-5pt}]
+
+% Ensure that generate pdf is machine readable/ATS parsable
+\pdfgentounicode=1
+
+%-------------------------
+% Custom commands
+\newcommand{\resumeItem}[1]{
+  \item\small{
+    {#1 \vspace{-2pt}}
+  }
+}
+
+\newcommand{\resumeSubheading}[4]{
+  \vspace{-2pt}\item
+    \begin{tabular*}{0.97\textwidth}[t]{l@{\extracolsep{\fill}}r}
+      \textbf{#1} & #2 \\
+      \textit{\small#3} & \textit{\small #4} \\
+    \end{tabular*}\vspace{-7pt}
+}
+
+\newcommand{\resumeSubSubheading}[2]{
+    \item
+    \begin{tabular*}{0.97\textwidth}{l@{\extracolsep{\fill}}r}
+      \textit{\small#1} & \textit{\small #2} \\
+    \end{tabular*}\vspace{-7pt}
+}
+
+\newcommand{\resumeProjectHeading}[2]{
+    \item
+    \begin{tabular*}{0.97\textwidth}{l@{\extracolsep{\fill}}r}
+      \small#1 & #2 \\
+    \end{tabular*}\vspace{-7pt}
+}
+
+\newcommand{\resumeSubItem}[1]{\resumeItem{#1}\vspace{-4pt}}
+
+\renewcommand\labelitemii{$\vcenter{\hbox{\tiny$\bullet$}}$}
+
+\newcommand{\resumeSubHeadingListStart}{\begin{itemize}[leftmargin=0.15in, label={}]}
+\newcommand{\resumeSubHeadingListEnd}{\end{itemize}}
+\newcommand{\resumeItemListStart}{\begin{itemize}}
+\newcommand{\resumeItemListEnd}{\end{itemize}\vspace{-5pt}}
+
+%-------------------------------------------
+%%%%%%  RESUME STARTS HERE  %%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+
+\begin{document}
+
+%----------HEADING----------
+% \begin{tabular*}{\textwidth}{l@{\extracolsep{\fill}}r}
+%   \textbf{\href{http://sourabhbajaj.com/}{\Large Sourabh Bajaj}} & Email : \href{mailto:sourabh@sourabhbajaj.com}{sourabh@sourabhbajaj.com}\\
+%   \href{http://sourabhbajaj.com/}{http://www.sourabhbajaj.com} & Mobile : +1-123-456-7890 \\
+% \end{tabular*}
+
+\begin{center}
+    \textbf{\Huge \scshape Hafiz Own} \\ \vspace{3pt}
+    \href{tel:+923260706350}{\underline{+92 326 0706350}}  $|$ \href{mailto:ownmustafvi92@gmail.com}{\underline{ownmustafvi92@gmail.com}} $|$
+    \href{https://linkedin.com/in/hafiz-own}{\underline{linkedin.com/in/hafiz-own}} $|$
+    \href{https://github.com/hafiz-own}{\underline{github.com/hafiz-own}} $|$
+    \href{https://own.pucitconnect.me/}{\underline{portfolio}}
+\end{center}
+
+
+%-----------EDUCATION-----------
+\section{Education}
+  \resumeSubHeadingListStart
+    \resumeSubheading
+      {University of the Punjab - PUCIT}{Lahore, Pakistan}
+      {Bachelor of Computer Science \hfill CGPA: 3.71/4.00}{Sep, 2023 -- Present}
+  \resumeSubHeadingListEnd
+
+
+%-----------EXPERIENCE-----------
+\section{Experience}
+\resumeSubHeadingListStart
+
+\resumeSubheading
+{Teaching Assistant, Data Structures}{Jan 2026 -- Present}
+{Punjab University College of Information Technology (PUCIT)}{Lahore, Pakistan}
+\resumeItemListStart
+\resumeItem{Conducted lab sessions and mentored 100+ students in implementing and debugging core data structures, providing technical feedback to strengthen problem-solving skills.}
+\resumeItemListEnd
+
+\resumeSubheading
+{Teaching Assistant, Discrete Structures}{Nov 2024 -- March 2025}
+{Punjab University College of Information Technology (PUCIT)}{Lahore, Pakistan}
+\resumeItemListStart
+\resumeItem{Assisted students in logic and graph theory while grading assignments and guiding mathematical reasoning for computing problems.}
+\resumeItemListEnd
+
+\resumeSubheading
+{Computer Science Instructor}{2024 -- 2025}
+{Al-Hadi Group of Schools and Academies}{Lahore, Pakistan}
+\resumeItemListStart
+\resumeItem{Taught programming fundamentals and problem-solving to matric students through structured lessons and hands-on exercises.}
+\resumeItemListEnd
+
+\resumeSubHeadingListEnd
+
+%-----------PROJECTS-----------
+\section{Projects}
+    \resumeSubHeadingListStart
+      \resumeProjectHeading
+          {\textbf{\href{https://github.com/hafiz-own/story_scene}{Text to Scene Generator}} $|$ \emph{Python, LangChain, FastAPI, MySql, Gemini, JS}}{}
+          \resumeItemListStart
+            \resumeItem{Developed an AI-powered system that converts story text into visual scenes using a multi-stage LLM pipeline.}
+            \resumeItem{Designed prompt-engineering and scene segmentation workflows for consistent text-to-image generation.}
+            \resumeItem{Built backend APIs and a responsive web interface to process user input and manage generated outputs stored in MySQL with the help of LangChain Orchestration.}
+          \resumeItemListEnd
+
+      \resumeProjectHeading
+          {\textbf{\href{https://github.com/hafiz-own/space_invaders}{Space Invaders}} $|$ \emph{C++, Raylib, OOP}}{}
+          \resumeItemListStart
+            \resumeItem{Built a 2D arcade-style shooter in C++ using Raylib with a game loop and modular entity management.}
+            \resumeItem{Implemented collision detection, enemy spawning, and real-time player state handling for cross-platform gameplay.}
+          \resumeItemListEnd
+
+      \resumeProjectHeading
+          {\textbf{\href{https://github.com/hafiz-own/Dots_and_Boxes}{Dots and Boxes}} $|$ \emph{Python, pygame}}{}
+          \resumeItemListStart
+            \resumeItem{Developed a Python-based strategy game with modular architecture separating GUI, game rules, and AI logic.}
+            \resumeItem{Implemented a heuristic-based AI opponent and packaged the game as a standalone Linux executable.}
+          \resumeItemListEnd
+
+      \resumeProjectHeading
+          {\textbf{Inventory Management System} $|$ \emph{SQL, Relational Database Design, ER Modeling}}{}
+          \resumeItemListStart
+            \resumeItem{Designed normalized relational database schema modeling products, suppliers, customers, invoices, and payments.}
+            \resumeItem{Implemented inventory tracking logic and optimized SQL queries to ensure data integrity and efficient business operations.}
+          \resumeItemListEnd
+    \resumeSubHeadingListEnd
+
+
+
+%
+%-----------PROGRAMMING SKILLS-----------
+\section{Skills}
+\begin{itemize}[leftmargin=0.15in, label={}]
+\small{\item{
+\textbf{Programming Languages}{: Python, C/C++, Java, Kotlin, JavaScript} \\
+\textbf{Frameworks \& Web}{: FastAPI, Spring Boot, Express.js, Node.js, REST APIs, HTML/CSS} \\
+\textbf{Databases}{: MySQL, MariaDB, Oracle, SQL, PL/SQL, MongoDB} \\
+\textbf{Tools \& Platforms}{: Git, Docker, Linux (CLI/Bash), VS Code, IntelliJ, PyCharm, WebStorm} \\
+\textbf{Core Concepts}{: Data Structures \& Algorithms, OOP, Database Systems, Operating Systems, Cybersecurity Concepts} \\
+\textbf{Soft Skills}{:  Problem Solving, Technical Mentoring, Communication, Team Collaboration} \\
+\textbf{Interests \& hobbies}{: Exploring Linux System, Learning Cyber security concepts, Touch Typing.}
+}}
+
+\end{itemize}
+
+
+
+%-----------CERTIFICATIONS-----------
+\section{Certifications}
+\resumeItemListStart
+\resumeItem{Google Cybersecurity Professional Certificate – Google/Coursera (2025)}
+\resumeItem{Google AI Essentials – Google/Coursera (2025)}
+\resumeItem{Google Python Certificate – Google/Coursera (2024)}
+\resumeItemListEnd
+
+
+%-------------------------------------------
+\end{document}

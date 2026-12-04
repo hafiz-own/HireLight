@@ -87,3 +87,10 @@ def test_app_settings_ignore_env(tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     monkeypatch.setenv("TEX", '{"engine": "texlive"}')
 
     assert AppSettings.load(tmp_path / "missing.toml").tex.engine == "tectonic"
+
+
+def test_app_settings_reads_connectors(tmp_path: Path) -> None:
+    path = tmp_path / "rizzume.toml"
+    path.write_text("[connectors.files]\nenabled = false\n")
+
+    assert AppSettings.load(path).connectors["files"].enabled is False

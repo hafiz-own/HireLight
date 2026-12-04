@@ -17,7 +17,7 @@ from rizzume.config import AppSettings, ComponentSettings
 logger = logging.getLogger(__name__)
 
 # Built-in command names a component may not take (CLI group names use the manifest name).
-RESERVED_NAMES = frozenset({"doctor", "delete_my_data"})
+RESERVED_NAMES = frozenset({"doctor", "delete_my_data", "connectors"})
 
 
 class ComponentManifest(BaseModel):

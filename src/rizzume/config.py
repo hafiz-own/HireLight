@@ -63,6 +63,12 @@ class ComponentSettings(BaseModel):
     enabled: bool = True
 
 
+class ConnectorSettings(BaseModel):
+    """Settings for one connector, from `[connectors.<name>]`."""
+
+    enabled: bool = True
+
+
 class TexSettings(BaseModel):
     """The LaTeX engine used to compile resumes."""
 
@@ -75,6 +81,7 @@ class AppSettings(BaseSettings):
     model_config = SettingsConfigDict(extra="forbid")
 
     components: dict[str, ComponentSettings] = {}
+    connectors: dict[str, ConnectorSettings] = {}
     tex: TexSettings = TexSettings()
 
     @classmethod

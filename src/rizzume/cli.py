@@ -12,13 +12,15 @@ import typer
 import typer.main
 from typer.core import TyperCommand, TyperGroup
 
-from rizzume.config import AppSettings, ConfigError, StorageSettings
+from rizzume.config import AppSettings, ConfigError, ConnectorSettings, StorageSettings
+from rizzume.connectors import ConnectorError, discover_connectors, get_connector
 from rizzume.doctor import format_result, run_checks
 from rizzume.log import setup_logging
 from rizzume.privacy import delete_contents, unsafe_reason
 from rizzume.registry import ComponentManifest, EntryPointError, discover, load_entry
 
 CONFIRM_PHRASE = "delete my data"
+PREVIEW_CHARS = 300
 
 
 class ComponentGroup(TyperGroup):
@@ -147,6 +149,53 @@ def delete_my_data(
     typer.echo("Note: .env, rizzume.toml and the committed fixtures/ are not touched.")
 
 
+def _load_settings() -> AppSettings:
+    """Load `rizzume.toml`, or print the problem and exit 1."""
+    try:
+        return AppSettings.load()
+    except ConfigError as error:
+        typer.echo(f"Invalid config: {error}", err=True)
+        raise typer.Exit(1) from error
+
+
+connectors_app = typer.Typer(
+    help="List connectors and preview what they extract.", no_args_is_help=True
+)
+
+
+@connectors_app.command("list")
+def list_connectors() -> None:
+    """Show every connector with its state, capabilities and description."""
+    settings = _load_settings()
+    for connector in discover_connectors():
+        enabled = settings.connectors.get(connector.name, ConnectorSettings()).enabled
+        state = "enabled" if enabled else "disabled"
+        capabilities = ",".join(sorted(connector.capabilities))
+        typer.echo(f"{connector.name:<12}{state:<10}{capabilities:<16}{connector.description}")
+
+
+@connectors_app.command("fetch")
+def fetch(
+    name: Annotated[str, typer.Argument(help="Connector name, e.g. files.")],
+    target: Annotated[str, typer.Argument(help="What to read, e.g. a file or folder path.")],
+    full: Annotated[bool, typer.Option("--full", help="Print the whole text.")] = False,
+) -> None:
+    """Run a connector and preview the documents it extracts."""
+    try:
+        result = get_connector(name, _load_settings()).fetch(target)
+    except ConnectorError as error:
+        typer.echo(str(error), err=True)
+        raise typer.Exit(1) from error
+    for document in result.documents:
+        typer.echo(f"{document.name}  {document.media_type}  {len(document.text)} chars")
+        for key, value in sorted(document.metadata.items()):
+            typer.echo(f"  {key}={value}")
+        typer.echo(document.text if full else document.text[:PREVIEW_CHARS])
+        typer.echo("")
+    for item in result.skipped:
+        typer.echo(f"skipped: {item.uri}: {item.reason}")
+
+
 def build_app() -> typer.Typer:
     """Build the root CLI app with the built-in commands and the component groups."""
     root = typer.Typer(
@@ -157,6 +206,7 @@ def build_app() -> typer.Typer:
     root.callback()(main)
     root.command()(doctor)
     root.command("delete-my-data")(delete_my_data)
+    root.add_typer(connectors_app, name="connectors")
     return root
 
 
