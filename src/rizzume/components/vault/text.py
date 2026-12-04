@@ -8,11 +8,18 @@ escapes such as `\\&`.
 
 import re
 
+from rapidfuzz import fuzz
+
 from rizzume.contracts import SourceDocument
 
 _DASHES = "-‐‑‒–—−"
 _QUOTES = {"‘": "'", "’": "'", "“": '"', "”": '"'}
 _LATEX_ESCAPED = "&%$#_"
+# Spacing and punctuation that layout changes between formats; `+`, `#` and `/` are kept,
+# so "C", "C++", "C#" and "C/C++" stay different skills.
+_LOOSE = re.compile(r"[\s.,;:!?()\[\]'\"-]+")
+# Two texts at least this similar (rapidfuzz `token_set_ratio`) may say the same thing (D43).
+SIMILAR = 85
 
 
 def _normalise_with_map(text: str) -> tuple[str, list[int]]:
@@ -74,3 +81,13 @@ def bare_link(url: str) -> str:
     """`url` without scheme, `www.` or trailing slash, lowercased: `github.com/name`."""
     url = re.sub(r"^[a-z][a-z0-9+.-]*://", "", url.strip().lower())
     return url.removeprefix("www.").rstrip("/")
+
+
+def same_text(a: str, b: str) -> bool:
+    """True when `a` and `b` differ only in case, spacing, dashes and punctuation."""
+    return _LOOSE.sub("", normalise(a).casefold()) == _LOOSE.sub("", normalise(b).casefold())
+
+
+def similarity(a: str, b: str) -> float:
+    """How alike two texts are, 0 to 100, ignoring word order and layout (`token_set_ratio`)."""
+    return fuzz.token_set_ratio(normalise(a).casefold(), normalise(b).casefold())

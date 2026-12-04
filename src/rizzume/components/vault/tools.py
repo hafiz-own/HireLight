@@ -5,7 +5,6 @@ an agent. Every check runs in code; a refused call returns a short `Error: ...` 
 model can act on, and stores nothing. No tool can confirm or reject a fact.
 """
 
-import re
 from collections.abc import Iterable
 from dataclasses import dataclass
 from typing import Any, Literal, get_args
@@ -14,7 +13,20 @@ from langchain.tools import ToolRuntime, tool
 from langgraph.store.base import BaseStore
 from pydantic import BaseModel, Field
 
-from rizzume.components.vault.text import bare_link, digits, find_quote, location, normalise
+from rizzume.components.vault.memory import (
+    check_note,
+    list_rules,
+    pending_suggestions,
+    put_suggestion,
+)
+from rizzume.components.vault.text import (
+    bare_link,
+    digits,
+    find_quote,
+    location,
+    normalise,
+    same_text,
+)
 from rizzume.contracts import (
     Contact,
     DocumentResult,
@@ -22,6 +34,7 @@ from rizzume.contracts import (
     Fact,
     FactKind,
     IgnoredItem,
+    MemorySuggestion,
     SourceDocument,
     VaultQuestion,
     utc_now,
@@ -48,16 +61,6 @@ class SkillItem(BaseModel):
     proven_by: list[str] = Field(
         default=[], description="Ids of entries whose tech or bullets name it."
     )
-
-
-# Spacing and punctuation that layout changes between formats; `+`, `#` and `/` are kept,
-# so "C", "C++", "C#" and "C/C++" stay different skills.
-_LOOSE = re.compile(r"[\s.,;:!?()\[\]'\"-]+")
-
-
-def _same_text(a: str, b: str) -> bool:
-    """Same statement, ignoring case, spacing and punctuation (still exact, not fuzzy)."""
-    return _LOOSE.sub("", normalise(a).casefold()) == _LOOSE.sub("", normalise(b).casefold())
 
 
 @dataclass
@@ -257,6 +260,20 @@ class VaultRun:
         self.result.questions.append(stored.id)
         return stored.id
 
+    def suggest_memory(self, note: str, reason: str) -> str:
+        """Store a pending rule suggestion for the user; never writes the rules itself."""
+        note = " ".join(note.split())
+        pending = pending_suggestions(user_id=self.user_id, store=self.store)
+        if any(same_text(note, suggestion.note) for suggestion in pending):
+            return "Already suggested; the user will decide."
+        problem = check_note(note, list_rules(user_id=self.user_id, store=self.store))
+        if problem:
+            return f"Error: {problem}."
+        suggestion = MemorySuggestion(note=note, reason=reason, source_document_id=self.document.id)
+        put_suggestion(self.store, suggestion, self.user_id)
+        self.result.memory_suggestions.append(suggestion.id)
+        return f"{suggestion.id}: suggestion saved for the user"
+
     def ignore(self, item: str, reason: str) -> str:
         """Record something the run chose not to remember."""
         self.result.ignored.append(IgnoredItem(item=item, reason=reason))
@@ -325,12 +342,14 @@ def _reply(fact: Fact, evidence_added: bool) -> str:
 
 
 def _same_fact(facts: Iterable[Fact], kind: str, text: str, part_of: str | None) -> Fact | None:
-    """A stored fact with the same kind, parent and text (loose but exact), or `None`."""
+    """A stored fact of the same kind and parent whose text (or pre-edit text) is the same."""
     return next(
         (
             fact
             for fact in facts
-            if fact.kind == kind and fact.part_of == part_of and _same_text(fact.text, text)
+            if fact.kind == kind
+            and fact.part_of == part_of
+            and any(same_text(known, text) for known in (fact.text, fact.original_text) if known)
         ),
         None,
     )
@@ -516,6 +535,20 @@ def propose_contact(
     return runtime.context.propose_contact(name, quote, email, phone, city, links)
 
 
+@tool
+def suggest_memory(note: str, reason: str, runtime: ToolRuntime[VaultRun]) -> str:
+    """Suggest a standing rule for how to read future documents; the user decides.
+
+    Only for how to work (what not to propose, how to word facts), never a fact about
+    the user. Suggest one only when the document or the user's rules clearly call for it.
+
+    Args:
+        note: The rule, one short sentence.
+        reason: Why it would help.
+    """
+    return runtime.context.suggest_memory(note, reason)
+
+
 TOOLS = [
     classify_document,
     propose_entry,
@@ -525,4 +558,5 @@ TOOLS = [
     ask_question,
     ignore_item,
     propose_contact,
+    suggest_memory,
 ]

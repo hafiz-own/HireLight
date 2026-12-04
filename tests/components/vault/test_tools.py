@@ -7,7 +7,7 @@ from langgraph.store.memory import InMemoryStore
 
 from rizzume.components.vault.tools import TOOLS, Bullet, SkillItem, VaultRun
 from rizzume.contracts import Contact, SourceDocument
-from rizzume.storage import get_contact, load_facts, load_questions, put_contact
+from rizzume.storage import get_contact, load_facts, load_questions, put_contact, put_fact
 
 BULLET = "Conducted lab sessions and mentored 100+ students"
 TA = "Teaching Assistant, Data Structures"
@@ -98,6 +98,24 @@ def test_exact_duplicate_adds_evidence_instead_of_a_second_fact(
     reply = again.propose_fact("skill", " python ", quote="Python")
 
     assert reply == f"{first}: Python (evidence added)"
+    assert len(load_facts(store)) == 1
+    assert again.result.facts_unchanged == [first]
+
+
+def test_fact_edited_by_the_user_matches_its_document_wording(
+    run_for: RunFor, cv_tex: SourceDocument, store: InMemoryStore
+) -> None:
+    """After a user edit, a re-ingest of the same words adds evidence instead of a new fact."""
+    first = _id(run_for(cv_tex).propose_fact("experience", BULLET, quote=BULLET))
+    [fact] = load_facts(store)
+    put_fact(
+        store, fact.model_copy(update={"text": "Mentored 100+ students", "original_text": BULLET})
+    )
+    again = run_for(cv_tex)
+
+    reply = again.propose_fact("experience", BULLET, quote=BULLET)
+
+    assert reply.startswith(f"{first}: Mentored")
     assert len(load_facts(store)) == 1
     assert again.result.facts_unchanged == [first]
 

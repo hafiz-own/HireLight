@@ -1,7 +1,9 @@
 """The Profile vault's public API (plain Python around the agent, D42).
 
 `ingest` reads files through the files connector, keeps each document's text in a
-read-only sources folder, and runs the vault agent once per new document.
+read-only sources folder, and runs the vault agent once per new document. Review,
+memory rules, preferences and contact (V-002) are plain Python, re-exported here so other
+code imports only this module (CLAUDE.md section 8).
 """
 
 import logging
@@ -14,6 +16,18 @@ from langgraph.graph.state import CompiledStateGraph
 from langgraph.store.base import BaseStore
 
 from rizzume.components.vault.agent import build_agent, task_message
+from rizzume.components.vault.memory import add_rule, forget_rule, list_rules
+from rizzume.components.vault.prefs import get_preferences, set_contact, set_preferences
+from rizzume.components.vault.review import (
+    FactEdit,
+    bullet_matches,
+    confirm,
+    edit,
+    merge,
+    move,
+    pending_facts,
+    reject,
+)
 from rizzume.components.vault.tools import VaultRun
 from rizzume.config import AppSettings, StorageSettings
 from rizzume.connectors import get_connector
@@ -23,6 +37,24 @@ from rizzume.log import mask_pii
 from rizzume.storage import connect, open_store
 
 logger = logging.getLogger(__name__)
+
+__all__ = [
+    "FactEdit",
+    "add_rule",
+    "bullet_matches",
+    "confirm",
+    "edit",
+    "forget_rule",
+    "get_preferences",
+    "ingest",
+    "list_rules",
+    "merge",
+    "move",
+    "pending_facts",
+    "reject",
+    "set_contact",
+    "set_preferences",
+]
 
 SOURCES = "sources"
 
@@ -73,7 +105,7 @@ def ingest(
     report.skipped_files = [SkippedFile(uri=s.uri, reason=s.reason) for s in fetched.skipped]
     folder = sources_dir(data_dir)
     folder.mkdir(parents=True, exist_ok=True)
-    agent = build_agent(model or get_chat_model("main"), folder, settings.vault)
+    agent = build_agent(model or get_chat_model("main"), folder, settings.vault, store)
     with track_usage("vault") as usage:
         for document in fetched.documents:
             report.documents.append(

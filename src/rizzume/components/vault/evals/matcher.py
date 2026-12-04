@@ -8,12 +8,10 @@ proposed fact matched to its gold parent.
 
 from typing import TypedDict
 
-from rapidfuzz import fuzz
-
-from rizzume.components.vault.text import normalise
+from rizzume.components.vault.text import SIMILAR, similarity
 from rizzume.contracts import Fact
 
-THRESHOLD = 85
+THRESHOLD = SIMILAR
 
 
 class GoldFact(TypedDict):
@@ -26,10 +24,6 @@ class GoldFact(TypedDict):
     proven_by: list[str]
 
 
-def _fold(text: str) -> str:
-    return normalise(text).casefold()
-
-
 def _assign(
     gold: list[GoldFact], proposed: list[Fact], matched: dict[str, str], taken: set[str]
 ) -> None:
@@ -38,7 +32,7 @@ def _assign(
     for g in gold:
         for p in proposed:
             if p.kind == g["kind"] and p.id not in taken:
-                score = fuzz.token_set_ratio(_fold(g["text"]), _fold(p.text))
+                score = similarity(g["text"], p.text)
                 if score >= THRESHOLD:
                     pairs.append((score, g["key"], p.id))
     for _, gold_key, fact_id in sorted(pairs, reverse=True):
