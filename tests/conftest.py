@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 from langsmith import run_trees
-from langsmith.utils import get_env_var
+from langsmith.utils import get_env_var, get_tracer_project
 
 import rizzume.components
 from rizzume.approvals import ApprovalStore
@@ -140,9 +140,11 @@ def no_langsmith(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     for name in [n for n in os.environ if n.startswith(("LANGSMITH_", "LANGCHAIN_"))]:
         monkeypatch.delenv(name)
     get_env_var.cache_clear()
+    get_tracer_project.cache_clear()
     run_trees.configure(client=None)
     yield
     get_env_var.cache_clear()
+    get_tracer_project.cache_clear()
     run_trees.configure(client=None)
 
 

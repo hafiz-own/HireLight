@@ -46,10 +46,16 @@ def services(isolated: Path, monkeypatch: pytest.MonkeyPatch) -> dict[str, objec
         "omniroute": {"data": []},
         "ollama": TAGS,
         "binaries": {"uv", "tectonic", "pdflatex"},
+        "langsmith": None,
+        "langsmith_requests": [],
     }
 
     def fake_urlopen(request, timeout: float) -> FakeResponse:
-        answer = state["ollama" if request.full_url.endswith("/api/tags") else "omniroute"]
+        if request.full_url.endswith("/settings"):
+            state["langsmith_requests"].append(request.full_url)
+            answer = state["langsmith"]
+        else:
+            answer = state["ollama" if request.full_url.endswith("/api/tags") else "omniroute"]
         if answer is None:
             raise URLError("connection refused")
         if isinstance(answer, int):
@@ -81,8 +87,17 @@ def test_all_checks_ok(services: dict[str, object]) -> None:
     code, lines = _run()
 
     assert code == 0
-    assert len(lines) == 7
-    names = ["Python", "uv", ".env keys", "OmniRoute", "Ollama", "TeX engine", "Data folder"]
+    assert len(lines) == 8
+    names = [
+        "Python",
+        "uv",
+        ".env keys",
+        "OmniRoute",
+        "Ollama",
+        "LangSmith",
+        "TeX engine",
+        "Data folder",
+    ]
     assert [line.split("]", 1)[1].split(":")[0].strip() for line in lines] == names
     assert all(line.startswith("[ok]") for line in lines)
 
@@ -200,7 +215,7 @@ def test_invalid_toml_reported_not_blocking(isolated: Path, services: dict[str, 
     code, lines = _run()
 
     assert code == 1
-    assert len(lines) == 7
+    assert len(lines) == 8
     assert _line(lines, "TeX engine").startswith("[fail]")
     assert "rizzume.toml invalid" in _line(lines, "TeX engine")
 
@@ -213,6 +228,63 @@ def test_invalid_env_value_reported(
     code, lines = _run()
 
     assert code == 1
-    assert len(lines) == 7
+    assert len(lines) == 8
     assert "invalid LLM_TIMEOUT" in _line(lines, ".env keys")
     assert _line(lines, "Ollama").startswith("[warn]")
+
+
+LANGSMITH_KEY = "lsv2-distinctive-langsmith-key"
+
+
+@pytest.mark.parametrize(
+    ("dotenv", "answer", "status", "detail", "contacted"),
+    [
+        ("", None, "ok", "off", False),
+        (f"LANGSMITH_API_KEY={LANGSMITH_KEY}", None, "ok", "key set; used by eval --upload", False),
+        ("LANGSMITH_TRACING=true\nLANGSMITH_API_KEY=changeme", None, "warn", "no API key", False),
+        (
+            f"LANGSMITH_TRACING=true\nLANGSMITH_API_KEY={LANGSMITH_KEY}",
+            {},
+            "ok",
+            "project rizzume",
+            True,
+        ),
+        (
+            f"LANGSMITH_TRACING=true\nLANGSMITH_API_KEY={LANGSMITH_KEY}",
+            401,
+            "fail",
+            "rejected",
+            True,
+        ),
+        (
+            f"LANGSMITH_TRACING=true\nLANGSMITH_API_KEY={LANGSMITH_KEY}",
+            None,
+            "warn",
+            "unreachable",
+            True,
+        ),
+        ("LANGSMITH_TRACING=maybe", None, "fail", "langsmith_tracing", False),
+    ],
+    ids=["off", "off-with-key", "no-key", "ok", "rejected", "unreachable", "invalid"],
+)
+def test_langsmith_rows(
+    isolated: Path,
+    services: dict[str, object],
+    monkeypatch: pytest.MonkeyPatch,
+    dotenv: str,
+    answer: object,
+    status: str,
+    detail: str,
+    contacted: bool,
+) -> None:
+    monkeypatch.setenv("LANGSMITH_TRACING", "true")  # the shell's setting never counts
+    (isolated / ".env").write_text(dotenv + "\n")
+    services["langsmith"] = answer
+
+    result = runner.invoke(build_app(), ["doctor"])
+    line = _line(result.output.splitlines(), "LangSmith")
+
+    assert line.startswith(f"[{status}]")
+    assert detail in line
+    assert LANGSMITH_KEY not in result.output
+    assert bool(services["langsmith_requests"]) is contacted

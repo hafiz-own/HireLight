@@ -2,15 +2,17 @@
 
 import json
 import logging
+import os
 from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
 from langchain_core.tracers.langchain import LangChainTracer
 from langsmith import run_trees
-from langsmith.utils import get_env_var
+from langsmith.utils import get_env_var, tracing_is_enabled
 
-from rizzume.log import configure_tracing, mask_pii, setup_logging
+from rizzume.config import ConfigError, LangSmithSettings
+from rizzume.log import apply_langsmith_settings, configure_tracing, mask_pii, setup_logging
 
 PROFILE_FIXTURE = Path(__file__).parent.parent / "fixtures" / "contracts" / "profile.json"
 
@@ -99,3 +101,61 @@ def test_tracing_off_configures_nothing(
     monkeypatch.setenv("LANGSMITH_TRACING", "false")
     configure_tracing()
     assert run_trees._CLIENT is None
+
+
+def test_apply_langsmith_clears_shell(isolated: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    for name in ("LANGSMITH_API_KEY", "LANGCHAIN_TRACING_V2", "LANGSMITH_AGENT_ID"):
+        monkeypatch.setenv(name, "from-shell")
+    monkeypatch.setenv("LANGSMITH_TRACING", "true")
+    assert apply_langsmith_settings() is False
+    assert "LANGSMITH_API_KEY" not in os.environ
+    assert "LANGCHAIN_TRACING_V2" not in os.environ
+    assert "LANGSMITH_AGENT_ID" not in os.environ
+    assert os.environ["LANGSMITH_TRACING"] == "false"
+    assert not tracing_is_enabled()
+
+
+def test_apply_langsmith_exports_dotenv(isolated: Path) -> None:
+    (isolated / ".env").write_text("LANGSMITH_TRACING=true\nLANGSMITH_API_KEY=ls-key\n")
+    assert apply_langsmith_settings() is True
+    assert os.environ["LANGSMITH_API_KEY"] == "ls-key"
+    assert os.environ["LANGSMITH_PROJECT"] == "rizzume"
+    assert tracing_is_enabled()
+    assert run_trees.get_cached_client()._anonymizer is not None
+
+
+def test_apply_langsmith_no_key_warns_once(
+    isolated: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    settings = LangSmithSettings(langsmith_tracing=True, langsmith_api_key="changeme")
+    with caplog.at_level(logging.WARNING):
+        assert apply_langsmith_settings(settings) is False
+    warnings = [r for r in caplog.records if r.levelno == logging.WARNING]
+    assert len(warnings) == 1
+    assert "LANGSMITH_API_KEY is not set" in warnings[0].getMessage()
+    assert "changeme" not in caplog.text
+    assert "LANGSMITH_API_KEY" not in os.environ
+
+
+def test_apply_langsmith_key_without_tracing(isolated: Path) -> None:
+    apply_langsmith_settings(LangSmithSettings(langsmith_api_key="ls-key"))
+    assert os.environ["LANGSMITH_API_KEY"] == "ls-key"
+    assert os.environ["LANGSMITH_TRACING"] == "false"
+    assert run_trees._CLIENT is None
+
+
+def test_apply_langsmith_twice(isolated: Path) -> None:
+    settings = LangSmithSettings(langsmith_tracing=True, langsmith_api_key="ls-key")
+    assert apply_langsmith_settings(settings) is True
+    assert apply_langsmith_settings(settings) is True
+    assert tracing_is_enabled()
+
+
+def test_apply_langsmith_clears_shell_even_on_bad_dotenv(
+    isolated: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("LANGSMITH_API_KEY", "from-shell")
+    (isolated / ".env").write_text("LANGSMITH_TRACING=maybe\n")
+    with pytest.raises(ConfigError):
+        apply_langsmith_settings()
+    assert "LANGSMITH_API_KEY" not in os.environ

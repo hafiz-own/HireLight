@@ -4,12 +4,15 @@ Named `log.py` so it is not mistaken for the standard library's `logging`.
 """
 
 import logging
+import os
 import re
 import sys
 
 from langsmith import Client, run_trees
 from langsmith.anonymizer import create_anonymizer
-from langsmith.utils import tracing_is_enabled
+from langsmith.utils import get_env_var, get_tracer_project, tracing_is_enabled
+
+from rizzume.config import LangSmithSettings
 
 _HANDLER_NAME = "rizzume"
 
@@ -81,3 +84,34 @@ def configure_tracing() -> None:
     """
     if tracing_is_enabled():
         masking_client()
+
+
+def apply_langsmith_settings(settings: LangSmithSettings | None = None) -> bool:
+    """Make this process use Rizzume's LangSmith settings from `.env`, and nothing else.
+
+    LangSmith variables inherited from the shell (other tools' setups) are removed from this
+    process first, even if reading `.env` then fails. Tracing on without a real key is
+    turned off with one warning. Returns whether tracing is on.
+    """
+    for name in [n for n in os.environ if n.startswith(("LANGSMITH_", "LANGCHAIN_"))]:
+        del os.environ[name]
+    try:
+        settings = settings or LangSmithSettings.load()
+        key = settings.api_key
+        tracing = settings.langsmith_tracing and key is not None
+        if settings.langsmith_tracing and key is None:
+            logging.getLogger(__name__).warning(
+                "LANGSMITH_TRACING is on but LANGSMITH_API_KEY is not set; tracing is off"
+            )
+        os.environ["LANGSMITH_TRACING"] = "true" if tracing else "false"
+        os.environ["LANGSMITH_PROJECT"] = settings.langsmith_project
+        os.environ["LANGSMITH_ENDPOINT"] = settings.langsmith_endpoint
+        if key is not None:
+            os.environ["LANGSMITH_API_KEY"] = key
+    finally:
+        # langsmith caches what it read from the environment and the client built from it.
+        get_env_var.cache_clear()
+        get_tracer_project.cache_clear()
+        run_trees.configure(client=None)
+    configure_tracing()
+    return tracing

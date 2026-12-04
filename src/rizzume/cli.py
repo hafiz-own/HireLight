@@ -5,6 +5,7 @@ manifest (`rizzume.registry`). A component's CLI module is imported only when it
 runs, so `--help` stays fast and a broken component cannot break it.
 """
 
+import logging
 import sys
 from importlib.metadata import version
 from typing import Annotated, Any
@@ -17,10 +18,12 @@ from rizzume.approvals import ApprovalError, ApprovalStore, prompt_decision
 from rizzume.config import AppSettings, ConfigError, ConnectorSettings, StorageSettings
 from rizzume.connectors import ConnectorError, discover_connectors, get_connector
 from rizzume.doctor import format_result, run_checks
-from rizzume.log import configure_tracing, setup_logging
+from rizzume.log import apply_langsmith_settings, setup_logging
 from rizzume.privacy import delete_contents, unsafe_reason
 from rizzume.registry import ComponentManifest, EntryPointError, discover, load_entry
 from rizzume.storage import connect
+
+logger = logging.getLogger(__name__)
 
 CONFIRM_PHRASE = "delete my data"
 PREVIEW_CHARS = 300
@@ -117,7 +120,10 @@ def main(
 ) -> None:
     """Rizzume: personal AI job-hunting copilot."""
     setup_logging()
-    configure_tracing()
+    try:
+        apply_langsmith_settings()
+    except ConfigError as error:  # tracing stays off; `doctor` shows the problem
+        logger.warning("LangSmith tracing off: %s", error)
 
 
 def doctor() -> None:

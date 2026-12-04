@@ -1,7 +1,8 @@
 """Settings.
 
 Secrets and machine-specific values (`LLMSettings`, `StorageSettings`) come from environment
-variables and `.env`. Product settings (`AppSettings`) come from `rizzume.toml` only.
+variables and `.env`. LangSmith settings come from `.env` only (D41). Product settings
+(`AppSettings`) come from `rizzume.toml` only.
 """
 
 import os
@@ -54,7 +55,54 @@ class StorageSettings(BaseSettings):
 
 
 class ConfigError(ValueError):
-    """Raised when `rizzume.toml` cannot be parsed or holds an invalid value."""
+    """Raised when `rizzume.toml` or `.env` cannot be parsed or holds an invalid value."""
+
+
+def _validation_reason(error: ValidationError) -> str:
+    """All of a validation error's problems on one line: `field: message; ...`."""
+    return "; ".join(f"{'.'.join(map(str, e['loc']))}: {e['msg']}" for e in error.errors())
+
+
+PLACEHOLDER_KEYS = frozenset({"", "changeme"})
+
+
+class LangSmithSettings(BaseSettings):
+    """LangSmith tracing settings, read only from `.env` (D41): the shell's are ignored."""
+
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+
+    langsmith_tracing: bool = False
+    langsmith_api_key: SecretStr | None = None
+    langsmith_project: str = "rizzume"
+    langsmith_endpoint: str = "https://api.smith.langchain.com"
+
+    @classmethod
+    def settings_customise_sources(
+        cls,
+        settings_cls: type[BaseSettings],
+        init_settings: PydanticBaseSettingsSource,
+        env_settings: PydanticBaseSettingsSource,
+        dotenv_settings: PydanticBaseSettingsSource,
+        file_secret_settings: PydanticBaseSettingsSource,
+    ) -> tuple[PydanticBaseSettingsSource, ...]:
+        # The shell's LANGSMITH_* belong to other tools; Rizzume must never send with them.
+        return (init_settings, dotenv_settings)
+
+    @property
+    def api_key(self) -> str | None:
+        """The key, or `None` when it is missing, blank or the `.env.example` placeholder."""
+        if self.langsmith_api_key is None:
+            return None
+        key = self.langsmith_api_key.get_secret_value().strip()
+        return None if key in PLACEHOLDER_KEYS else key
+
+    @classmethod
+    def load(cls) -> LangSmithSettings:
+        """Read `.env`; an invalid value raises `ConfigError` with a one-line reason."""
+        try:
+            return cls()
+        except ValidationError as error:
+            raise ConfigError(f".env: {_validation_reason(error)}") from error
 
 
 class ComponentSettings(BaseModel):
@@ -109,7 +157,4 @@ class AppSettings(BaseSettings):
         except tomllib.TOMLDecodeError as error:
             raise ConfigError(f"{path}: {error}") from error
         except ValidationError as error:
-            reasons = "; ".join(
-                f"{'.'.join(map(str, e['loc']))}: {e['msg']}" for e in error.errors()
-            )
-            raise ConfigError(f"{path}: {reasons}") from error
+            raise ConfigError(f"{path}: {_validation_reason(error)}") from error

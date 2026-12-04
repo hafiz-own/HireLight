@@ -112,8 +112,13 @@ def test_pinning_required(
     assert calls == []
 
 
-def test_upload_needs_key(toy_spec: Callable[..., EvalSpec], pinned: Path) -> None:
-    with pytest.raises(EvalError, match="LANGSMITH_API_KEY"):
+def test_upload_needs_key_in_dotenv(
+    toy_spec: Callable[..., EvalSpec], pinned: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A key in the shell does not count: uploads use only the `.env` key (D41)."""
+    monkeypatch.setenv("LANGSMITH_API_KEY", "shell-key")
+    (pinned / ".env").write_text("LANGSMITH_API_KEY=changeme\n")
+    with pytest.raises(EvalError, match=r"LANGSMITH_API_KEY in \.env"):
         run_eval(toy_spec(), upload=True)
 
 
@@ -161,8 +166,7 @@ def test_offline_eval_sends_nothing(
     toy_spec: Callable[..., EvalSpec], pinned: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Even with tracing on, an offline eval posts no runs (LangChain calls included)."""
-    monkeypatch.setenv("LANGSMITH_TRACING", "true")
-    monkeypatch.setenv("LANGSMITH_API_KEY", "test")
+    (pinned / ".env").write_text("LANGSMITH_TRACING=true\nLANGSMITH_API_KEY=test\n")
     sent: list[str] = []
     for method in ("create_run", "update_run", "create_feedback", "multipart_ingest"):
         monkeypatch.setattr(
@@ -199,7 +203,7 @@ def test_upload_masks_examples_and_uses_masking_client(
     dataset.write_text(
         json.dumps({"inputs": {"question": "x@y.com"}, "outputs": {"answer": "0300-1234567"}})
     )
-    monkeypatch.setenv("LANGSMITH_API_KEY", "test")
+    (pinned / ".env").write_text("LANGSMITH_API_KEY=test\n")
     capturing = _CapturingClient()
     seen: dict = {}
     monkeypatch.setattr(harness, "masking_client", lambda: capturing)

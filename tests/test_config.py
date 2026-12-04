@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 from pydantic import ValidationError
 
-from rizzume.config import AppSettings, ConfigError, LLMSettings
+from rizzume.config import AppSettings, ConfigError, LangSmithSettings, LLMSettings
 
 
 def test_reads_values_from_environment(
@@ -94,3 +94,47 @@ def test_app_settings_reads_connectors(tmp_path: Path) -> None:
     path.write_text("[connectors.files]\nenabled = false\n")
 
     assert AppSettings.load(path).connectors["files"].enabled is False
+
+
+def test_langsmith_defaults(isolated: Path) -> None:
+    settings = LangSmithSettings.load()
+    assert settings.langsmith_tracing is False
+    assert settings.api_key is None
+    assert settings.langsmith_project == "rizzume"
+    assert settings.langsmith_endpoint == "https://api.smith.langchain.com"
+
+
+def test_langsmith_reads_dotenv(isolated: Path) -> None:
+    (isolated / ".env").write_text(
+        "LANGSMITH_TRACING=true\nLANGSMITH_API_KEY=ls-key\n"
+        "LANGSMITH_PROJECT=mine\nLANGSMITH_ENDPOINT=https://eu.example\n"
+    )
+    settings = LangSmithSettings.load()
+    assert settings.langsmith_tracing is True
+    assert settings.api_key == "ls-key"
+    assert settings.langsmith_project == "mine"
+    assert settings.langsmith_endpoint == "https://eu.example"
+
+
+def test_langsmith_ignores_shell(isolated: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    for name, value in {
+        "LANGSMITH_TRACING": "true",
+        "LANGSMITH_API_KEY": "shell-key",
+        "LANGSMITH_PROJECT": "other-tool",
+        "LANGSMITH_ENDPOINT": "https://other.example",
+    }.items():
+        monkeypatch.setenv(name, value)
+    assert LangSmithSettings.load() == LangSmithSettings(_env_file=None)
+
+
+@pytest.mark.parametrize("line", ["LANGSMITH_API_KEY=changeme", "LANGSMITH_API_KEY=  ", ""])
+def test_langsmith_placeholder_key(isolated: Path, line: str) -> None:
+    (isolated / ".env").write_text(line + "\n")
+    assert LangSmithSettings.load().api_key is None
+
+
+def test_langsmith_invalid_value(isolated: Path) -> None:
+    (isolated / ".env").write_text("LANGSMITH_TRACING=maybe\n")
+    with pytest.raises(ConfigError, match="langsmith_tracing") as error:
+        LangSmithSettings.load()
+    assert "\n" not in str(error.value)

@@ -8,7 +8,6 @@ scored on every example: a missing score (the target or evaluator crashed) is a 
 import functools
 import json
 import operator
-import os
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -20,10 +19,10 @@ from langsmith import Client, evaluate, tracing_context
 from langsmith.schemas import Example
 from pydantic import AwareDatetime, BaseModel, Field
 
-from rizzume.config import LLMSettings, StorageSettings
+from rizzume.config import ConfigError, LangSmithSettings, LLMSettings, StorageSettings
 from rizzume.contracts import utc_now
 from rizzume.llm import ModelNotPinnedError, pinned_model, track_usage
-from rizzume.log import configure_tracing, mask_payload, mask_pii, masking_client
+from rizzume.log import apply_langsmith_settings, mask_payload, mask_pii, masking_client
 
 _OPS = {">=": operator.ge, "<=": operator.le, "==": operator.eq}
 
@@ -243,12 +242,14 @@ def run_eval(
     """Run the eval, compare every metric to its threshold, save and return the report.
 
     Raises `ModelNotPinnedError` before anything runs if the eval calls a model and no model
-    is pinned, and `EvalError` for a bad dataset or `upload` without `LANGSMITH_API_KEY`.
+    is pinned, `EvalError` for a bad dataset or `upload` without `LANGSMITH_API_KEY` in
+    `.env`, and `ConfigError` for an invalid LangSmith value in `.env`.
     """
     pinned = pinned_model(settings) if spec.needs_pinning else None
-    if upload and not os.environ.get("LANGSMITH_API_KEY"):
-        raise EvalError("--upload needs LANGSMITH_API_KEY")
-    configure_tracing()
+    langsmith = LangSmithSettings.load()
+    apply_langsmith_settings(langsmith)
+    if upload and langsmith.api_key is None:
+        raise EvalError("--upload needs LANGSMITH_API_KEY in .env")
     started_at = utc_now()
     examples = load_dataset(spec.dataset)
     # Uploads always go through the masking client, whether or not tracing is on.
@@ -328,7 +329,7 @@ def add_eval_command(app: typer.Typer, spec: EvalSpec) -> None:
         """Run this component's eval and print the pass/fail table."""
         try:
             report = run_eval(spec, upload=upload)
-        except (EvalError, ModelNotPinnedError) as error:
+        except (EvalError, ModelNotPinnedError, ConfigError) as error:
             typer.echo(str(error), err=True)
             raise typer.Exit(1) from error
         typer.echo(format_report(report))

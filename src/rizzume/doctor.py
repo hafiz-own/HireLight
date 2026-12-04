@@ -16,7 +16,7 @@ from urllib.request import Request, urlopen
 
 from pydantic import ValidationError
 
-from rizzume.config import AppSettings, ConfigError, LLMSettings, StorageSettings
+from rizzume.config import AppSettings, ConfigError, LangSmithSettings, LLMSettings, StorageSettings
 
 Status = Literal["ok", "warn", "fail"]
 
@@ -164,8 +164,36 @@ def _ollama_check(settings: LLMSettings | None) -> CheckResult:
     return check_ollama(settings)
 
 
+def check_langsmith() -> CheckResult:
+    """LangSmith settings from `.env`; when tracing is on, the key must be accepted."""
+    try:
+        settings = LangSmithSettings.load()
+    except ConfigError as error:
+        return CheckResult("LangSmith", "fail", str(error), "fix the LANGSMITH_* values in .env")
+    key = settings.api_key
+    if not settings.langsmith_tracing:
+        return CheckResult(
+            "LangSmith", "ok", "off (key set; used by eval --upload)" if key else "off"
+        )
+    if key is None:
+        return CheckResult(
+            "LangSmith", "warn", "tracing on but no API key", "set LANGSMITH_API_KEY in .env"
+        )
+    endpoint = settings.langsmith_endpoint.rstrip("/")
+    fix = "check LANGSMITH_ENDPOINT or your network"
+    try:
+        status, _ = _get(f"{endpoint}/settings", {"x-api-key": key})
+    except _Unreachable as error:
+        return CheckResult("LangSmith", "warn", f"unreachable at {endpoint} ({error})", fix)
+    if status in (401, 403):
+        return CheckResult("LangSmith", "fail", "API key rejected", "fix LANGSMITH_API_KEY in .env")
+    if status != 200:
+        return CheckResult("LangSmith", "warn", f"unreachable at {endpoint} (HTTP {status})", fix)
+    return CheckResult("LangSmith", "ok", f"tracing to project {settings.langsmith_project}")
+
+
 def run_checks() -> list[CheckResult]:
-    """Run the seven checks in order."""
+    """Run the eight checks in order."""
     env_result, settings = check_env_keys()
     return [
         check_python(),
@@ -173,6 +201,7 @@ def run_checks() -> list[CheckResult]:
         env_result,
         check_omniroute(settings),
         _ollama_check(settings),
+        check_langsmith(),
         check_tex(),
         check_data_dir(),
     ]
