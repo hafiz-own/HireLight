@@ -91,6 +91,7 @@ Python API: `ingest(source) -> IngestReport`, `sync(source=None) -> IngestReport
 | Spec | Goal | Acceptance (summary) |
 |---|---|---|
 | `V-001-cv-ingest` | Ingest the CV (PDF + .tex) into proposed facts with evidence | On bitbyte's CV fixture: facts extracted match a hand-checked list (precision and recall thresholds below) |
+| `V-001b-vault-cost` | Cut the vault agent's token cost before more specs build on it (D44): entry-level proposal tools, hide unused harness tools, CV text in the first message, turns and tokens per document in the report | Measured token budgets per CV ingest and per eval, with V-001's recall, precision and hard gates still passing |
 | `V-002-review-flow` | Confirm, edit, reject facts in the CLI; preferences; the memory flow (`suggest_memory`, `AGENTS.md`, "save as rule", `vault remember`, D43) | Only confirmed facts are returned by `ProfileReader` (test) |
 | `V-003-questions` | Conflict and ambiguity detection, question queue, answering updates facts | Planted contradictions in a fixture produce questions, not overwrites |
 | `V-004-any-file` | Reason about arbitrary files (certificate image, transcript, project doc, notes) | Each fixture file yields the expected kinds of facts or an "ignored, because..." line |
