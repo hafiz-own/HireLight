@@ -108,7 +108,7 @@ def test_case_passes_needs_complete_runs_and_few_questions() -> None:
     assert case_passes(_outputs(facts))["score"] == 1
     incomplete = [{"status": "incomplete", "questions": []}]
     assert case_passes(_outputs(facts, documents=incomplete))["score"] == 0
-    chatty = [{"status": "complete", "questions": ["q1", "q2"]}]
+    chatty = [{"status": "complete", "document_type": "cv", "questions": ["q1", "q2"]}]
     assert case_passes(_outputs(facts, documents=chatty))["score"] == 0
 
 
@@ -117,7 +117,10 @@ def test_failing_case_names_missed_and_extra_facts() -> None:
     facts.append(Fact(kind="skill", text="Rust", evidence=[EVIDENCE]))
 
     comment = case_passes(
-        _outputs(facts, documents=[{"status": "complete", "questions": ["q", "q"]}])
+        _outputs(
+            facts,
+            documents=[{"status": "complete", "document_type": "cv", "questions": ["q", "q"]}],
+        )
     )["comment"]
 
     assert "fact_skill_kotlin" in comment and "Rust" in comment
@@ -134,7 +137,9 @@ def test_tokens_ok_applies_budgets_by_file_type() -> None:
         )
 
     assert tokens_ok(docs(("resume.tex", 80_000), ("resume.pdf", 60_000)))["score"] == 1
-    assert tokens_ok(docs(("notes.md", 500_000)))["score"] == 1  # no budget for other files
+    assert tokens_ok(docs(("notes.txt", 500_000)))["score"] == 1  # no budget for other files
+    assert tokens_ok(docs(("notes.md", 40_000)))["score"] == 1  # the planted note (V-003)
+    assert tokens_ok(docs(("notes.md", 40_001)))["score"] == 0
     over = tokens_ok(docs(("resume.tex", 80_001), ("resume.pdf", 60_001)))
     assert over["score"] == 0
     assert "resume.tex 80001" in over["comment"] and "resume.pdf 60001" in over["comment"]

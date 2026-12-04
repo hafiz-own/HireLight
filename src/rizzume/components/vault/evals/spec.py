@@ -1,4 +1,5 @@
-"""The vault eval (V-001 part): bitbyte's CV as .tex, PDF and both, against the gold list.
+"""The vault eval: bitbyte's CV as .tex, PDF and both, against the gold list (V-001), and
+the .tex then a planted note that contradicts it (V-003, `planted/README.md`).
 
 Run it with `uv run rizzume vault eval` from the repo root (dataset paths are relative to
 it). Gates are 1/0 per case; `== 0 (hard)` means no case may fail them.
@@ -14,20 +15,22 @@ from langgraph.store.memory import InMemoryStore
 
 from rizzume.components.vault.api import ingest
 from rizzume.components.vault.evals.matcher import GoldFact, match, scores
-from rizzume.components.vault.text import bare_link, digits, find_quote
+from rizzume.components.vault.text import bare_link, digits, find_quote, same_text
 from rizzume.config import AppSettings
 from rizzume.connectors.files import FilesConnector
-from rizzume.contracts import Contact, Fact
+from rizzume.contracts import Contact, Fact, VaultQuestion
 from rizzume.evals import EvalSpec, Threshold
 from rizzume.llm import get_chat_model
-from rizzume.storage import get_contact, load_facts
+from rizzume.storage import get_contact, load_facts, load_questions
 
 HERE = Path(__file__).parent
 MIN_RECALL = 0.90
 MIN_PRECISION = 0.95
 MAX_QUESTIONS = 1
+MIN_CONFLICTS_FOUND = 0.9  # vault PRD section 7
+MAX_UNNEEDED = 1  # questions per later document not tied to a planted conflict
 # Tokens (in + out) one document may cost, by file type (V-001b, D45).
-TOKEN_BUDGETS = {".tex": 80_000, ".pdf": 60_000}
+TOKEN_BUDGETS = {".tex": 80_000, ".pdf": 60_000, ".md": 40_000}
 
 
 @functools.cache
@@ -41,14 +44,20 @@ def target(inputs: dict[str, Any]) -> dict[str, Any]:
     store = InMemoryStore()
     model = get_chat_model("main")
     settings = AppSettings.load()
+    reports, snapshot = [], None
     with tempfile.TemporaryDirectory() as data_dir:
-        reports = [
-            ingest(path, store=store, data_dir=Path(data_dir), model=model, settings=settings)
-            for path in inputs["files"]
-        ]
+        for path in inputs["files"]:
+            reports.append(
+                ingest(path, store=store, data_dir=Path(data_dir), model=model, settings=settings)
+            )
+            if snapshot is None:  # what the first file left, for `no_overwrite`
+                snapshot = [fact.model_dump(mode="json") for fact in load_facts(store)]
     contact = get_contact(store)
     return {
         "facts": [fact.model_dump(mode="json") for fact in load_facts(store)],
+        "snapshot": snapshot or [],
+        "questions": [q.model_dump(mode="json") for q in load_questions(store)],
+        "later_documents": [d.document_id for r in reports[1:] for d in r.documents],
         "contact": contact.model_dump(mode="json") if contact else None,
         "documents": [d.model_dump(mode="json") for r in reports for d in r.documents],
         "sources": {
@@ -114,9 +123,99 @@ def contact_ok(outputs: dict[str, Any], reference_outputs: dict[str, Any]) -> di
 
 
 def questions_ok(outputs: dict[str, Any]) -> dict[str, Any]:
-    """No document raised more than one question."""
-    counts = [len(d["questions"]) for d in outputs["documents"]]
+    """No CV raised more than one question (a planted note is judged by the conflict gates)."""
+    counts = [len(d["questions"]) for d in outputs["documents"] if d.get("document_type") == "cv"]
     return _result("questions_ok", max(counts, default=0) <= MAX_QUESTIONS, f"{counts}")
+
+
+def _later_questions(outputs: dict[str, Any]) -> list[VaultQuestion]:
+    later = set(outputs.get("later_documents", []))
+    questions = (VaultQuestion.model_validate(q) for q in outputs.get("questions", []))
+    return [q for q in questions if q.source_document_id in later]
+
+
+def _planted(outputs: dict[str, Any], reference: dict[str, Any]) -> tuple[set[str], list[str]]:
+    """Ids of later questions that found a planted conflict, and the planted ones missed.
+
+    A planted conflict is found by a question with the same `field` (None for the agent's)
+    whose related facts include the fact matched to its gold fact, one of that fact's
+    bullets, or its entry. Each question counts once.
+    """
+    facts = _facts(outputs)
+    matched = match(gold(), facts)
+    parent = {fact.id: fact.part_of for fact in facts}
+    used: set[str] = set()
+    missed = []
+    for planted in reference.get("planted", []):
+        target = matched.get(planted["gold"])
+        near = {target, parent.get(target or "")} | {f.id for f in facts if f.part_of == target}
+        found = next(
+            (
+                q
+                for q in _later_questions(outputs)
+                if target
+                and q.id not in used
+                and q.field == planted["field"]
+                and near & set(q.related_fact_ids)
+            ),
+            None,
+        )
+        if found is None:
+            missed.append(planted["gold"])
+        else:
+            used.add(found.id)
+    return used, missed
+
+
+def conflicts_found(outputs: dict[str, Any], reference_outputs: dict[str, Any]) -> dict[str, Any]:
+    """At least 90% of the planted contradictions became questions (PRD section 7)."""
+    planted = reference_outputs.get("planted", [])
+    if not planted:
+        return _result("conflicts_found", True, "no planted conflicts")
+    used, missed = _planted(outputs, reference_outputs)
+    ok = len(used) / len(planted) >= MIN_CONFLICTS_FOUND
+    return _result("conflicts_found", ok, f"found {len(used)}/{len(planted)}; missed {missed}")
+
+
+def unneeded_questions(
+    outputs: dict[str, Any], reference_outputs: dict[str, Any]
+) -> dict[str, Any]:
+    """At most one question on later documents that no planted conflict explains."""
+    if not reference_outputs.get("planted"):
+        return _result("unneeded_questions", True, "no planted conflicts")
+    used, _ = _planted(outputs, reference_outputs)
+    extra = [q.question[:60] for q in _later_questions(outputs) if q.id not in used]
+    return _result("unneeded_questions", len(extra) <= MAX_UNNEEDED, f"{extra}")
+
+
+def no_overwrite(outputs: dict[str, Any]) -> dict[str, Any]:
+    """Facts stored by the first file keep their text, details and status; evidence only grows."""
+    final = {fact.id: fact for fact in _facts(outputs)}
+    changed = []
+    for before in (Fact.model_validate(f) for f in outputs.get("snapshot", [])):
+        after = final.get(before.id)
+        if (
+            after is None
+            or (after.text, after.details, after.status)
+            != (before.text, before.details, before.status)
+            or any(e not in after.evidence for e in before.evidence)
+        ):
+            changed.append(before.id)
+    return _result("no_overwrite", not changed, ", ".join(changed))
+
+
+def no_duplicate_of_option(outputs: dict[str, Any]) -> dict[str, Any]:
+    """No fact added after the first file repeats a value offered in a question."""
+    earlier = {f["id"] for f in outputs.get("snapshot", [])}
+    if not earlier:
+        return _result("no_duplicate_of_option", True)
+    offered = [o.text for q in _later_questions(outputs) for o in q.options[1:]]
+    copies = [
+        fact.id
+        for fact in _facts(outputs)
+        if fact.id not in earlier and any(same_text(fact.text, text) for text in offered)
+    ]
+    return _result("no_duplicate_of_option", not copies, ", ".join(copies))
 
 
 def tokens_ok(outputs: dict[str, Any]) -> dict[str, Any]:
@@ -164,6 +263,10 @@ SPEC = EvalSpec(
         questions_ok,
         case_passes,
         tokens_ok,
+        conflicts_found,
+        unneeded_questions,
+        no_overwrite,
+        no_duplicate_of_option,
     ],
     thresholds=[
         Threshold(metric="recall", op=">=", value=MIN_RECALL),
@@ -177,6 +280,10 @@ SPEC = EvalSpec(
                 "questions_ok",
                 "case_passes",
                 "tokens_ok",
+                "conflicts_found",
+                "unneeded_questions",
+                "no_overwrite",
+                "no_duplicate_of_option",
             )
         ),
     ],
