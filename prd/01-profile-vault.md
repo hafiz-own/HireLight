@@ -61,6 +61,10 @@ Python API: `ingest(source) -> IngestReport`, `sync(source=None) -> IngestReport
   - `find_facts(kind, query)` returns existing facts so the agent can spot conflicts and duplicates.
   - `suggest_memory(note, reason)` stores a pending memory suggestion (see Memory; V-002, D43).
   - `propose_contact` saves the contact from a CV header when none is stored, never overwriting (V-001, D43).
+  - `propose_entry` stores an education, experience or project entry and all its bullets in one call; code sets each bullet's `part_of`, and a bad bullet quote refuses only that bullet (V-001b, D45).
+  - `propose_skills` stores every item of one skills line as a `skill` fact; each item must occur in the line's quote (V-001b, D45).
+  - `propose_fact` stays for single facts (certificates, interests, achievements, non-CV files). When any of the three meets a stored fact of the same kind and text, code adds the quote as evidence instead of refusing (V-001b, D45).
+  - The model sees only `read_file` and `grep` of the harness tools: `ls`, `write_file`, `edit_file`, `delete` and `glob` are hidden through the harness profile's `excluded_tools`. `FilesystemPermission` stays the guard (V-001b, D45).
 
   The agent can never confirm a fact.
 - **Human in the loop:** the user confirms, edits or rejects facts after the run (`vault review`) and answers questions in `vault questions`. There is no `interrupt_on`, because nothing leaves the machine.
@@ -69,7 +73,7 @@ Python API: `ingest(source) -> IngestReport`, `sync(source=None) -> IngestReport
   - The agent may call `suggest_memory`. At the end of an interactive `vault ingest`, the CLI asks the user y / n / edit for each suggestion. Suggestions from unattended runs (daily check) wait for `vault review`.
   - Vault code also writes a note when the user says "save as rule" after answering a question or rejecting a fact with a reason, or runs `vault remember "..."`.
   - Only vault code writes `AGENTS.md`. Tests enforce this and the no-facts rule in the first spec that touches memory.
-- **Limits:** `ModelCallLimitMiddleware` and `ToolCallLimitMiddleware` on every run. Tokens are logged with `llm.track_usage("vault")` and reported in the `IngestReport`.
+- **Limits:** `ModelCallLimitMiddleware` and `ToolCallLimitMiddleware` on every run. Tokens are logged with `llm.track_usage("vault")` and reported in the `IngestReport`. `IngestReport` v2 reports model calls, tool calls and input and output tokens per document. Budgets on the pinned eval model: a `.tex` CV ingest <= 80K tokens, a PDF <= 60K (hard eval gate `tokens_ok`), the vault eval <= 300K, and a fixed prompt (system + tool schemas) <= 3,800 tokens (V-001b, D45).
 
 ## 5. Functional requirements
 
