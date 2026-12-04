@@ -101,7 +101,7 @@ def test_review_edit_saves_edit(
 ) -> None:
     request = file_request()
     edited = {**EMAIL, "subject": "Application (Lahore)"}
-    monkeypatch.setattr(approvals, "_edit_text", lambda text: json.dumps(edited))
+    monkeypatch.setattr(approvals, "edit_text", lambda text: json.dumps(edited))
 
     result = _review(input="e\ny\n")
 
@@ -118,7 +118,7 @@ def test_review_edit_without_change_returns_to_menu(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     request = file_request()
-    monkeypatch.setattr(approvals, "_edit_text", lambda text: editor_output)
+    monkeypatch.setattr(approvals, "edit_text", lambda text: editor_output)
 
     result = _review(input="e\ns\n")
 
@@ -130,7 +130,7 @@ def test_review_edit_declined_returns_to_menu(
     store: ApprovalStore, file_request, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     request = file_request()
-    monkeypatch.setattr(approvals, "_edit_text", lambda text: json.dumps({**EMAIL, "body": "x"}))
+    monkeypatch.setattr(approvals, "edit_text", lambda text: json.dumps({**EMAIL, "body": "x"}))
 
     _review(input="e\nn\ns\n")
 

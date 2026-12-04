@@ -231,7 +231,7 @@ def _edited_fields(request: ApprovalRequest, payload: Payload) -> dict[str, Any]
     }
 
 
-def _edit_text(text: str) -> str | None:
+def edit_text(text: str) -> str | None:
     """Open `text` in the user's editor and return the saved text, or `None` on failure."""
     # shortcut: Typer 0.29 has no editor helper (it vendors click); use one if it returns.
     editor = os.environ.get("VISUAL") or os.environ.get("EDITOR") or "vi"
@@ -251,7 +251,7 @@ def _edit_text(text: str) -> str | None:
 def _ask_for_edit(request: ApprovalRequest) -> ApprovalDecision | None:
     """Let the user edit the payload; return an edit decision only if they confirm a change."""
     original = json.dumps(request.payload, indent=2, ensure_ascii=False)
-    edited_text = _edit_text(original + "\n")
+    edited_text = edit_text(original + "\n")
     try:
         edited = json.loads(edited_text) if edited_text is not None else None
     except json.JSONDecodeError:

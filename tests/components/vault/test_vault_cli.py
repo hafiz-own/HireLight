@@ -1,14 +1,19 @@
-"""`rizzume vault ingest`, `show` and the registered component."""
+"""`rizzume vault ...`: ingest, show, review, script commands, rules, prefs, contact."""
 
 from collections.abc import Callable
 from pathlib import Path
 
 import pytest
 from langchain.messages import AIMessage
+from langgraph.store.sqlite import SqliteStore
 from typer.testing import CliRunner
 
+from rizzume import approvals
 from rizzume.cli import build_app
-from rizzume.components.vault import api
+from rizzume.components.vault import api, cli, memory
+from rizzume.components.vault.store import resolve_store
+from rizzume.contracts import Contact, Evidence, Fact, MemorySuggestion
+from rizzume.storage import get_contact, load_facts, put_contact, put_fact
 from rizzume.testing import tool_call
 
 runner = CliRunner()
@@ -115,3 +120,290 @@ def test_show_with_an_empty_vault(isolated: Path, use_model: Callable) -> None:
 
     assert result.exit_code == 0
     assert "No facts." in result.output and "contact: none" in result.output
+
+
+# --- V-002: review, script commands, rules, prefs, contact ---
+
+
+@pytest.fixture
+def vault(isolated: Path, monkeypatch: pytest.MonkeyPatch) -> SqliteStore:
+    """The store the CLI uses (temporary data folder), with a terminal attached."""
+    monkeypatch.setenv("RIZZUME_DATA_DIR", str(isolated / "data"))
+    monkeypatch.setattr(cli, "_is_interactive", lambda: True)
+    return resolve_store(None)
+
+
+def _put(store: SqliteStore, fact_id: str, text: str, **fields: object) -> Fact:
+    evidence = [Evidence(source_type="cv", source_ref="cv.tex", quote=f"quote of {fact_id}")]
+    fact = Fact(
+        id=fact_id, kind=fields.pop("kind", "project"), text=text, evidence=evidence, **fields
+    )
+    put_fact(store, fact)
+    return fact
+
+
+def _status(store: SqliteStore) -> dict[str, tuple[str, str | None]]:
+    return {f.id: (f.status, f.part_of) for f in load_facts(store)}
+
+
+def _vault(*args: str, input: str | None = None):
+    return runner.invoke(build_app(), ["vault", *args], input=input)
+
+
+@pytest.fixture
+def duplicate_header(vault: SqliteStore) -> SqliteStore:
+    """A kept entry and a second header for it with a same, a similar and a unique bullet."""
+    _put(vault, "fact_a", "Space Invaders game in C++", status="confirmed")
+    _put(vault, "fact_a1", "Built a 2D arcade shooter in C++ with SFML", part_of="fact_a")
+    _put(vault, "fact_a2", "Added sound and a score table", part_of="fact_a", status="confirmed")
+    _put(vault, "fact_b", "Space Invaders project (C++)")
+    _put(vault, "fact_b1", "Added sound and a score table.", part_of="fact_b")
+    _put(vault, "fact_b2", "Built a 2D arcade style shooter in C++ using SFML", part_of="fact_b")
+    _put(vault, "fact_b3", "Wrote enemy waves with rising speed", part_of="fact_b")
+    return vault
+
+
+def test_review_confirms_an_entry_and_its_bullets(vault: SqliteStore) -> None:
+    _put(vault, "fact_e", "Entry")
+    _put(vault, "fact_e1", "Bullet", part_of="fact_e")
+
+    result = _vault("review", input="c\n")
+
+    assert result.exit_code == 0, result.output
+    assert _status(vault) == {"fact_e": ("confirmed", None), "fact_e1": ("confirmed", "fact_e")}
+    assert "confirmed 2, edited 0, rejected 0, left 0, rules saved 0" in result.output
+
+
+def test_review_one_by_one_refuses_a_bullet_before_its_entry(vault: SqliteStore) -> None:
+    _put(vault, "fact_e", "Entry")
+    _put(vault, "fact_e1", "Bullet", part_of="fact_e")
+
+    result = _vault("review", input="o\ns\nc\ns\n")
+
+    assert "Not confirmed: confirm its entry fact_e first." in result.output
+    assert "left 2" in result.output
+
+
+def test_review_reject_with_a_reason_saves_the_rule(vault: SqliteStore) -> None:
+    _put(vault, "fact_x", "Hobbies: cricket", kind="other")
+
+    result = _vault("review", input="r\nDo not propose hobbies.\ny\n")
+
+    assert _status(vault)["fact_x"][0] == "rejected"
+    assert memory.list_rules(store=vault) == ["Do not propose hobbies."]
+    assert "rejected 1" in result.output and "rules saved 1" in result.output
+
+
+def test_review_edit_skip_and_quit(vault: SqliteStore, monkeypatch: pytest.MonkeyPatch) -> None:
+    _put(vault, "fact_x", "Certificate in ML", kind="certificate")
+    _put(vault, "fact_y", "Award", kind="achievement")
+    monkeypatch.setattr(approvals, "edit_text", lambda text: "Certificate in Machine Learning\n")
+
+    result = _vault("review", input="e\ns\nq\n")
+
+    [edited] = [f for f in load_facts(vault) if f.id == "fact_x"]
+    assert (edited.text, edited.original_text) == (
+        "Certificate in Machine Learning",
+        "Certificate in ML",
+    )
+    assert "edited 1" in result.output and "left 2" in result.output
+
+
+def test_review_decides_pending_suggestions_last(vault: SqliteStore) -> None:
+    memory.put_suggestion(vault, MemorySuggestion(note="Skip the interests line.", reason="x"))
+
+    result = _vault("review", input="y\n")
+
+    assert memory.list_rules(store=vault) == ["Skip the interests line."]
+    assert "rules saved 1" in result.output
+
+
+@pytest.mark.usefixtures("duplicate_header")
+def test_review_reject_decides_similar_and_unique_bullets(vault: SqliteStore) -> None:
+    # Skip fact_a; reject fact_b: no reason, b2 is a duplicate, b3 moves to entry 1 (fact_a).
+    result = _vault("review", input="s\nr\n\nd\nm\n1\n")
+
+    assert result.exit_code == 0, result.output
+    status = _status(vault)
+    assert status["fact_b"][0] == status["fact_b1"][0] == status["fact_b2"][0] == "rejected"
+    assert status["fact_b3"] == ("proposed", "fact_a")
+
+
+@pytest.mark.usefixtures("duplicate_header")
+def test_review_reject_cancel_changes_nothing(vault: SqliteStore) -> None:
+    before = _status(vault)
+
+    _vault("review", input="s\nr\n\nk\nc\ns\n")
+
+    assert _status(vault) == before
+
+
+@pytest.mark.usefixtures("duplicate_header")
+def test_review_duplicate_merges_the_header(vault: SqliteStore) -> None:
+    result = _vault("review", input="s\nd\n1\ny\nk\n")
+
+    assert result.exit_code == 0, result.output
+    status = _status(vault)
+    assert status["fact_b"][0] == status["fact_b1"][0] == "rejected"
+    assert status["fact_b2"] == ("proposed", "fact_a")
+    assert status["fact_b3"] == ("proposed", "fact_a")
+
+
+def test_orphans_come_first_and_show_counts_them(vault: SqliteStore) -> None:
+    _put(vault, "fact_r", "Gone", status="rejected")
+    _put(vault, "fact_r1", "Lost bullet", part_of="fact_r", status="confirmed")
+
+    assert "1 bullets need a new entry (see vault review)" in _vault("show").output
+    result = _vault("review", input="r\n")
+
+    assert result.output.index("No entry: fact_r1") < result.output.index("confirmed 0")
+    assert _status(vault)["fact_r1"][0] == "rejected"
+
+
+def test_review_needs_a_terminal(vault: SqliteStore, monkeypatch: pytest.MonkeyPatch) -> None:
+    _put(vault, "fact_e", "Entry")
+    monkeypatch.setattr(cli, "_is_interactive", lambda: False)
+
+    result = _vault("review", input="c\n")
+
+    assert result.exit_code == 1
+    assert "Not a terminal" in result.output
+    assert _status(vault)["fact_e"][0] == "proposed"
+
+
+def test_review_with_nothing_pending(vault: SqliteStore) -> None:
+    assert "Nothing to review." in _vault("review").output
+
+
+def test_confirm_command_in_order_and_refusals(vault: SqliteStore) -> None:
+    _put(vault, "fact_e", "Entry")
+    _put(vault, "fact_e1", "Bullet", part_of="fact_e")
+    _put(vault, "fact_f", "Other entry")
+    _put(vault, "fact_f1", "Other bullet", part_of="fact_f")
+
+    assert _vault("confirm", "fact_e", "fact_e1").exit_code == 0
+    result = _vault("confirm", "fact_f1", "fact_nope")
+
+    assert result.exit_code == 1
+    assert "fact_f1: confirm its entry fact_f first" in result.output
+    assert "fact_nope: unknown fact id" in result.output
+
+
+@pytest.mark.usefixtures("duplicate_header")
+def test_reject_command_needs_a_decision_for_unique_bullets(vault: SqliteStore) -> None:
+    refused = _vault("reject", "fact_b")
+    assert refused.exit_code == 1
+    assert "fact_b2 (similar), fact_b3 (unique)" in refused.output
+
+    assert _vault("reject", "fact_b", "--move-bullets-to", "fact_a").exit_code == 0
+    assert _status(vault)["fact_b3"] == ("proposed", "fact_a")
+
+
+@pytest.mark.usefixtures("duplicate_header")
+def test_reject_command_with_bullets(vault: SqliteStore) -> None:
+    assert _vault("reject", "fact_b", "--with-bullets").exit_code == 0
+    assert _status(vault)["fact_b3"][0] == "rejected"
+
+
+@pytest.mark.usefixtures("duplicate_header")
+def test_move_and_merge_commands(vault: SqliteStore) -> None:
+    assert _vault("move", "fact_b3", "--to", "fact_b").exit_code == 1  # its own entry
+    assert _vault("move", "fact_b3", "--to", "fact_a").exit_code == 0
+    assert _vault("merge", "fact_b", "--into", "fact_b1").exit_code == 1  # into a bullet
+    assert _vault("merge", "fact_b", "--into", "fact_a").exit_code == 0
+    assert _status(vault)["fact_b"][0] == "rejected"
+
+
+def test_edit_command(vault: SqliteStore, monkeypatch: pytest.MonkeyPatch) -> None:
+    _put(vault, "fact_e", "Entry", status="confirmed", details={"org": "PUCIT"})
+    monkeypatch.setattr(approvals, "edit_text", lambda text: "Better entry\norg: PUCIT FCIT\n")
+
+    result = _vault("edit", "fact_e")
+
+    [fact] = load_facts(vault)
+    assert result.exit_code == 0
+    assert (fact.text, fact.details, fact.status) == (
+        "Better entry",
+        {"org": "PUCIT FCIT"},
+        "confirmed",
+    )
+    assert "(edited)" in _vault("show").output
+
+
+SUGGESTING = [
+    tool_call("classify_document", {"document_type": "cv", "reason": "a resume"}, "c1"),
+    tool_call("suggest_memory", {"note": "Skip the interests line.", "reason": "noise"}, "c2"),
+    AIMessage(content="Done."),
+]
+
+
+def test_ingest_in_a_terminal_asks_about_suggestions(
+    vault: SqliteStore, use_model: Callable, scripted: Callable, cv_dir: Path
+) -> None:
+    use_model(scripted(*SUGGESTING)[0])
+
+    result = _vault("ingest", str(cv_dir / "resume.tex"), input="y\n")
+
+    assert "suggestions 1" in result.output
+    assert memory.list_rules(store=vault) == ["Skip the interests line."]
+
+
+def test_ingest_without_a_terminal_leaves_suggestions_pending(
+    vault: SqliteStore,
+    use_model: Callable,
+    scripted: Callable,
+    cv_dir: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(cli, "_is_interactive", lambda: False)
+    use_model(scripted(*SUGGESTING)[0])
+
+    result = _vault("ingest", str(cv_dir / "resume.tex"))
+
+    assert "Suggested rule" not in result.output
+    assert memory.list_rules(store=vault) == []
+    assert len(memory.pending_suggestions(store=vault)) == 1
+
+
+def test_remember_memory_and_forget(vault: SqliteStore) -> None:
+    assert _vault("memory").output.strip() == "No rules."
+    assert _vault("remember", "Do not propose the interests line.").exit_code == 0
+    refused = _vault("remember", "Mail me at hafiz@example.com")
+    assert refused.exit_code == 1 and "Not saved" in refused.output
+
+    assert _vault("memory").output.strip() == "1. Do not propose the interests line."
+    assert "Removed: Do not propose" in _vault("forget", "1").output
+    assert _vault("forget", "1").exit_code == 1
+
+
+def test_prefs_show_change_and_refuse(vault: SqliteStore) -> None:
+    put_contact(vault, Contact(name="Hafiz", city="Lahore"))
+    assert "cities: Lahore (default from contact)" in _vault("prefs").output
+
+    result = _vault("prefs", "--role", "AI engineer", "--role", "Backend", "--no-remote")
+    assert "target_roles: AI engineer, Backend" in result.output
+    assert "cities: Lahore\n" in result.output  # the default is saved on the first write
+    assert "remote_ok: no" in result.output
+
+    result = _vault("prefs", "--role", "Data", "--level", "junior", "--salary-floor", "90000")
+    assert "target_roles: Data\n" in result.output
+    assert "experience_levels: junior" in result.output
+    assert "salary_floor_pkr_monthly: 90000" in result.output
+    assert "salary_floor_pkr_monthly: unset" in _vault("prefs", "--clear-salary-floor").output
+
+    for flags in (["--daily-cap", "-1"], ["--level", "guru"]):
+        refused = _vault("prefs", *flags)
+        assert refused.exit_code == 1 and "Not saved" in refused.output
+    assert "daily_send_cap: 10" in _vault("prefs").output
+
+
+def test_contact_needs_a_name_then_changes_fields_and_links(vault: SqliteStore) -> None:
+    assert "No contact." in _vault("contact").output
+    assert _vault("contact", "--email", "a@b.co").exit_code == 1
+
+    _vault("contact", "--name", "Hafiz", "--link", "github=https://github.com/h")
+    result = _vault("contact", "--city", "Lahore", "--link", "github=", "--link", "site=h.dev")
+
+    stored = get_contact(vault)
+    assert (stored.name, stored.city, stored.links) == ("Hafiz", "Lahore", {"site": "h.dev"})
+    assert '"city": "Lahore"' in result.output
