@@ -1,0 +1,41 @@
+{
+  "schema_version": 1,
+  "user_id": "default",
+  "target": "fixtures/master",
+  "started_at": "2026-12-04T00:00:00Z",
+  "finished_at": "2026-12-04T00:01:30Z",
+  "documents": [
+    {
+      "document_id": "doc_resume01",
+      "name": "resume.tex",
+      "document_type": "cv",
+      "status": "complete",
+      "reason": null,
+      "facts_proposed": ["fact_edu01", "fact_exp01", "fact_exp01b1"],
+      "facts_unchanged": [],
+      "questions": ["q_exp03dates"],
+      "ignored": [
+        {"item": "LaTeX preamble and custom commands", "reason": "layout code, says nothing about the user"}
+      ],
+      "contact": "saved",
+      "contact_differs": []
+    },
+    {
+      "document_id": "doc_resume02",
+      "name": "resume.pdf",
+      "document_type": null,
+      "status": "skipped",
+      "reason": "already ingested on 2026-12-03",
+      "facts_proposed": [],
+      "facts_unchanged": [],
+      "questions": [],
+      "ignored": [],
+      "contact": "none",
+      "contact_differs": []
+    }
+  ],
+  "skipped_files": [
+    {"uri": "fixtures/master/notes.xyz", "reason": "unsupported file type .xyz"}
+  ],
+  "tokens": {"example-model": 18250}
+}

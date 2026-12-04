@@ -10,7 +10,15 @@ from langchain_core.embeddings import Embeddings
 from langgraph.store.base import BaseStore
 from langgraph.store.memory import InMemoryStore
 
-from rizzume.contracts import Contact, Fact, FactKind, Preferences, Profile, VaultQuestion
+from rizzume.contracts import (
+    Contact,
+    Fact,
+    FactKind,
+    Preferences,
+    Profile,
+    VaultQuestion,
+    utc_now,
+)
 
 PROFILE = "profile"
 FACTS = "facts"
@@ -44,6 +52,18 @@ def save_profile(store: BaseStore, profile: Profile) -> None:
         put_fact(store, fact, profile.user_id)
 
 
+def put_contact(store: BaseStore, contact: Contact, user_id: str = "default") -> None:
+    """Replace the user's contact. The first contact also stores default preferences.
+
+    Contact and preferences together make a profile that `load_profile` can read.
+    """
+    namespace = _ns(user_id, PROFILE)
+    store.put(namespace, "contact", contact.model_dump(mode="json"))
+    store.put(namespace, "meta", {"updated_at": utc_now().isoformat()})
+    if store.get(namespace, "preferences") is None:
+        put_preferences(store, Preferences(), user_id)
+
+
 def put_fact(store: BaseStore, fact: Fact, user_id: str = "default") -> None:
     """Add or replace a fact. Only confirmed facts are embedded, so proposals never need Ollama."""
     index = ["text"] if fact.status == "confirmed" else False
@@ -70,11 +90,20 @@ def _profile_item(store: BaseStore, user_id: str, key: str) -> dict:
     return item.value
 
 
-def _facts(store: BaseStore, user_id: str, status: str | None = None) -> list[Fact]:
-    """Every fact of the user, optionally only one status, sorted by id."""
+def load_facts(store: BaseStore, user_id: str = "default", status: str | None = None) -> list[Fact]:
+    """Every fact of the user, optionally only one status, sorted by id.
+
+    For the vault only: other components read confirmed facts through `ProfileReader`.
+    """
     filter_ = {"status": status} if status else None
     items = store.search(_ns(user_id, FACTS), filter=filter_, limit=MAX_ITEMS)
     return sorted((Fact.model_validate(item.value) for item in items), key=lambda f: f.id)
+
+
+def get_contact(store: BaseStore, user_id: str = "default") -> Contact | None:
+    """The user's contact, or `None` if none is stored yet."""
+    item = store.get(_ns(user_id, PROFILE), "contact")
+    return None if item is None else Contact.model_validate(item.value)
 
 
 def load_profile(store: BaseStore, user_id: str = "default") -> Profile:
@@ -83,7 +112,7 @@ def load_profile(store: BaseStore, user_id: str = "default") -> Profile:
         user_id=user_id,
         contact=Contact.model_validate(_profile_item(store, user_id, "contact")),
         preferences=Preferences.model_validate(_profile_item(store, user_id, "preferences")),
-        facts=_facts(store, user_id),
+        facts=load_facts(store, user_id),
         updated_at=_profile_item(store, user_id, "meta")["updated_at"],
     )
 
@@ -129,7 +158,7 @@ class ProfileReader:
 
     def facts(self, kind: FactKind | None = None) -> list[Fact]:
         """Confirmed facts, optionally of one kind, sorted by id."""
-        facts = _facts(self._store, self._user_id, status="confirmed")
+        facts = load_facts(self._store, self._user_id, status="confirmed")
         return [fact for fact in facts if kind is None or fact.kind == kind]
 
     def fact(self, fact_id: str) -> Fact | None:

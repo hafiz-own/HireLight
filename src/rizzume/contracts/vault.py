@@ -1,0 +1,50 @@
+"""What one Profile vault ingest did: per document, what was proposed, asked and ignored."""
+
+from typing import Literal
+
+from pydantic import AwareDatetime, Field
+
+from rizzume.contracts.base import ContractModel, SchemaVersion1, utc_now
+
+
+class IgnoredItem(ContractModel):
+    """Something in a document the vault chose not to remember, and why."""
+
+    item: str
+    reason: str
+
+
+class DocumentResult(ContractModel):
+    """The outcome of reading one document."""
+
+    document_id: str
+    name: str
+    document_type: Literal["cv", "other"] | None = None  # None until the agent classifies it
+    status: Literal["complete", "incomplete", "skipped"]
+    reason: str | None = None  # why it was skipped or is incomplete
+    facts_proposed: list[str] = Field(default_factory=list)
+    facts_unchanged: list[str] = Field(default_factory=list)  # existing facts given new evidence
+    questions: list[str] = Field(default_factory=list)
+    ignored: list[IgnoredItem] = Field(default_factory=list)
+    contact: Literal["saved", "unchanged", "differs", "none"] = "none"
+    contact_differs: list[str] = Field(default_factory=list)  # field names that differ
+
+
+class SkippedFile(ContractModel):
+    """A file the connector could not turn into a document."""
+
+    uri: str
+    reason: str
+
+
+class IngestReport(ContractModel):
+    """Everything one `vault ingest` call did, for the CLI and later the Orchestrator UI."""
+
+    schema_version: SchemaVersion1 = 1
+    user_id: str = "default"
+    target: str
+    started_at: AwareDatetime = Field(default_factory=utc_now)
+    finished_at: AwareDatetime | None = None
+    documents: list[DocumentResult] = Field(default_factory=list)
+    skipped_files: list[SkippedFile] = Field(default_factory=list)
+    tokens: dict[str, int] = Field(default_factory=dict)  # model name -> total tokens

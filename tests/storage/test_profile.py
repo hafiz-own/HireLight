@@ -7,14 +7,17 @@ from langchain_core.embeddings import Embeddings
 from langgraph.store.memory import InMemoryStore
 from langgraph.store.sqlite import SqliteStore
 
-from rizzume.contracts import Evidence, Fact, Profile, VaultQuestion
+from rizzume.contracts import Contact, Evidence, Fact, Preferences, Profile, VaultQuestion
 from rizzume.storage import (
     ProfileNotFoundError,
     ProfileReader,
     SearchUnavailableError,
+    get_contact,
     load_profile,
     load_questions,
+    put_contact,
     put_fact,
+    put_preferences,
     put_question,
     save_profile,
 )
@@ -141,3 +144,24 @@ def test_file_and_store_readers_agree(
 def test_from_file_missing_raises(tmp_path: Path) -> None:
     with pytest.raises(FileNotFoundError):
         ProfileReader.from_file(tmp_path / "missing.json")
+
+
+def test_contact_round_trip_makes_a_loadable_profile() -> None:
+    store = InMemoryStore()
+    assert get_contact(store) is None
+
+    put_contact(store, Contact(name="Hafiz Own", email="a@b.pk"))
+
+    assert get_contact(store) == Contact(name="Hafiz Own", email="a@b.pk")
+    profile = load_profile(store)
+    assert profile.contact.name == "Hafiz Own"
+    assert profile.preferences == Preferences()
+
+
+def test_put_contact_keeps_existing_preferences() -> None:
+    store = InMemoryStore()
+    put_preferences(store, Preferences(cities=["Lahore"]))
+
+    put_contact(store, Contact(name="Hafiz Own"))
+
+    assert ProfileReader(store).preferences().cities == ["Lahore"]

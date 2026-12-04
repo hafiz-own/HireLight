@@ -98,13 +98,13 @@ def make_component(
 
     `make(name)` writes only `<name>/__init__.py` and `<name>/manifest.py`, with the Typer app
     inside the manifest. `separate_cli=True` puts the app in its own `cli.py`; `manifest_src`
-    replaces the manifest entirely. No file under `src/` is touched.
+    replaces the manifest entirely. The real components are hidden meanwhile. No file under
+    `src/` is touched.
     """
     packages = tmp_path / "components"
     packages.mkdir()
-    monkeypatch.setattr(
-        rizzume.components, "__path__", [*rizzume.components.__path__, str(packages)]
-    )
+    # Only the temp folder: the real components (vault, ...) would change what tests see.
+    monkeypatch.setattr(rizzume.components, "__path__", [str(packages)])
     prefixes: list[str] = []
 
     def make(name: str, *, manifest_src: str | None = None, separate_cli: bool = False) -> Path:

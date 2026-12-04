@@ -47,6 +47,7 @@ def test_app_settings_defaults_when_file_missing(tmp_path: Path) -> None:
 
     assert settings.components == {}
     assert settings.tex.engine == "tectonic"
+    assert (settings.vault.max_model_calls, settings.vault.max_tool_calls) == (40, 150)
 
 
 def test_app_settings_reads_toml(tmp_path: Path) -> None:
@@ -57,6 +58,23 @@ def test_app_settings_reads_toml(tmp_path: Path) -> None:
 
     assert settings.components["tailor"].enabled is False
     assert settings.tex.engine == "texlive"
+
+
+def test_vault_limits_read_from_toml(tmp_path: Path) -> None:
+    path = tmp_path / "rizzume.toml"
+    path.write_text("[vault]\nmax_model_calls = 5\nmax_tool_calls = 9\n")
+
+    settings = AppSettings.load(path)
+
+    assert (settings.vault.max_model_calls, settings.vault.max_tool_calls) == (5, 9)
+
+
+def test_vault_limit_below_one_raises_config_error(tmp_path: Path) -> None:
+    path = tmp_path / "rizzume.toml"
+    path.write_text("[vault]\nmax_model_calls = 0\n")
+
+    with pytest.raises(ConfigError, match=r"vault\.max_model_calls"):
+        AppSettings.load(path)
 
 
 def test_bad_engine_raises_config_error(tmp_path: Path) -> None:

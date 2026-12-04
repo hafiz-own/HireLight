@@ -10,7 +10,7 @@ import tomllib
 from pathlib import Path
 from typing import Literal
 
-from pydantic import BaseModel, SecretStr, ValidationError
+from pydantic import BaseModel, Field, SecretStr, ValidationError
 from pydantic_settings import (
     BaseSettings,
     PydanticBaseSettingsSource,
@@ -123,6 +123,13 @@ class TexSettings(BaseModel):
     engine: Literal["tectonic", "texlive"] = "tectonic"
 
 
+class VaultSettings(BaseModel):
+    """Per-run call limits for the Profile vault agent, from `[vault]`."""
+
+    max_model_calls: int = Field(default=40, ge=1)
+    max_tool_calls: int = Field(default=150, ge=1)
+
+
 class AppSettings(BaseSettings):
     """Product settings from `rizzume.toml` (committed, no secrets)."""
 
@@ -131,6 +138,7 @@ class AppSettings(BaseSettings):
     components: dict[str, ComponentSettings] = {}
     connectors: dict[str, ConnectorSettings] = {}
     tex: TexSettings = TexSettings()
+    vault: VaultSettings = VaultSettings()
 
     @classmethod
     def settings_customise_sources(
