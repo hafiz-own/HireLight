@@ -123,6 +123,7 @@ One place for every source, site, API, tool, project and reference found while r
 | python-docx 1.2.0 | .docx paragraphs and tables | Core (F-006, D37) | notes/2026-12-04_file_extraction |
 | Tectonic 0.17.0 | Default TeX engine (D21) | **Fails on Jake's template as written** (pdfTeX-only `glyphtounicode`); pdflatex used for the CV fixture; engine choice for T-001 open | notes/2026-12-04_file_extraction |
 | `langchain.mcp.MCPAdapter` | MCP connectors | Deferred to V-005: import needs `fastmcp`, not installed | notes/2026-12-04_file_extraction |
+| `HumanInTheLoopMiddleware` (langchain 1.5.2) | Agent-level pause before outward tools; resume with approve / edit / reject decisions | Core (F-007, D38); `respond` not used | notes/2026-12-04_langchain_hitl |
 
 ## 7b. Proxies (24 Nov)
 
