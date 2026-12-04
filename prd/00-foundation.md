@@ -60,6 +60,7 @@ Each component lives in `src/rizzume/components/<name>/` and exposes:
 | `F-006-connectors-base` | Connector interface, registry, file-upload connector | A PDF, a .tex and a .docx fixture become `SourceDocument`s |
 | `F-007-approvals` | `ApprovalRequest` and CLI approve / edit / reject prompt | Test: an action with no approval decision never runs |
 | `F-008-eval-harness` | Dataset + evaluator + threshold helpers | A toy eval runs with a fake model and prints pass/fail |
+| `F-009-langsmith-env` | LangSmith settings read only from `.env` (D40, D41), applied at startup; `doctor` LangSmith check | With the shell exporting LangSmith variables and a placeholder key in `.env`, nothing is sent and `doctor` shows LangSmith off |
 
 ### Contracts added later (D31)
 

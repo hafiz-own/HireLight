@@ -26,3 +26,10 @@ Date: 4 Dec 2026. Installed: langsmith 0.16.6, langchain-core (with langchain 1.
 - **langsmith caches env reads** (`langsmith.utils.get_env_var` is `lru_cache`d), so a test that sets `LANGSMITH_TRACING` leaks into later tests. The root `conftest.py` autouse fixture now deletes every `LANGSMITH_*`/`LANGCHAIN_*` variable, clears that cache and the global client for every test.
 - **The developer shell has LangSmith variables set** (`LANGSMITH_TRACING=true`, a real `LANGSMITH_API_KEY`, `LANGSMITH_ENDPOINT`, `LANGSMITH_AGENT_*`), not `.env`. The live upload test used that key: dataset `rizzume-toy` (3 arithmetic examples) and two experiments `rizzume-toy-*` were created in that LangSmith workspace. The first run failed because uploaded examples come back in a different order; the toy target now answers by question.
 - Live `llm_judge` on the OmniRoute `judge` role: passed.
+
+## LangSmith settings from `.env` (F-009 research, 4 Dec 2026)
+
+- `langsmith.utils.get_env_var(name)` reads `os.environ` only, trying `LANGSMITH_<name>` then `LANGCHAIN_<name>` (empty strings skipped), and is `lru_cache`d: values set after the first read are not seen unless `get_env_var.cache_clear()` is called. `get_tracer_project` is cached too (`lru_cache(maxsize=1)`).
+- So a Rizzume process must set (and clear) both prefixes before langsmith first reads them, and clear the caches after.
+- Key check for `doctor`: `Client._get_settings` calls `GET {endpoint}/settings` with the API key (authenticated, returns the workspace settings); `GET /info` needs no key, so it cannot validate one. Plan: `GET {endpoint}/settings` with header `x-api-key`; 200 = ok, 401/403 = invalid key, no answer = unreachable. Default endpoint `https://api.smith.langchain.com`.
+- Not verified live: `.env` holds the `changeme` placeholder and the shell key may not be used (D40).
