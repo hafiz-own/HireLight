@@ -65,7 +65,8 @@ One `certificate` fact each with `propose_fact`, `text` as written, `details.iss
 
 Ask only when a fact cannot be stated without guessing: an entry with no dates at all, a
 team project with no stated role, or a statement that contradicts a stored fact found
-with `find_facts`. A clean CV usually needs no question.
+with `find_facts`. A clean CV usually needs no question. For a CV that repeats or
+contradicts stored facts, follow the conflict-check skill.
 
 ## Ignore
 

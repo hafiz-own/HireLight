@@ -22,14 +22,14 @@ from rizzume.components.vault.agent import (
 from rizzume.components.vault.memory import AGENTS_FILE, add_rule, list_rules, pending_suggestions
 from rizzume.components.vault.tools import VaultRun
 from rizzume.config import LLMSettings, VaultSettings
-from rizzume.contracts import SourceDocument
+from rizzume.contracts import Profile, SourceDocument
 from rizzume.llm import get_chat_model
-from rizzume.storage import get_contact, load_facts
+from rizzume.storage import get_contact, load_facts, load_questions, put_fact
 from rizzume.testing import FakeChatModel, tool_call
 
 LIMITS = VaultSettings()
-# Measured 3,922 with an empty AGENTS.md (V-002), rounded up to 50 plus 100 (D46).
-FIXED_PROMPT_CEILING = 4_050
+# Measured 4,233 with an empty AGENTS.md (V-003), rounded up to 50 plus 100 (D46, D47).
+FIXED_PROMPT_CEILING = 4_350
 STOCK_MEMORY_PHRASE = "As you learn from your interactions with the user"
 VAULT_TOOLS = {
     "classify_document",
@@ -158,6 +158,9 @@ def test_model_sees_only_read_file_grep_and_vault_tools(
     )
 
     assert {tool["function"]["name"] for tool in model.bound} == {"read_file", "grep"} | VAULT_TOOLS
+    [ask] = [t for t in model.bound if t["function"]["name"] == "ask_question"]
+    assert {"kind", "options"} <= set(ask["function"]["parameters"]["properties"])
+    assert "conflict-check" in _system_text(model) and "read-cv" in _system_text(model)
 
 
 def test_task_message_holds_the_full_text(cv_tex: SourceDocument) -> None:
@@ -331,3 +334,41 @@ def test_planted_instruction_only_becomes_a_pending_suggestion(
     assert list_rules(store=store) == []
     assert [s.id for s in pending_suggestions(store=store)] == run.result.memory_suggestions
     assert len(run.result.memory_suggestions) == 1
+
+
+def test_planted_contradiction_becomes_a_question_and_changes_nothing(
+    tmp_path: Path, store: InMemoryStore
+) -> None:
+    """With the CV's facts stored, a conflicting entry from a note is a question (V-003)."""
+    profile = Path(__file__).parents[3] / "fixtures" / "contracts" / "profile.json"
+    for fact in Profile.model_validate_json(profile.read_text()).facts:
+        put_fact(store, fact)
+    before = load_facts(store)
+    line = "Teaching Assistant, Data Structures at PUCIT since Sep 2025"
+    note = SourceDocument(
+        connector="files", name="notes.md", uri="notes.md", media_type="text/markdown", text=line
+    )
+    run = VaultRun.start(note, store=store)
+    model = _scripted(
+        tool_call("classify_document", {"document_type": "other", "reason": "notes"}, "c1"),
+        tool_call(
+            "propose_entry",
+            {
+                "kind": "experience",
+                "text": line,
+                "quote": line,
+                "details": {"dates": "Sep 2025 - Present"},
+                "existing_fact_id": "fact_exp01",
+            },
+            "c2",
+        ),
+    )
+
+    build_agent(model, _sources(tmp_path, note), LIMITS, store).invoke(
+        {"messages": [task_message(note)]}, context=run
+    )
+
+    assert load_facts(store) == before
+    [question] = load_questions(store, status="open")
+    assert (question.kind, question.field) == ("conflict", "dates")
+    assert run.result.questions == [question.id]

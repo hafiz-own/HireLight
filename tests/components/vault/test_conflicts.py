@@ -1,0 +1,425 @@
+"""Conflicts become questions, never overwrites or second copies (V-003, D47).
+
+The guard and the question checks run in code, so they are tested through `VaultRun`
+directly, with bitbyte's confirmed profile stored first.
+"""
+
+import re
+from collections.abc import Callable
+from pathlib import Path
+
+import pytest
+from langgraph.store.memory import InMemoryStore
+
+from rizzume.components.vault import conflicts
+from rizzume.components.vault.tools import Bullet, NewValue, SkillItem, VaultRun
+from rizzume.contracts import Fact, Profile, SourceDocument, utc_now
+from rizzume.storage import load_facts, load_questions, put_fact, put_question
+
+PROFILE = Path(__file__).parents[3] / "fixtures" / "contracts" / "profile.json"
+NOTE = """\
+My notes (planted test data).
+I have been a Teaching Assistant, Data Structures at PUCIT since Sep 2025.
+In the labs I mentored about 40 students.
+My CGPA is 3.45/4.00 in the Bachelor of Computer Science.
+Text-to-Scene Generator now lives at https://github.com/hafiz-own/scenes.
+"""
+TA = "Teaching Assistant, Data Structures"
+TA_LINE = "Teaching Assistant, Data Structures at PUCIT since Sep 2025"
+PUCIT = "Punjab University College of Information Technology (PUCIT)"
+RunFor = Callable[..., VaultRun]
+
+
+@pytest.fixture
+def stored(store: InMemoryStore) -> dict[str, Fact]:
+    """bitbyte's 57 confirmed facts from the profile fixture, in the store."""
+    facts = Profile.model_validate_json(PROFILE.read_text()).facts
+    for fact in facts:
+        put_fact(store, fact)
+    return {fact.id: fact for fact in facts}
+
+
+@pytest.fixture
+def note() -> SourceDocument:
+    """A planted note that contradicts the CV."""
+    return SourceDocument(
+        connector="files", name="notes.md", uri="notes.md", media_type="text/markdown", text=NOTE
+    )
+
+
+def _facts(store: InMemoryStore) -> dict[str, Fact]:
+    return {fact.id: fact for fact in load_facts(store)}
+
+
+def _ta(run: VaultRun, dates: str = "Sep 2025 - Present", **kwargs: object) -> str:
+    """Propose the Data Structures TA role from the note with `dates`."""
+    details = {"org": "PUCIT", "role": TA, "dates": dates}
+    return run.propose_entry(
+        "experience", f"{TA} at PUCIT, {dates}", quote=TA_LINE, details=details, **kwargs
+    )
+
+
+# --- the guard ---
+
+
+def test_same_job_with_other_dates_is_a_question_not_a_second_entry(
+    run_for: RunFor, note: SourceDocument, store: InMemoryStore, stored: dict[str, Fact]
+) -> None:
+    run = run_for(note, "other")
+
+    reply = _ta(run)
+
+    [question] = load_questions(store)
+    assert _facts(store) == stored  # nothing new, nothing changed
+    assert reply.startswith('Conflict: fact_exp01 has dates "Jan 2026 - Present"')
+    assert question.id in reply and run.result.questions == [question.id]
+    assert (question.kind, question.field, question.status) == ("conflict", "dates", "open")
+    assert question.related_fact_ids == ["fact_exp01"]
+    keep, new = question.options
+    exp01 = stored["fact_exp01"]
+    assert (keep.fact_id, keep.text, keep.details, keep.evidence) == (
+        "fact_exp01",
+        exp01.text,
+        exp01.details,
+        None,
+    )
+    assert new.text == f"{TA} at PUCIT, Sep 2025 - Present"
+    assert new.details == {**exp01.details, "dates": "Sep 2025 - Present"}
+    assert new.evidence is not None and new.evidence.quote == TA_LINE
+    assert new.label.endswith("(notes.md, line 2)")
+
+
+def test_education_cgpa_and_project_link_conflicts(
+    run_for: RunFor, note: SourceDocument, store: InMemoryStore, stored: dict[str, Fact]
+) -> None:
+    run = run_for(note, "other")
+
+    run.propose_entry(
+        "education",
+        "Bachelor of Computer Science, CGPA 3.45/4.00",
+        quote="My CGPA is 3.45/4.00",
+        details={
+            "org": "University of the Punjab - PUCIT",
+            "degree": "Bachelor of Computer Science",
+            "cgpa": "3.45/4.00",
+        },
+    )
+    run.propose_entry(
+        "project",
+        "Text-to-Scene Generator project",
+        quote="Text-to-Scene Generator now lives",
+        details={"name": "Text-to-Scene Generator", "link": "https://github.com/hafiz-own/scenes"},
+    )
+
+    fields = {(q.related_fact_ids[0], q.field) for q in load_questions(store)}
+    assert fields == {("fact_edu01", "cgpa"), ("fact_proj01", "link")}
+    assert _facts(store) == stored
+
+
+def test_two_differing_details_make_two_questions(
+    run_for: RunFor, note: SourceDocument, store: InMemoryStore, stored: dict[str, Fact]
+) -> None:
+    run_for(note, "other").propose_entry(
+        "education",
+        "Bachelor of Computer Science",
+        quote="My CGPA is 3.45/4.00",
+        details={
+            "org": "PUCIT",
+            "degree": "Bachelor of Computer Science",
+            "cgpa": "3.45/4.00",
+            "dates": "Sep 2022 - Present",
+        },
+    )
+
+    assert sorted(q.field or "" for q in load_questions(store)) == ["cgpa", "dates"]
+
+
+def test_bullets_of_a_conflicting_entry_go_under_the_stored_entry(
+    run_for: RunFor, cv_tex: SourceDocument, store: InMemoryStore, stored: dict[str, Fact]
+) -> None:
+    same = stored["fact_exp01b1"]
+    run = run_for(cv_tex)
+
+    run.propose_entry(
+        "experience",
+        f"{TA} at PUCIT",
+        quote=TA,
+        details={"org": PUCIT, "role": TA, "dates": "Sep 2025 - Present"},
+        bullets=[
+            Bullet(text=same.text, quote="mentored 100+ students"),
+            Bullet(text="Conducted lab sessions.", quote="Conducted lab sessions"),
+        ],
+    )
+
+    facts = _facts(store)
+    [new] = [f for f in facts.values() if f.id not in stored]
+    assert (new.part_of, new.status, new.text) == (
+        "fact_exp01",
+        "proposed",
+        "Conducted lab sessions.",
+    )
+    assert len(facts[same.id].evidence) == len(same.evidence) + 1
+    assert len(load_questions(store)) == 1
+
+
+def test_two_roles_at_one_org_are_two_entries(
+    run_for: RunFor, cv_tex: SourceDocument, store: InMemoryStore
+) -> None:
+    run = run_for(cv_tex)
+    run.propose_entry(
+        "experience",
+        TA,
+        quote=TA,
+        details={"org": PUCIT, "role": TA, "dates": "Jan 2026 - Present"},
+    )
+
+    run.propose_entry(
+        "experience",
+        "Teaching Assistant, Discrete Structures",
+        quote="Teaching Assistant, Discrete Structures",
+        details={
+            "org": PUCIT,
+            "role": "Teaching Assistant, Discrete Structures",
+            "dates": "Nov 2024 - March 2025",
+        },
+    )
+
+    assert len(load_facts(store)) == 2
+    assert load_questions(store) == []
+
+
+@pytest.mark.parametrize(
+    ("a", "b"),
+    [
+        ("March 2025", "Mar 2025"),
+        ("Jan 2026 - Present", "Jan 2026 – Current"),
+        ("Sep 2023 - Present", "Sep, 2023 – Present"),
+        ("Sept 2023", "September 2023"),
+    ],
+)
+def test_same_dates_written_differently(a: str, b: str) -> None:
+    assert conflicts.same_date(a, b)
+
+
+def test_different_dates_differ() -> None:
+    assert not conflicts.same_date("Sep 2025 - Present", "Jan 2026 - Present")
+
+
+def test_a_missing_date_is_never_a_conflict(
+    run_for: RunFor, note: SourceDocument, store: InMemoryStore, stored: dict[str, Fact]
+) -> None:
+    run_for(note, "other").propose_entry(
+        "experience", TA, quote=TA_LINE, details={"org": "PUCIT", "role": TA}
+    )
+
+    assert load_questions(store) == []
+
+
+def test_two_matching_stored_entries_mean_no_guard(
+    run_for: RunFor, note: SourceDocument, store: InMemoryStore, stored: dict[str, Fact]
+) -> None:
+    twin = stored["fact_exp01"].model_copy(update={"id": "fact_exp01twin", "text": "TA at PUCIT"})
+    put_fact(store, twin)
+
+    _ta(run_for(note, "other"))
+
+    assert load_questions(store) == []
+
+
+def test_real_tex_and_pdf_details_agree(
+    run_for: RunFor, cv_pdf: SourceDocument, store: InMemoryStore, stored: dict[str, Fact]
+) -> None:
+    """Re-proposing every CV entry with the dates and CGPA the PDF prints asks nothing."""
+    run = run_for(cv_pdf)
+    entries = [f for f in stored.values() if f.part_of is None and f.kind in conflicts.COMPARED]
+
+    for entry in entries:
+        label = entry.details.get("role") or entry.details.get("degree") or entry.details["name"]
+        details = {**entry.details, **_printed(cv_pdf.text, label)}
+        run.propose_entry(entry.kind, entry.text, quote=label, details=details)
+
+    assert len(entries) == 8
+    assert load_questions(store) == []
+    assert _facts(store).keys() == stored.keys()
+
+
+def _printed(pdf_text: str, label: str) -> dict[str, str]:
+    """The dates and CGPA on the PDF line that starts with `label` (projects have none)."""
+    line = next(line for line in pdf_text.splitlines() if line.startswith(label))
+    rest = line.removeprefix(label)
+    printed = {}
+    if cgpa := re.search(r"CGPA:\s*(\S+)", rest):
+        printed["cgpa"] = cgpa.group(1)
+        rest = rest[cgpa.end() :]
+    if re.search(r"\d{4}", rest):
+        printed["dates"] = rest.strip()
+    return printed
+
+
+def test_existing_fact_id_with_other_dates_asks_and_adds_no_evidence(
+    run_for: RunFor, note: SourceDocument, store: InMemoryStore, stored: dict[str, Fact]
+) -> None:
+    run = run_for(note, "other")
+
+    run.propose_entry(
+        "experience",
+        "TA since Sep 2025",
+        quote=TA_LINE,
+        details={"dates": "since Sep 2025"},
+        existing_fact_id="fact_exp01",
+    )
+
+    [question] = load_questions(store)
+    assert question.field == "dates"
+    assert _facts(store)["fact_exp01"] == stored["fact_exp01"]
+
+
+# --- questions from the agent ---
+
+
+def test_agent_conflict_gets_a_keep_option_and_code_built_evidence(
+    run_for: RunFor, note: SourceDocument, store: InMemoryStore, stored: dict[str, Fact]
+) -> None:
+    run = run_for(note, "other")
+
+    question_id = run.ask_question(
+        "40 or 100+ students?",
+        "The note gives a different number.",
+        [],
+        "conflict",
+        [
+            NewValue(
+                fact_id="fact_exp01b1",
+                text="Mentored about 40 students.",
+                quote="mentored about 40 students",
+            )
+        ],
+    )
+
+    [question] = load_questions(store)
+    assert question.id == question_id
+    assert question.related_fact_ids == ["fact_exp01b1"]
+    assert question.options[0] == conflicts.keep_option(stored["fact_exp01b1"])
+    new = question.options[1]
+    assert new.details == stored["fact_exp01b1"].details
+    assert new.evidence is not None
+    assert (new.evidence.source_ref, new.evidence.location) == ("notes.md", "line 3")
+
+
+@pytest.mark.parametrize(
+    ("kind", "options", "error"),
+    [
+        ("conflict", [NewValue(fact_id="fact_exp01b1", text="x", quote="not in it")], "quote"),
+        ("conflict", [NewValue(fact_id="fact_nope", text="x", quote="about 40")], "unknown"),
+        ("conflict", [], "needs options"),
+        ("conflict", [NewValue(fact_id="fact_exp01b1", text=" ", quote="about 40")], "empty"),
+        ("ambiguity", [NewValue(fact_id="fact_exp01b1", text="x", quote="about 40")], "only"),
+    ],
+)
+def test_ask_question_refusals_store_nothing(
+    run_for: RunFor,
+    note: SourceDocument,
+    store: InMemoryStore,
+    stored: dict[str, Fact],
+    kind: str,
+    options: list[NewValue],
+    error: str,
+) -> None:
+    reply = run_for(note, "other").ask_question("Which?", "note", [], kind, options)
+
+    assert reply.startswith("Error:") and error in reply
+    assert load_questions(store) == []
+
+
+def test_conflict_with_a_rejected_fact_and_an_empty_question_are_refused(
+    run_for: RunFor, note: SourceDocument, store: InMemoryStore, stored: dict[str, Fact]
+) -> None:
+    put_fact(store, stored["fact_exp01b1"].model_copy(update={"status": "rejected"}))
+    run = run_for(note, "other")
+    option = NewValue(fact_id="fact_exp01b1", text="40 students", quote="about 40")
+
+    assert "rejected" in run.ask_question("Which?", "note", [], "conflict", [option])
+    assert run.ask_question("  ", "note", []).startswith("Error:")
+    assert load_questions(store) == []
+
+
+# --- never re-ask, no second copy ---
+
+
+@pytest.mark.parametrize("decided", ["open", "answered", "dismissed"])
+def test_the_same_conflict_is_asked_once_whatever_its_status(
+    run_for: RunFor,
+    note: SourceDocument,
+    store: InMemoryStore,
+    stored: dict[str, Fact],
+    decided: str,
+) -> None:
+    _ta(run_for(note, "other"))
+    [first] = load_questions(store)
+    if decided != "open":
+        update = {"status": decided, "answered_at": utc_now()}
+        if decided == "answered":
+            update |= {"answer": "keep", "chosen_option": 0}
+        put_question(store, first.model_copy(update=update))
+
+    reply = _ta(run_for(note, "other"))
+
+    assert reply == f"Already asked ({first.id}, {decided}); nothing stored."
+    assert len(load_questions(store)) == 1
+
+
+def test_a_third_value_is_a_new_question(
+    run_for: RunFor, note: SourceDocument, store: InMemoryStore, stored: dict[str, Fact]
+) -> None:
+    _ta(run_for(note, "other"))
+    _ta(run_for(note, "other"), dates="Oct 2025 - Present")
+
+    assert len(load_questions(store)) == 2
+
+
+def test_the_same_agent_question_is_asked_once(
+    run_for: RunFor, note: SourceDocument, store: InMemoryStore, stored: dict[str, Fact]
+) -> None:
+    first = run_for(note, "other").ask_question("Was it a team project?", "note", ["fact_proj02"])
+    again = run_for(note, "other").ask_question("Was it a team project", "", ["fact_proj02"])
+
+    assert again == f"Already asked ({first}, open); nothing stored."
+
+
+def test_a_value_in_an_open_question_is_not_proposed_too(
+    run_for: RunFor, cv_tex: SourceDocument, store: InMemoryStore, stored: dict[str, Fact]
+) -> None:
+    run = run_for(cv_tex)
+    question_id = run.ask_question(
+        "Kotlin or Kotlin?",
+        "test",
+        [],
+        "conflict",
+        [NewValue(fact_id="fact_skill_kotlin", text="Kotlin", quote="Kotlin")],
+    )
+    bullet_text = "Conducted lab sessions"
+    run.ask_question(
+        "Which wording?",
+        "test",
+        [],
+        "conflict",
+        [NewValue(fact_id="fact_exp01b1", text=bullet_text, quote=bullet_text)],
+    )
+
+    refused = f"already in question {question_id}"
+    assert refused in run.propose_fact("skill", "Kotlin", quote="Kotlin")
+    skills = run.propose_skills(
+        "Languages",
+        "Python, C/C++, Java, Kotlin, JavaScript",
+        [SkillItem(text="Kotlin"), SkillItem(text="Java")],
+    )
+    assert refused in skills and "fact_skill_java" in skills
+    entry = run.propose_entry(
+        "experience",
+        TA,
+        quote=TA,
+        bullets=[Bullet(text=bullet_text, quote=bullet_text)],
+        existing_fact_id="fact_exp01",
+    )
+    assert "bullet 1 refused: Error: already in question" in entry
+    assert _facts(store).keys() == stored.keys()

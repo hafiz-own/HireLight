@@ -42,8 +42,9 @@ How to work (the document's full text is in the first message):
 3. Propose with propose_entry, propose_skills and propose_fact. Every fact needs a quote
    copied exactly from the document. Write only what the document says: no new numbers,
    names, dates or skills. Send independent calls in the same turn.
-4. If something is genuinely unclear, or contradicts a stored fact, call ask_question.
-   Never resolve a conflict yourself.
+4. If the document repeats or contradicts stored facts, load the conflict-check skill.
+   Ask with ask_question; never resolve a conflict yourself or propose a value you asked
+   about.
 5. Record parts you skip with ignore_item.
 6. When everything is recorded, reply with one short summary line.
 

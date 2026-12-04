@@ -6,13 +6,14 @@ model can act on, and stores nothing. No tool can confirm or reject a fact.
 """
 
 from collections.abc import Iterable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any, Literal, get_args
 
 from langchain.tools import ToolRuntime, tool
 from langgraph.store.base import BaseStore
 from pydantic import BaseModel, Field
 
+from rizzume.components.vault import conflicts
 from rizzume.components.vault.memory import (
     check_note,
     list_rules,
@@ -35,13 +36,22 @@ from rizzume.contracts import (
     FactKind,
     IgnoredItem,
     MemorySuggestion,
+    QuestionOption,
     SourceDocument,
     VaultQuestion,
     utc_now,
 )
-from rizzume.storage import get_contact, load_facts, put_contact, put_fact, put_question
+from rizzume.storage import (
+    get_contact,
+    load_facts,
+    load_questions,
+    put_contact,
+    put_fact,
+    put_question,
+)
 
 DocumentType = Literal["cv", "other"]
+QuestionKind = Literal["conflict", "ambiguity"]
 EntryKind = Literal["education", "experience", "project"]
 FACT_KINDS: tuple[str, ...] = get_args(FactKind)
 ENTRY_KINDS: tuple[str, ...] = get_args(EntryKind)
@@ -63,6 +73,28 @@ class SkillItem(BaseModel):
     )
 
 
+class NewValue(BaseModel):
+    """What the document says instead of a stored fact: one option of a conflict."""
+
+    # No field descriptions: the names and the tool docstring say it, and every schema
+    # token is resent on each turn (D45).
+    fact_id: str
+    text: str
+    quote: str
+    details: dict[str, str] | None = None
+
+
+@dataclass
+class Conflict:
+    """A new entry that repeats a stored one with a different detail: a question, not a fact."""
+
+    stored: Fact  # the stored entry; the new entry's bullets go under it
+    reply: str
+
+
+Recorded = tuple[Fact, bool] | Conflict | str
+
+
 @dataclass
 class VaultRun:
     """One agent run over one document: what it reads, where it writes, what it did."""
@@ -72,6 +104,9 @@ class VaultRun:
     result: DocumentResult
     user_id: str = "default"
     document_type: DocumentType | None = None
+    # New values offered in this run's open questions, text -> question id (V-003): the
+    # agent may not also propose them, so review never shows two versions.
+    option_texts: dict[str, str] = field(default_factory=dict)
 
     @classmethod
     def start(
@@ -125,8 +160,7 @@ class VaultRun:
         existing_fact_id: str | None = None,
     ) -> str:
         """Store a proposed fact, or add evidence to the same stored one; reply with its id."""
-        recorded = self._record(kind, text, quote, details, part_of, proven_by, existing_fact_id)
-        return recorded if isinstance(recorded, str) else _reply(*recorded)
+        return _line(self._record(kind, text, quote, details, part_of, proven_by, existing_fact_id))
 
     def propose_entry(
         self,
@@ -143,14 +177,13 @@ class VaultRun:
         header = self._record(kind, text, quote, details, existing_fact_id=existing_fact_id)
         if isinstance(header, str):
             return header
-        entry = header[0]
-        lines = [_reply(*header)]
+        # A conflicting header is not stored; its bullets go under the stored entry (D46).
+        entry = header.stored if isinstance(header, Conflict) else header[0]
+        lines = [_line(header)]
         for number, bullet in enumerate(bullets or [], start=1):
             recorded = self._record(kind, bullet.text, bullet.quote, part_of=entry.id)
-            if isinstance(recorded, str):
-                lines.append(f"bullet {number} refused: {recorded}")
-            else:
-                lines.append(_reply(*recorded))
+            prefix = f"bullet {number} refused: " if isinstance(recorded, str) else ""
+            lines.append(prefix + _line(recorded))
         return "\n".join(lines)
 
     def propose_skills(self, category: str, quote: str, items: list[SkillItem]) -> str:
@@ -168,11 +201,8 @@ class VaultRun:
             recorded = self._record(
                 "skill", item.text, quote, {"category": category}, proven_by=item.proven_by
             )
-            lines.append(
-                f'"{item.text}" refused: {recorded}'
-                if isinstance(recorded, str)
-                else _reply(*recorded)
-            )
+            prefix = f'"{item.text}" refused: ' if isinstance(recorded, str) else ""
+            lines.append(prefix + _line(recorded))
         return "\n".join(lines) or "Error: no items given."
 
     def _record(
@@ -184,10 +214,12 @@ class VaultRun:
         part_of: str | None = None,
         proven_by: list[str] | None = None,
         existing_fact_id: str | None = None,
-    ) -> tuple[Fact, bool] | str:
+    ) -> Recorded:
         """The one write path: check, then add evidence to the same fact or store a new one.
 
-        Returns `(fact, evidence_added)`, or an `Error: ...` string when nothing was stored.
+        Returns `(fact, evidence_added)`; a `Conflict` when a new entry repeats a stored one
+        with a different detail (a question is filed instead); or an `Error: ...` string
+        when nothing was stored.
         """
         if self.document_type is None:
             return "Error: classify the document first with classify_document."
@@ -199,6 +231,13 @@ class VaultRun:
         if evidence is None:
             return "Error: quote not found in the document; copy the exact words."
         facts = self._all_facts()
+        if kind in ENTRY_KINDS and part_of is None:
+            conflict = self._guard(kind, text, details or {}, evidence, facts, existing_fact_id)
+            if conflict is not None:
+                return conflict
+        asked = next((q for t, q in self.option_texts.items() if same_text(t, text)), None)
+        if asked is not None:
+            return f"Error: already in question {asked}; the user will choose."
         if existing_fact_id is not None:
             return self._add_evidence(facts, existing_fact_id, evidence)
         unknown = [i for i in [part_of, *(proven_by or [])] if i is not None and i not in facts]
@@ -246,19 +285,133 @@ class VaultRun:
         ]
         return "\n".join(lines) or "No facts found."
 
-    def ask_question(self, question: str, context: str, related_fact_ids: list[str]) -> str:
-        """Store an open question for the user; return its id."""
+    def _guard(
+        self,
+        kind: str,
+        text: str,
+        details: dict[str, Any],
+        evidence: Evidence,
+        facts: dict[str, Fact],
+        existing_fact_id: str | None,
+    ) -> Conflict | None:
+        """File a question per differing detail when this entry repeats a stored one (D47)."""
+        details = {key: str(value) for key, value in details.items()}
+        if existing_fact_id is not None:
+            stored = facts.get(existing_fact_id)
+            if (
+                stored is None
+                or stored.kind != kind
+                or stored.part_of
+                or stored.status == "rejected"
+            ):
+                return None  # the evidence path reports a bad id as before
+        else:
+            stored = conflicts.same_entry(kind, text, details, facts.values())
+        if stored is None:
+            return None
+        lines = []
+        for name, old, new in conflicts.differing(kind, stored.details, details):
+            question = VaultQuestion(
+                kind="conflict",
+                question=f'The {name} differ: stored "{old}", {self.document.name} says "{new}". '
+                "Which is right?",
+                context=f"{self.document.name}, {evidence.location or 'text'}: {evidence.quote}",
+                related_fact_ids=[stored.id],
+                field=name,
+                options=[
+                    conflicts.keep_option(stored),
+                    self._option(text, {**stored.details, name: new}, stored.id, evidence),
+                ],
+                source_document_id=self.document.id,
+            )
+            filed, new_question = self._file_question(question)
+            lines.append(
+                f'Conflict: {stored.id} has {name} "{old}", the document says "{new}". '
+                f"Question {filed.id} filed for the user; bullets go under {stored.id}."
+                if new_question
+                else _already(filed)
+            )
+        return Conflict(stored, "\n".join(lines)) if lines else None
+
+    def _option(
+        self, text: str, details: dict[str, str], fact_id: str, evidence: Evidence
+    ) -> QuestionOption:
+        """An option with what this document says, labelled with where it says it."""
+        where = f", {evidence.location}" if evidence.location else ""
+        return QuestionOption(
+            label=f"{text.strip()} ({self.document.name}{where})",
+            fact_id=fact_id,
+            text=text.strip(),
+            details=details,
+            evidence=evidence,
+        )
+
+    def _file_question(self, question: VaultQuestion) -> tuple[VaultQuestion, bool]:
+        """Store `question` unless it repeats a stored one; `(question, stored now)`."""
+        known = conflicts.repeat_of(question, load_questions(self.store, self.user_id))
+        filed = known or question
+        if known is None:
+            put_question(self.store, question, self.user_id)
+            self.result.questions.append(question.id)
+        if filed.status == "open":
+            for option in filed.options[1:]:
+                self.option_texts[option.text] = filed.id
+        return filed, known is None
+
+    def ask_question(
+        self,
+        question: str,
+        context: str,
+        related_fact_ids: list[str],
+        kind: str = "ambiguity",
+        options: list[NewValue] | None = None,
+    ) -> str:
+        """Store an open question for the user; return its id. A conflict needs options."""
         if not question.strip():
             return "Error: question is empty."
-        stored = VaultQuestion(
-            question=question.strip(),
-            context=context,
-            related_fact_ids=related_fact_ids,
-            source_document_id=self.document.id,
+        if kind not in get_args(QuestionKind):
+            return "Error: kind must be 'conflict' or 'ambiguity'."
+        if kind == "ambiguity" and options:
+            return "Error: only a conflict has options."
+        built: list[QuestionOption] = []
+        related = list(related_fact_ids)
+        if kind == "conflict":
+            built_or_error = self._conflict_options(options or [])
+            if isinstance(built_or_error, str):
+                return built_or_error
+            built = built_or_error
+            related += [built[0].fact_id] if built[0].fact_id not in related else []
+        filed, new_question = self._file_question(
+            VaultQuestion(
+                kind=kind,  # type: ignore[arg-type]
+                question=question.strip(),
+                context=context,
+                related_fact_ids=related,
+                options=built,
+                source_document_id=self.document.id,
+            )
         )
-        put_question(self.store, stored, self.user_id)
-        self.result.questions.append(stored.id)
-        return stored.id
+        return filed.id if new_question else _already(filed)
+
+    def _conflict_options(self, options: list[NewValue]) -> list[QuestionOption] | str:
+        """Option 0 keeps the stored fact; one option per new value, each quote checked."""
+        if not options:
+            return "Error: a conflict needs options: what the document says instead."
+        if len({option.fact_id for option in options}) != 1:
+            return "Error: every option must name the same stored fact."
+        stored = self._all_facts().get(options[0].fact_id)
+        if stored is None or stored.status == "rejected":
+            return f"Error: unknown or rejected fact id {options[0].fact_id}."
+        built = [conflicts.keep_option(stored)]
+        for option in options:
+            if not option.text.strip():
+                return "Error: an option's text is empty."
+            evidence = self._evidence(option.quote)
+            if evidence is None:
+                return "Error: an option's quote is not in the document; copy the exact words."
+            details = stored.details if option.details is None else option.details
+            built.append(self._option(option.text, dict(details), stored.id, evidence))
+        return built
 
     def suggest_memory(self, note: str, reason: str) -> str:
         """Store a pending rule suggestion for the user; never writes the rules itself."""
@@ -334,6 +487,19 @@ class VaultRun:
             f"links.{key}" for key, url in contact.links.items() if bare_link(url) not in text
         ]
         return missing
+
+
+def _line(recorded: Recorded) -> str:
+    """The reply for one `_record` outcome."""
+    if isinstance(recorded, str):
+        return recorded
+    if isinstance(recorded, Conflict):
+        return recorded.reply
+    return _reply(*recorded)
+
+
+def _already(question: VaultQuestion) -> str:
+    return f"Already asked ({question.id}, {question.status}); nothing stored."
 
 
 def _reply(fact: Fact, evidence_added: bool) -> str:
@@ -482,20 +648,26 @@ def ask_question(
     question: str,
     context: str,
     runtime: ToolRuntime[VaultRun],
+    kind: QuestionKind = "ambiguity",
     related_fact_ids: list[str] | None = None,
+    options: list[NewValue] | None = None,
 ) -> str:
-    """Ask the user something the document leaves genuinely unclear, or about a conflict.
+    """Ask the user about a conflict with a stored fact, or something genuinely unclear.
 
-    Use it rarely: a role with no dates, a team project with no stated part, or a
-    statement that contradicts a stored fact. Never change a stored fact to resolve a
-    conflict yourself.
+    Use it rarely. For a conflict, give what the document says as options and do not
+    also propose it; the user picks. Never change a stored fact yourself.
 
     Args:
         question: The question, short and specific.
         context: What in the document raised it.
+        kind: "conflict" (contradicts a stored fact) or "ambiguity" (unclear, no options).
         related_fact_ids: Ids of the facts it concerns.
+        options: For a conflict: the stored fact's id, the document's version as text,
+            its exact quote, and its details.
     """
-    return runtime.context.ask_question(question, context, related_fact_ids or [])
+    return runtime.context.ask_question(
+        question, context, related_fact_ids or [], kind, options or []
+    )
 
 
 @tool
