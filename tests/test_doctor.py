@@ -1,0 +1,218 @@
+"""Tests for `rizzume doctor`, with HTTP, PATH lookups and subprocesses faked."""
+
+import json
+import subprocess
+from collections.abc import Callable
+from pathlib import Path
+from urllib.error import URLError
+
+import pytest
+from typer.testing import CliRunner
+
+from rizzume import doctor
+from rizzume.cli import build_app
+
+runner = CliRunner()
+API_KEY = "sk-very-distinctive-test-key-123"
+TAGS = {"models": [{"name": "nomic-embed-text:latest"}]}
+
+
+class FakeResponse:
+    """Just enough of `http.client.HTTPResponse` for `doctor._get`."""
+
+    def __init__(self, status: int, body: bytes) -> None:
+        self.status, self._body = status, body
+
+    def __enter__(self) -> FakeResponse:
+        return self
+
+    def __exit__(self, *exc: object) -> None:
+        return None
+
+    def read(self) -> bytes:
+        return self._body
+
+
+@pytest.fixture
+def services(isolated: Path, monkeypatch: pytest.MonkeyPatch) -> dict[str, object]:
+    """A healthy machine; tests change entries to break one service.
+
+    Keys: `omniroute` and `ollama` (a body dict, an HTTP status int, or `None` for
+    unreachable) and `binaries` (names found on PATH).
+    """
+    monkeypatch.setenv("LLM_MODEL", "base-model")
+    monkeypatch.setenv("LLM_API_KEY", API_KEY)
+    state: dict[str, object] = {
+        "omniroute": {"data": []},
+        "ollama": TAGS,
+        "binaries": {"uv", "tectonic", "pdflatex"},
+    }
+
+    def fake_urlopen(request, timeout: float) -> FakeResponse:
+        answer = state["ollama" if request.full_url.endswith("/api/tags") else "omniroute"]
+        if answer is None:
+            raise URLError("connection refused")
+        if isinstance(answer, int):
+            return FakeResponse(answer, b"")
+        return FakeResponse(200, json.dumps(answer).encode())
+
+    def fake_which(name: str) -> str | None:
+        return f"/usr/bin/{name}" if name in state["binaries"] else None
+
+    def fake_run(args: list[str], **kwargs: object) -> subprocess.CompletedProcess[str]:
+        return subprocess.CompletedProcess(args, 0, stdout=f"{args[0]} 1.0\n", stderr="")
+
+    monkeypatch.setattr(doctor, "urlopen", fake_urlopen)
+    monkeypatch.setattr(doctor.shutil, "which", fake_which)
+    monkeypatch.setattr(doctor.subprocess, "run", fake_run)
+    return state
+
+
+def _run() -> tuple[int, list[str]]:
+    result = runner.invoke(build_app(), ["doctor"])
+    return result.exit_code, result.output.strip().splitlines()
+
+
+def _line(lines: list[str], name: str) -> str:
+    return next(line for line in lines if f" {name}:" in line)
+
+
+def test_all_checks_ok(services: dict[str, object]) -> None:
+    code, lines = _run()
+
+    assert code == 0
+    assert len(lines) == 7
+    names = ["Python", "uv", ".env keys", "OmniRoute", "Ollama", "TeX engine", "Data folder"]
+    assert [line.split("]", 1)[1].split(":")[0].strip() for line in lines] == names
+    assert all(line.startswith("[ok]") for line in lines)
+
+
+def test_omniroute_unreachable_fails(services: dict[str, object]) -> None:
+    services["omniroute"] = None
+
+    code, lines = _run()
+
+    assert code == 1
+    assert _line(lines, "OmniRoute").startswith("[fail]")
+    assert "fix:" in _line(lines, "OmniRoute")
+
+
+def test_omniroute_http_error_fails(services: dict[str, object]) -> None:
+    services["omniroute"] = 401
+
+    code, lines = _run()
+
+    assert code == 1
+    assert "HTTP 401" in _line(lines, "OmniRoute")
+
+
+def test_ollama_down_warns(services: dict[str, object]) -> None:
+    services["ollama"] = None
+
+    code, lines = _run()
+
+    assert code == 0
+    assert _line(lines, "Ollama").startswith("[warn]")
+
+
+def test_ollama_model_missing_warns(services: dict[str, object]) -> None:
+    services["ollama"] = {"models": [{"name": "llama3:latest"}]}
+
+    code, lines = _run()
+
+    assert code == 0
+    assert "ollama pull nomic-embed-text" in _line(lines, "Ollama")
+
+
+@pytest.mark.parametrize("name", ["nomic-embed-text", "nomic-embed-text:latest"])
+def test_ollama_accepts_latest_tag(name: str, services: dict[str, object]) -> None:
+    services["ollama"] = {"models": [{"name": name}]}
+
+    _, lines = _run()
+
+    assert _line(lines, "Ollama").startswith("[ok]")
+
+
+def test_tex_missing_warns(services: dict[str, object]) -> None:
+    services["binaries"] = {"uv"}
+
+    code, lines = _run()
+
+    assert code == 0
+    assert _line(lines, "TeX engine").startswith("[warn]")
+    assert "tectonic not found" in _line(lines, "TeX engine")
+
+
+def test_texlive_checks_pdflatex(isolated: Path, services: dict[str, object]) -> None:
+    (isolated / "rizzume.toml").write_text('[tex]\nengine = "texlive"\n')
+    services["binaries"] = {"uv", "tectonic"}
+
+    _, lines = _run()
+
+    assert "pdflatex not found" in _line(lines, "TeX engine")
+
+
+def test_missing_env_keys(services: dict[str, object], monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("LLM_MODEL")
+    monkeypatch.delenv("LLM_API_KEY")
+
+    code, lines = _run()
+
+    assert code == 1
+    env_line = _line(lines, ".env keys")
+    assert env_line.startswith("[fail]")
+    assert "LLM_API_KEY" in env_line and "LLM_MODEL" in env_line
+    assert "skipped" in _line(lines, "OmniRoute")
+
+
+def test_data_dir_not_writable_fails(
+    isolated: Path, services: dict[str, object], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    blocker = isolated / "a_file"
+    blocker.write_text("")
+    monkeypatch.setenv("RIZZUME_DATA_DIR", str(blocker / "data"))
+
+    code, lines = _run()
+
+    assert code == 1
+    assert _line(lines, "Data folder").startswith("[fail]")
+
+
+def test_python_too_old_fails() -> None:
+    assert doctor.check_python((3, 13, 1)).status == "fail"
+    assert doctor.check_python((3, 14, 0)).status == "ok"
+
+
+@pytest.mark.parametrize("break_it", [lambda s: None, lambda s: s.update(omniroute=None)])
+def test_api_key_never_printed(
+    break_it: Callable[[dict[str, object]], None], services: dict[str, object]
+) -> None:
+    break_it(services)
+
+    result = runner.invoke(build_app(), ["doctor"])
+
+    assert API_KEY not in result.output
+
+
+def test_invalid_toml_reported_not_blocking(isolated: Path, services: dict[str, object]) -> None:
+    (isolated / "rizzume.toml").write_text('[tex]\nengine = "miktex"\n')
+
+    code, lines = _run()
+
+    assert code == 1
+    assert len(lines) == 7
+    assert _line(lines, "TeX engine").startswith("[fail]")
+    assert "rizzume.toml invalid" in _line(lines, "TeX engine")
+
+
+def test_invalid_env_value_reported(
+    services: dict[str, object], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("LLM_TIMEOUT", "abc")
+
+    code, lines = _run()
+
+    assert code == 1
+    assert len(lines) == 7
+    assert "invalid LLM_TIMEOUT" in _line(lines, ".env keys")
+    assert _line(lines, "Ollama").startswith("[warn]")

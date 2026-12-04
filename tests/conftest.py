@@ -1,9 +1,14 @@
 """Shared test fixtures."""
 
-from collections.abc import Callable
+import importlib
+import logging
+import sys
+from collections.abc import Callable, Iterator
+from pathlib import Path
 
 import pytest
 
+import rizzume.components
 from rizzume.config import LLMSettings
 
 _MODEL_ENV_VARS = (
@@ -37,3 +42,95 @@ def llm_settings(monkeypatch: pytest.MonkeyPatch) -> Callable[..., LLMSettings]:
         return LLMSettings(_env_file=None, **overrides)
 
     return make
+
+
+@pytest.fixture
+def isolated(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """Run in an empty `tmp_path`: no `.env`, no `rizzume.toml`, no real `data/` or home.
+
+    `RIZZUME_CONFIG` points at `tmp_path / "rizzume.toml"` (absent until a test writes it).
+    """
+    monkeypatch.chdir(tmp_path)
+    for name in (*_MODEL_ENV_VARS, "RIZZUME_DATA_DIR"):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setenv("RIZZUME_CONFIG", str(tmp_path / "rizzume.toml"))
+    home = tmp_path / "home"
+    home.mkdir()
+    monkeypatch.setenv("HOME", str(home))
+    return tmp_path
+
+
+_MANIFEST_TEMPLATE = """\
+import typer
+
+from rizzume.registry import ComponentManifest
+
+MANIFEST = ComponentManifest(
+    name="{name}",
+    description="The {name} test component.",
+    version="0.1.0",
+    cli="{cli}",
+)
+"""
+
+_CLI_TEMPLATE = """\
+import typer
+
+app = typer.Typer()
+
+
+@app.command()
+def hello() -> None:
+    typer.echo("hello from {name}")
+"""
+
+
+@pytest.fixture
+def make_component(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> Iterator[Callable[..., Path]]:
+    """Return a factory that adds a component under `rizzume.components` from a temp folder.
+
+    `make(name)` writes only `<name>/__init__.py` and `<name>/manifest.py`, with the Typer app
+    inside the manifest. `separate_cli=True` puts the app in its own `cli.py`; `manifest_src`
+    replaces the manifest entirely. No file under `src/` is touched.
+    """
+    packages = tmp_path / "components"
+    packages.mkdir()
+    monkeypatch.setattr(
+        rizzume.components, "__path__", [*rizzume.components.__path__, str(packages)]
+    )
+    prefixes: list[str] = []
+
+    def make(name: str, *, manifest_src: str | None = None, separate_cli: bool = False) -> Path:
+        folder = packages / name
+        folder.mkdir()
+        (folder / "__init__.py").write_text("")
+        cli_module = f"rizzume.components.{name}.{'cli' if separate_cli else 'manifest'}"
+        cli_src = _CLI_TEMPLATE.format(name=name)
+        if manifest_src is None:
+            manifest_src = _MANIFEST_TEMPLATE.format(name=name, cli=f"{cli_module}:app")
+            if separate_cli:
+                (folder / "cli.py").write_text(cli_src)
+            else:
+                manifest_src += "\n" + cli_src.removeprefix("import typer\n")
+        (folder / "manifest.py").write_text(manifest_src)
+        prefixes.append(f"rizzume.components.{name}")
+        importlib.invalidate_caches()
+        return folder
+
+    yield make
+    # Forget the temp modules so the next test can reuse the same component name.
+    for module in list(sys.modules):
+        if any(module == p or module.startswith(p + ".") for p in prefixes):
+            del sys.modules[module]
+
+
+@pytest.fixture(autouse=True)
+def restore_logging() -> Iterator[None]:
+    """Undo `setup_logging()` (run by every CLI invocation) so tests do not leak handlers."""
+    root = logging.getLogger()
+    handlers, level = root.handlers[:], root.level
+    yield
+    root.handlers[:] = handlers
+    root.setLevel(level)

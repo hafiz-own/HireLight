@@ -1,17 +1,95 @@
 """Root command line interface: `uv run rizzume ...`.
 
-Components register their own subcommands here in later specs (F-005).
+Built-in commands live here; each enabled component adds its own command group through its
+manifest (`rizzume.registry`). A component's CLI module is imported only when its command
+runs, so `--help` stays fast and a broken component cannot break it.
 """
 
 from importlib.metadata import version
-from typing import Annotated
+from typing import Annotated, Any
 
 import typer
+import typer.main
+from typer.core import TyperCommand, TyperGroup
 
-app = typer.Typer(
-    no_args_is_help=True,
-    help="Rizzume: personal AI job-hunting copilot.",
-)
+from rizzume.config import AppSettings, ConfigError, StorageSettings
+from rizzume.doctor import format_result, run_checks
+from rizzume.log import setup_logging
+from rizzume.privacy import delete_contents, unsafe_reason
+from rizzume.registry import ComponentManifest, EntryPointError, discover, load_entry
+
+CONFIRM_PHRASE = "delete my data"
+
+
+class ComponentGroup(TyperGroup):
+    """Root group that adds one lazily loaded subcommand group per enabled component."""
+
+    def _components(self, ctx: Any) -> tuple[dict[str, ComponentManifest], set[str]]:
+        """Return (enabled manifests by name, disabled names), read once per invocation.
+
+        `rizzume.toml` is read on every invocation, so a toggle needs no code change.
+        """
+        if "rizzume.components" not in ctx.meta:
+            try:
+                settings = AppSettings.load()
+            except ConfigError as error:
+                typer.echo(f"Invalid config: {error}", err=True)
+                raise typer.Exit(1) from error
+            enabled, disabled = {}, set()
+            for manifest in discover():
+                component = settings.components.get(manifest.name)
+                if component is None or component.enabled:
+                    enabled[manifest.name] = manifest
+                else:
+                    disabled.add(manifest.name)
+            ctx.meta["rizzume.components"] = (enabled, disabled)
+        return ctx.meta["rizzume.components"]
+
+    def list_commands(self, ctx: Any) -> list[str]:
+        """Built-in commands, then enabled components."""
+        return [*super().list_commands(ctx), *sorted(self._components(ctx)[0])]
+
+    def get_command(self, ctx: Any, cmd_name: str) -> Any:
+        """For help listings: a placeholder carrying the manifest description."""
+        if cmd_name in self.commands:
+            return super().get_command(ctx, cmd_name)
+        enabled, _ = self._components(ctx)
+        if cmd_name in enabled:
+            return TyperCommand(cmd_name, help=enabled[cmd_name].description)
+        return super().get_command(ctx, cmd_name)
+
+    def resolve_command(self, ctx: Any, args: list[str]) -> tuple[str | None, Any, list[str]]:
+        """When a component command actually runs, import and return its real group."""
+        name = args[0] if args else None
+        # Built-ins never read the config (here or in `get_command`), so `doctor` and
+        # `delete-my-data` still work, and can report the problem, when rizzume.toml is broken.
+        if name is None or name in self.commands:
+            return super().resolve_command(ctx, args)
+        enabled, disabled = self._components(ctx)
+        if name in enabled:
+            return name, _load_component_group(enabled[name]), args[1:]
+        if name in disabled:
+            typer.echo(
+                f"Component '{name}' is disabled in rizzume.toml. "
+                f"Set enabled = true under [components.{name}] to use it.",
+                err=True,
+            )
+            raise typer.Exit(2)
+        return super().resolve_command(ctx, args)
+
+
+def _load_component_group(manifest: ComponentManifest) -> Any:
+    """Import a component's Typer app and turn it into a command group named after it."""
+    try:
+        component_app = load_entry(manifest.cli)
+    except EntryPointError as error:
+        typer.echo(f"Component '{manifest.name}': {error}", err=True)
+        raise typer.Exit(1) from error
+    # Wrapping through `add_typer` keeps a one-command app a group (`rizzume x hello`);
+    # converting it directly would collapse it into a single command.
+    wrapper = typer.Typer()
+    wrapper.add_typer(component_app, name=manifest.name, help=manifest.description)
+    return typer.main.get_command(wrapper).commands[manifest.name]
 
 
 def _print_version(value: bool) -> None:
@@ -21,7 +99,6 @@ def _print_version(value: bool) -> None:
         raise typer.Exit()
 
 
-@app.callback()
 def main(
     show_version: Annotated[
         bool,
@@ -34,3 +111,53 @@ def main(
     ] = False,
 ) -> None:
     """Rizzume: personal AI job-hunting copilot."""
+    setup_logging()
+
+
+def doctor() -> None:
+    """Check the environment: Python, uv, .env keys, OmniRoute, Ollama, TeX, data folder."""
+    results = run_checks()
+    for result in results:
+        typer.echo(format_result(result))
+    if any(result.status == "fail" for result in results):
+        raise typer.Exit(1)
+
+
+def delete_my_data(
+    yes: Annotated[bool, typer.Option("--yes", help="Skip the confirmation prompt.")] = False,
+) -> None:
+    """Delete everything in the data folder (RIZZUME_DATA_DIR), after confirmation."""
+    path = StorageSettings().rizzume_data_dir
+    if reason := unsafe_reason(path):
+        typer.echo(f"Refusing to delete {path}: {reason}.", err=True)
+        raise typer.Exit(1)
+    entries = sorted(path.iterdir()) if path.is_dir() else []
+    if not entries:
+        typer.echo(f"Nothing to delete in {path}.")
+        return
+    typer.echo(f"This deletes everything in {path.resolve()}:")
+    for entry in entries:
+        typer.echo(f"  {entry.name}{'/' if entry.is_dir() and not entry.is_symlink() else ''}")
+    if not yes and typer.prompt(f"Type '{CONFIRM_PHRASE}' to confirm") != CONFIRM_PHRASE:
+        typer.echo("Cancelled. Nothing was deleted.")
+        raise typer.Exit(1)
+    deleted = delete_contents(path)
+    typer.echo(f"Deleted {len(deleted)} item(s) from {path}.")
+    typer.echo("Note: LangSmith traces are not deleted; remove them in LangSmith.")
+    typer.echo("Note: .env, rizzume.toml and the committed fixtures/ are not touched.")
+
+
+def build_app() -> typer.Typer:
+    """Build the root CLI app with the built-in commands and the component groups."""
+    root = typer.Typer(
+        cls=ComponentGroup,
+        no_args_is_help=True,
+        help="Rizzume: personal AI job-hunting copilot.",
+    )
+    root.callback()(main)
+    root.command()(doctor)
+    root.command("delete-my-data")(delete_my_data)
+    return root
+
+
+app = build_app()

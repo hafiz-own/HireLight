@@ -1,0 +1,7 @@
+# Rizzume product settings (committed; no secrets, those live in .env).
+# Switch a component off with:
+#   [components.<name>]
+#   enabled = false
+
+[tex]
+engine = "tectonic"  # or "texlive"

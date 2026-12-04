@@ -1,11 +1,12 @@
 """Tests for settings loading."""
 
 from collections.abc import Callable
+from pathlib import Path
 
 import pytest
 from pydantic import ValidationError
 
-from rizzume.config import LLMSettings
+from rizzume.config import AppSettings, ConfigError, LLMSettings
 
 
 def test_reads_values_from_environment(
@@ -39,3 +40,50 @@ def test_api_key_hidden_in_repr(llm_settings: Callable[..., LLMSettings]) -> Non
 
     assert key not in repr(settings)
     assert key not in str(settings)
+
+
+def test_app_settings_defaults_when_file_missing(tmp_path: Path) -> None:
+    settings = AppSettings.load(tmp_path / "missing.toml")
+
+    assert settings.components == {}
+    assert settings.tex.engine == "tectonic"
+
+
+def test_app_settings_reads_toml(tmp_path: Path) -> None:
+    path = tmp_path / "rizzume.toml"
+    path.write_text('[components.tailor]\nenabled = false\n\n[tex]\nengine = "texlive"\n')
+
+    settings = AppSettings.load(path)
+
+    assert settings.components["tailor"].enabled is False
+    assert settings.tex.engine == "texlive"
+
+
+def test_bad_engine_raises_config_error(tmp_path: Path) -> None:
+    path = tmp_path / "rizzume.toml"
+    path.write_text('[tex]\nengine = "miktex"\n')
+
+    with pytest.raises(ConfigError, match=r"rizzume\.toml.*tex\.engine"):
+        AppSettings.load(path)
+
+
+def test_bad_toml_syntax_raises_config_error(tmp_path: Path) -> None:
+    path = tmp_path / "rizzume.toml"
+    path.write_text("[tex\n")
+
+    with pytest.raises(ConfigError, match=r"rizzume\.toml"):
+        AppSettings.load(path)
+
+
+def test_rizzume_config_env_picks_file(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    path = tmp_path / "other.toml"
+    path.write_text('[tex]\nengine = "texlive"\n')
+    monkeypatch.setenv("RIZZUME_CONFIG", str(path))
+
+    assert AppSettings.load().tex.engine == "texlive"
+
+
+def test_app_settings_ignore_env(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("TEX", '{"engine": "texlive"}')
+
+    assert AppSettings.load(tmp_path / "missing.toml").tex.engine == "tectonic"
