@@ -6,11 +6,13 @@ model can act on, and stores nothing. No tool can confirm or reject a fact.
 """
 
 import re
+from collections.abc import Iterable
 from dataclasses import dataclass
 from typing import Any, Literal, get_args
 
 from langchain.tools import ToolRuntime, tool
 from langgraph.store.base import BaseStore
+from pydantic import BaseModel, Field
 
 from rizzume.components.vault.text import bare_link, digits, find_quote, location, normalise
 from rizzume.contracts import (
@@ -27,7 +29,25 @@ from rizzume.contracts import (
 from rizzume.storage import get_contact, load_facts, put_contact, put_fact, put_question
 
 DocumentType = Literal["cv", "other"]
+EntryKind = Literal["education", "experience", "project"]
 FACT_KINDS: tuple[str, ...] = get_args(FactKind)
+ENTRY_KINDS: tuple[str, ...] = get_args(EntryKind)
+
+
+class Bullet(BaseModel):
+    """One bullet of an entry, as `propose_entry` takes it."""
+
+    text: str = Field(description="The bullet in the document's wording, as plain text.")
+    quote: str = Field(description="Exact words of the bullet copied from the document.")
+
+
+class SkillItem(BaseModel):
+    """One item of a skills line, as `propose_skills` takes it."""
+
+    text: str = Field(description="One item of the line, exactly as listed.")
+    proven_by: list[str] = Field(
+        default=[], description="Ids of entries whose tech or bullets name it."
+    )
 
 
 # Spacing and punctuation that layout changes between formats; `+`, `#` and `/` are kept,
@@ -101,7 +121,71 @@ class VaultRun:
         proven_by: list[str] | None = None,
         existing_fact_id: str | None = None,
     ) -> str:
-        """Store a proposed fact, or add evidence to an existing one; reply with its id."""
+        """Store a proposed fact, or add evidence to the same stored one; reply with its id."""
+        recorded = self._record(kind, text, quote, details, part_of, proven_by, existing_fact_id)
+        return recorded if isinstance(recorded, str) else _reply(*recorded)
+
+    def propose_entry(
+        self,
+        kind: str,
+        text: str,
+        quote: str,
+        bullets: list[Bullet] | None = None,
+        details: dict[str, Any] | None = None,
+        existing_fact_id: str | None = None,
+    ) -> str:
+        """Store an entry and its bullets; code links each bullet to the entry (D45)."""
+        if kind not in ENTRY_KINDS:
+            return f"Error: kind must be one of {', '.join(ENTRY_KINDS)}."
+        header = self._record(kind, text, quote, details, existing_fact_id=existing_fact_id)
+        if isinstance(header, str):
+            return header
+        entry = header[0]
+        lines = [_reply(*header)]
+        for number, bullet in enumerate(bullets or [], start=1):
+            recorded = self._record(kind, bullet.text, bullet.quote, part_of=entry.id)
+            if isinstance(recorded, str):
+                lines.append(f"bullet {number} refused: {recorded}")
+            else:
+                lines.append(_reply(*recorded))
+        return "\n".join(lines)
+
+    def propose_skills(self, category: str, quote: str, items: list[SkillItem]) -> str:
+        """Store every item of one skills line as a skill fact, each checked against the line."""
+        if self.document_type is None:
+            return "Error: classify the document first with classify_document."
+        if self._evidence(quote) is None:
+            return "Error: quote not found in the document; copy the exact line."
+        line = normalise(quote).casefold()
+        lines = []
+        for item in items:
+            if normalise(item.text).casefold() not in line:
+                lines.append(f'"{item.text}" refused: not in the quoted line.')
+                continue
+            recorded = self._record(
+                "skill", item.text, quote, {"category": category}, proven_by=item.proven_by
+            )
+            lines.append(
+                f'"{item.text}" refused: {recorded}'
+                if isinstance(recorded, str)
+                else _reply(*recorded)
+            )
+        return "\n".join(lines) or "Error: no items given."
+
+    def _record(
+        self,
+        kind: str,
+        text: str,
+        quote: str,
+        details: dict[str, Any] | None = None,
+        part_of: str | None = None,
+        proven_by: list[str] | None = None,
+        existing_fact_id: str | None = None,
+    ) -> tuple[Fact, bool] | str:
+        """The one write path: check, then add evidence to the same fact or store a new one.
+
+        Returns `(fact, evidence_added)`, or an `Error: ...` string when nothing was stored.
+        """
         if self.document_type is None:
             return "Error: classify the document first with classify_document."
         if kind not in FACT_KINDS:
@@ -117,12 +201,10 @@ class VaultRun:
         unknown = [i for i in [part_of, *(proven_by or [])] if i is not None and i not in facts]
         if unknown:
             return f"Error: unknown fact id(s) {', '.join(unknown)}; use ids returned to you."
-        for fact in facts.values():
-            if fact.kind == kind and _same_text(fact.text, text):
-                return (
-                    f"Error: this fact already exists as {fact.id}; "
-                    f"call again with existing_fact_id='{fact.id}' to add this evidence."
-                )
+        same = _same_fact(facts.values(), kind, text, part_of)
+        if same is not None:
+            # The same statement from another format or a rerun: one fact, more evidence (D45).
+            return self._add_evidence(facts, same.id, evidence)
         fact = Fact(
             kind=kind,  # type: ignore[arg-type]
             text=text.strip(),
@@ -133,9 +215,12 @@ class VaultRun:
         )
         put_fact(self.store, fact, self.user_id)
         self.result.facts_proposed.append(fact.id)
-        return _proposed(fact)
+        return fact, False
 
-    def _add_evidence(self, facts: dict[str, Fact], fact_id: str, evidence: Evidence) -> str:
+    def _add_evidence(
+        self, facts: dict[str, Fact], fact_id: str, evidence: Evidence
+    ) -> tuple[Fact, bool] | str:
+        """Add `evidence` to a stored fact (links unchanged); count it as unchanged."""
         fact = facts.get(fact_id)
         if fact is None:
             return f"Error: unknown fact id {fact_id}."
@@ -144,9 +229,9 @@ class VaultRun:
                 update={"evidence": [*fact.evidence, evidence], "updated_at": utc_now()}
             )
             put_fact(self.store, fact, self.user_id)
-        if fact_id not in self.result.facts_unchanged:
+        if fact_id not in self.result.facts_unchanged and fact_id not in self.result.facts_proposed:
             self.result.facts_unchanged.append(fact_id)
-        return f"{fact_id} (evidence added)"
+        return fact, True
 
     def find_facts(self, kind: str | None = None, query: str | None = None) -> str:
         """Existing facts of any status as `id | kind | status | text` lines."""
@@ -234,9 +319,21 @@ class VaultRun:
         return missing
 
 
-def _proposed(fact: Fact) -> str:
-    """The reply to a stored proposal: the id, then the start of the text it belongs to."""
-    return f"{fact.id}: {fact.text[:60]}"
+def _reply(fact: Fact, evidence_added: bool) -> str:
+    """One reply line: the id, then the start of the text, so ids are easy to tell apart."""
+    return f"{fact.id}: {fact.text[:60]}" + (" (evidence added)" if evidence_added else "")
+
+
+def _same_fact(facts: Iterable[Fact], kind: str, text: str, part_of: str | None) -> Fact | None:
+    """A stored fact with the same kind, parent and text (loose but exact), or `None`."""
+    return next(
+        (
+            fact
+            for fact in facts
+            if fact.kind == kind and fact.part_of == part_of and _same_text(fact.text, text)
+        ),
+        None,
+    )
 
 
 def _differing_fields(stored: Contact, new: Contact) -> list[str]:
@@ -296,12 +393,56 @@ def propose_fact(
             tech, issuer, year, link.
         part_of: Id of the parent fact (the role or project a bullet belongs to).
         proven_by: For a skill, ids of role or project facts that use it.
-        existing_fact_id: Id from find_facts when this fact is already stored; the quote
-            is then added as new evidence instead of creating a duplicate.
+        existing_fact_id: Id from find_facts when this fact is already stored under
+            other wording; the quote is then added as new evidence.
     """
     return runtime.context.propose_fact(
         kind, text, quote, details, part_of, proven_by, existing_fact_id
     )
+
+
+@tool
+def propose_entry(
+    kind: EntryKind,
+    text: str,
+    quote: str,
+    runtime: ToolRuntime[VaultRun],
+    bullets: list[Bullet] | None = None,
+    details: dict[str, str] | None = None,
+    existing_fact_id: str | None = None,
+) -> str:
+    """Propose one education, experience or project entry and all its bullets in one call.
+
+    Code links each bullet to the entry. A fact already stored with the same text gets
+    this quote as new evidence instead of a duplicate. Returns one line per stored fact,
+    `<id>: <start of text>`, and names any bullet that was refused and why.
+
+    Args:
+        kind: education, experience or project.
+        text: The entry in one line: role or degree, organisation, place, dates as written.
+        quote: Exact words of the entry's heading copied from the document.
+        bullets: The entry's bullets, in order.
+        details: org, role or degree, location, dates, cgpa, tech, link.
+        existing_fact_id: Id from find_facts when this entry is already stored.
+    """
+    return runtime.context.propose_entry(kind, text, quote, bullets, details, existing_fact_id)
+
+
+@tool
+def propose_skills(
+    category: str, quote: str, items: list[SkillItem], runtime: ToolRuntime[VaultRun]
+) -> str:
+    """Propose every item of one skills line as a skill fact, in one call.
+
+    Each item must occur in the quote. A skill already stored with the same text gets this
+    quote as new evidence. Returns `<id>: <skill>` per item, or the items refused and why.
+
+    Args:
+        category: The line's heading, e.g. "Languages".
+        quote: The whole skills line copied exactly from the document.
+        items: Every item of the line.
+    """
+    return runtime.context.propose_skills(category, quote, items)
 
 
 @tool
@@ -375,4 +516,13 @@ def propose_contact(
     return runtime.context.propose_contact(name, quote, email, phone, city, links)
 
 
-TOOLS = [classify_document, propose_fact, find_facts, ask_question, ignore_item, propose_contact]
+TOOLS = [
+    classify_document,
+    propose_entry,
+    propose_skills,
+    propose_fact,
+    find_facts,
+    ask_question,
+    ignore_item,
+    propose_contact,
+]

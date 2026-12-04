@@ -5,11 +5,13 @@ from collections.abc import Callable
 import pytest
 from langgraph.store.memory import InMemoryStore
 
-from rizzume.components.vault.tools import TOOLS, VaultRun
+from rizzume.components.vault.tools import TOOLS, Bullet, SkillItem, VaultRun
 from rizzume.contracts import Contact, SourceDocument
 from rizzume.storage import get_contact, load_facts, load_questions, put_contact
 
 BULLET = "Conducted lab sessions and mentored 100+ students"
+TA = "Teaching Assistant, Data Structures"
+LANGUAGES = "Python, C/C++, Java, Kotlin, JavaScript"
 RunFor = Callable[..., VaultRun]
 
 
@@ -87,19 +89,20 @@ def test_propose_fact_needs_classification_first(
     assert load_facts(store) == []
 
 
-def test_exact_duplicate_is_refused_with_the_existing_id(
+def test_exact_duplicate_adds_evidence_instead_of_a_second_fact(
     run_for: RunFor, cv_tex: SourceDocument, store: InMemoryStore
 ) -> None:
-    run = run_for(cv_tex)
-    first = _id(run.propose_fact("skill", "Python", quote="Python"))
+    first = _id(run_for(cv_tex).propose_fact("skill", "Python", quote="Python"))
+    again = run_for(cv_tex)
 
-    reply = run.propose_fact("skill", " python ", quote="Python")
+    reply = again.propose_fact("skill", " python ", quote="Python")
 
-    assert reply.startswith("Error:") and first in reply
+    assert reply == f"{first}: Python (evidence added)"
     assert len(load_facts(store)) == 1
+    assert again.result.facts_unchanged == [first]
 
 
-def test_near_duplicate_from_another_format_is_refused(
+def test_near_duplicate_from_another_format_adds_evidence(
     run_for: RunFor, cv_tex: SourceDocument, cv_pdf: SourceDocument, store: InMemoryStore
 ) -> None:
     """The .tex and PDF write the same entry with different punctuation and dashes."""
@@ -112,8 +115,9 @@ def test_near_duplicate_from_another_format_is_refused(
         quote="Sep, 2023",
     )
 
-    assert reply.startswith("Error:") and first in reply
-    assert len(load_facts(store)) == 1
+    [fact] = load_facts(store)
+    assert _id(reply) == first and reply.endswith("(evidence added)")
+    assert [e.location for e in fact.evidence] == ["line 128", "page 1"]
 
 
 def test_different_skills_that_differ_only_in_symbols_are_kept(
@@ -137,7 +141,7 @@ def test_existing_fact_id_adds_evidence_instead_of_a_second_fact(
     reply = pdf_run.propose_fact("experience", BULLET, quote=BULLET, existing_fact_id=fact_id)
 
     [fact] = load_facts(store)
-    assert reply == f"{fact_id} (evidence added)"
+    assert reply == f"{fact_id}: {BULLET[:60]} (evidence added)"
     assert [e.location for e in fact.evidence] == ["line 140", "page 1"]
     assert pdf_run.result.facts_unchanged == [fact_id]
     assert pdf_run.result.facts_proposed == []
@@ -272,3 +276,176 @@ def test_quote_at_the_very_start_of_the_text_counts(
 
     assert reply == "Contact saved."
     assert get_contact(store).name == "Hafiz Own"
+
+
+# --- propose_entry and propose_skills (V-001b) ---
+
+
+def _entry(run: VaultRun, *bullets: Bullet, **kwargs: object) -> str:
+    return run.propose_entry("experience", TA, quote=TA, bullets=list(bullets), **kwargs)
+
+
+def test_propose_entry_links_bullets_to_the_entry(
+    run_for: RunFor, cv_tex: SourceDocument, store: InMemoryStore
+) -> None:
+    run = run_for(cv_tex)
+
+    reply = _entry(run, Bullet(text=BULLET, quote=BULLET), details={"org": "PUCIT"})
+
+    header_line, bullet_line = reply.splitlines()
+    facts = {fact.id: fact for fact in load_facts(store)}
+    header, bullet = facts[_id(header_line)], facts[_id(bullet_line)]
+    assert (header.part_of, bullet.part_of) == (None, header.id)
+    assert header.details == {"org": "PUCIT"}
+    assert bullet.evidence[0].location == "line 140"
+    assert run.result.facts_proposed == [header.id, bullet.id]
+
+
+def test_entry_with_a_bad_header_quote_stores_nothing(
+    run_for: RunFor, cv_tex: SourceDocument, store: InMemoryStore
+) -> None:
+    reply = run_for(cv_tex).propose_entry(
+        "experience", TA, quote="Head of Data", bullets=[Bullet(text=BULLET, quote=BULLET)]
+    )
+
+    assert reply.startswith("Error: quote not found")
+    assert load_facts(store) == []
+
+
+def test_propose_entry_refuses_a_kind_that_is_not_an_entry(
+    run_for: RunFor, cv_tex: SourceDocument, store: InMemoryStore
+) -> None:
+    reply = run_for(cv_tex).propose_entry("skill", "Python", quote="Python")
+
+    assert reply.startswith("Error: kind must be one of education")
+    assert load_facts(store) == []
+
+
+def test_bad_bullet_quote_refuses_only_that_bullet(
+    run_for: RunFor, cv_tex: SourceDocument, store: InMemoryStore
+) -> None:
+    reply = _entry(
+        run_for(cv_tex),
+        Bullet(text="Mentored 500 students", quote="mentored 500 students"),
+        Bullet(text=BULLET, quote=BULLET),
+    )
+
+    assert "bullet 1 refused: Error: quote not found" in reply
+    assert sorted(fact.text for fact in load_facts(store)) == [BULLET, TA]
+
+
+def test_repeated_entry_adds_evidence_instead_of_facts(
+    run_for: RunFor, cv_tex: SourceDocument, cv_pdf: SourceDocument, store: InMemoryStore
+) -> None:
+    _entry(run_for(cv_tex), Bullet(text=BULLET, quote=BULLET))
+    pdf_run = run_for(cv_pdf)
+
+    reply = _entry(pdf_run, Bullet(text=BULLET + ".", quote=BULLET))
+
+    assert len(load_facts(store)) == 2
+    assert all(line.endswith("(evidence added)") for line in reply.splitlines())
+    assert pdf_run.result.facts_proposed == []
+    assert len(pdf_run.result.facts_unchanged) == 2
+    assert all(len(fact.evidence) == 2 for fact in load_facts(store))
+
+
+def test_existing_fact_id_hangs_new_bullets_under_the_stored_entry(
+    run_for: RunFor, cv_tex: SourceDocument, cv_pdf: SourceDocument, store: InMemoryStore
+) -> None:
+    entry_id = _id(_entry(run_for(cv_tex)))
+
+    reply = run_for(cv_pdf).propose_entry(
+        "experience",
+        "TA for Data Structures",  # other wording, so only the id links it
+        quote=TA,
+        bullets=[Bullet(text=BULLET, quote=BULLET)],
+        existing_fact_id=entry_id,
+    )
+
+    bullet = next(f for f in load_facts(store) if f.text == BULLET)
+    assert _id(reply) == entry_id
+    assert bullet.part_of == entry_id
+    assert len(load_facts(store)) == 2
+
+
+def test_same_bullet_text_under_another_parent_is_a_new_fact(
+    run_for: RunFor, cv_tex: SourceDocument, store: InMemoryStore
+) -> None:
+    run = run_for(cv_tex)
+    _entry(run, Bullet(text=BULLET, quote=BULLET))
+    other = "Teaching Assistant, Discrete Structures"
+
+    run.propose_entry("experience", other, quote=other, bullets=[Bullet(text=BULLET, quote=BULLET)])
+
+    assert [fact.text for fact in load_facts(store)].count(BULLET) == 2
+
+
+def test_propose_skills_stores_each_item_with_category(
+    run_for: RunFor, cv_tex: SourceDocument, store: InMemoryStore
+) -> None:
+    run = run_for(cv_tex)
+    role = _id(_entry(run))
+
+    reply = run.propose_skills(
+        "Programming Languages",
+        LANGUAGES,
+        [SkillItem(text="Python", proven_by=[role]), SkillItem(text="C/C++")],
+    )
+
+    skills = {f.text: f for f in load_facts(store) if f.kind == "skill"}
+    assert len(reply.splitlines()) == 2
+    assert set(skills) == {"Python", "C/C++"}
+    assert skills["Python"].proven_by == [role]
+    assert skills["C/C++"].details == {"category": "Programming Languages"}
+    assert skills["C/C++"].evidence[0].quote == LANGUAGES
+
+
+def test_skill_not_in_the_line_or_with_unknown_proof_is_refused_alone(
+    run_for: RunFor, cv_tex: SourceDocument, store: InMemoryStore
+) -> None:
+    reply = run_for(cv_tex).propose_skills(
+        "Programming Languages",
+        LANGUAGES,
+        [
+            SkillItem(text="Rust"),
+            SkillItem(text="Java", proven_by=["fact_missing"]),
+            SkillItem(text="Kotlin"),
+        ],
+    )
+
+    assert '"Rust" refused: not in the quoted line' in reply
+    assert '"Java" refused: Error: unknown fact id' in reply
+    assert [fact.text for fact in load_facts(store)] == ["Kotlin"]
+
+
+def test_skills_line_quote_not_in_text_stores_nothing(
+    run_for: RunFor, cv_tex: SourceDocument, store: InMemoryStore
+) -> None:
+    reply = run_for(cv_tex).propose_skills("Languages", "Python, Rust", [SkillItem(text="Python")])
+
+    assert reply.startswith("Error: quote not found")
+    assert load_facts(store) == []
+
+
+def test_skill_already_stored_gets_evidence(
+    run_for: RunFor, cv_tex: SourceDocument, cv_pdf: SourceDocument, store: InMemoryStore
+) -> None:
+    first = _id(run_for(cv_tex).propose_fact("skill", "Kotlin", quote="Kotlin"))
+
+    reply = run_for(cv_pdf).propose_skills("Languages", "Kotlin", [SkillItem(text="Kotlin")])
+
+    [fact] = load_facts(store)
+    assert reply == f"{first}: Kotlin (evidence added)"
+    assert len(fact.evidence) == 2
+
+
+def test_new_tools_need_classification_first(
+    run_for: RunFor, cv_tex: SourceDocument, store: InMemoryStore
+) -> None:
+    run = run_for(cv_tex, document_type=None)
+
+    assert "classify the document first" in _entry(run)
+    assert "classify the document first" in run.propose_skills(
+        "Languages", LANGUAGES, [SkillItem(text="Python")]
+    )
+    assert load_facts(store) == []
