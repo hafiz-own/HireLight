@@ -12,12 +12,12 @@ Overwritten at every session break. It holds the state and the prompt for the ne
   - **CV in the first message:** the document text arrives in the first message, inside `<document>` tags.
   - **`IngestReport` v2:** per document `model_calls`, `tool_calls`, `input_tokens` and `output_tokens`, counted even for incomplete runs (`RunCounter` in `api.py`).
   - **Cost gates:** a hard eval gate `tokens_ok` (`.tex` <= 80K, PDF <= 60K) and an offline ceiling test (fixed prompt <= 3,800; now 3,725). `tiktoken` is a dev dependency.
-  - **Live results:** PDF 35.8K and `.tex` 46.5K tokens in 6 model calls each. The vault eval used 179,774 tokens (was 728,469), with recall 1.00, precision 0.98 and every hard gate passing.
+  - **Live results:** PDF 35.8K and `.tex` 46.5K tokens in 6 model calls each. Two eval runs used 179,774 and 174,255 tokens (was 728,469), both with recall 1.00, precision 0.98 and every hard gate passing (`skill_links` 0.78, then 0.97).
 - **Open points for later specs:**
   - The memory flow (`suggest_memory`, the `/memories/AGENTS.md` StoreBackend route, "save as rule", `vault remember`) is part of **V-002** (D43).
   - **V-008:**
     - the second sample CV, repeated eval runs, and a meaning-based second matching pass;
-    - `skill_links` fell to 0.78 (from 0.89; reported only);
+    - `skill_links` varies between runs (0.78, then 0.97; reported only);
     - wording drift between formats (for example the interests line) can still make one extra fact when the agent skips `existing_fact_id`.
   - `.env` has no `LLM_EVAL_MODEL`. Evals run with `LLM_EVAL_MODEL=cx/gpt-5.6-luna` set in the command's environment.
   - Original images in `/sources/` need a vision-capable model (V-004).
