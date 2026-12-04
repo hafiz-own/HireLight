@@ -4,7 +4,7 @@ from typing import Literal
 
 from pydantic import AwareDatetime, Field
 
-from rizzume.contracts.base import ContractModel, SchemaVersion1, utc_now
+from rizzume.contracts.base import ContractModel, SchemaVersion2, utc_now
 
 
 class IgnoredItem(ContractModel):
@@ -28,6 +28,11 @@ class DocumentResult(ContractModel):
     ignored: list[IgnoredItem] = Field(default_factory=list)
     contact: Literal["saved", "unchanged", "differs", "none"] = "none"
     contact_differs: list[str] = Field(default_factory=list)  # field names that differ
+    # What the run cost, counted even when it ended incomplete (V-001b).
+    model_calls: int = Field(default=0, ge=0)
+    tool_calls: int = Field(default=0, ge=0)
+    input_tokens: int = Field(default=0, ge=0)
+    output_tokens: int = Field(default=0, ge=0)
 
 
 class SkippedFile(ContractModel):
@@ -40,7 +45,7 @@ class SkippedFile(ContractModel):
 class IngestReport(ContractModel):
     """Everything one `vault ingest` call did, for the CLI and later the Orchestrator UI."""
 
-    schema_version: SchemaVersion1 = 1
+    schema_version: SchemaVersion2 = 2
     user_id: str = "default"
     target: str
     started_at: AwareDatetime = Field(default_factory=utc_now)

@@ -8,6 +8,7 @@ from pydantic import BaseModel, ConfigDict
 
 # Every contract starts at version 1; a breaking change bumps it (CLAUDE.md section 8).
 SchemaVersion1 = Literal[1]
+SchemaVersion2 = Literal[2]
 
 
 class ContractModel(BaseModel):

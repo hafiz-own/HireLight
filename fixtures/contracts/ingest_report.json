@@ -1,5 +1,5 @@
 {
-  "schema_version": 1,
+  "schema_version": 2,
   "user_id": "default",
   "target": "fixtures/master",
   "started_at": "2026-12-04T00:00:00Z",
@@ -11,14 +11,27 @@
       "document_type": "cv",
       "status": "complete",
       "reason": null,
-      "facts_proposed": ["fact_edu01", "fact_exp01", "fact_exp01b1"],
+      "facts_proposed": [
+        "fact_edu01",
+        "fact_exp01",
+        "fact_exp01b1"
+      ],
       "facts_unchanged": [],
-      "questions": ["q_exp03dates"],
+      "questions": [
+        "q_exp03dates"
+      ],
       "ignored": [
-        {"item": "LaTeX preamble and custom commands", "reason": "layout code, says nothing about the user"}
+        {
+          "item": "LaTeX preamble and custom commands",
+          "reason": "layout code, says nothing about the user"
+        }
       ],
       "contact": "saved",
-      "contact_differs": []
+      "contact_differs": [],
+      "model_calls": 6,
+      "tool_calls": 14,
+      "input_tokens": 41000,
+      "output_tokens": 2500
     },
     {
       "document_id": "doc_resume02",
@@ -31,11 +44,20 @@
       "questions": [],
       "ignored": [],
       "contact": "none",
-      "contact_differs": []
+      "contact_differs": [],
+      "model_calls": 0,
+      "tool_calls": 0,
+      "input_tokens": 0,
+      "output_tokens": 0
     }
   ],
   "skipped_files": [
-    {"uri": "fixtures/master/notes.xyz", "reason": "unsupported file type .xyz"}
+    {
+      "uri": "fixtures/master/notes.xyz",
+      "reason": "unsupported file type .xyz"
+    }
   ],
-  "tokens": {"example-model": 18250}
+  "tokens": {
+    "example-model": 18250
+  }
 }
