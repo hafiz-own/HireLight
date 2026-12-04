@@ -69,6 +69,13 @@
           "title": "Input Tokens",
           "type": "integer"
         },
+        "memory_suggestions": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Memory Suggestions",
+          "type": "array"
+        },
         "model_calls": {
           "default": 0,
           "minimum": 0,
@@ -193,8 +200,8 @@
       "title": "Finished At"
     },
     "schema_version": {
-      "const": 2,
-      "default": 2,
+      "const": 3,
+      "default": 3,
       "title": "Schema Version",
       "type": "integer"
     },

@@ -16,7 +16,13 @@ from rizzume.contracts.profile import (
     Profile,
     VaultQuestion,
 )
-from rizzume.contracts.vault import DocumentResult, IgnoredItem, IngestReport, SkippedFile
+from rizzume.contracts.vault import (
+    DocumentResult,
+    IgnoredItem,
+    IngestReport,
+    MemorySuggestion,
+    SkippedFile,
+)
 
 # Fixture and schema file name -> model. Every entry has `fixtures/contracts/<name>.json`
 # and `contracts/schemas/<name>.schema.json`.
@@ -33,6 +39,7 @@ CONTRACTS: dict[str, type[ContractModel]] = {
     "approval_request": ApprovalRequest,
     "approval_decision": ApprovalDecision,
     "ingest_report": IngestReport,
+    "memory_suggestion": MemorySuggestion,
 }
 
 __all__ = [
@@ -51,6 +58,7 @@ __all__ = [
     "JobPosting",
     "JobRequirements",
     "Knockouts",
+    "MemorySuggestion",
     "Preferences",
     "Profile",
     "SkippedFile",

@@ -112,3 +112,24 @@ def test_profile_round_trips_through_json(load_fixture: Loader) -> None:
     profile = Profile.model_validate(load_fixture("profile"))
 
     assert Profile.model_validate_json(profile.model_dump_json()) == profile
+
+
+def test_v1_fact_is_read_as_v2(load_fixture: Loader) -> None:
+    """Facts stored before V-002 still load; v2 only added `original_text`."""
+    stored = load_fixture("fact")
+    stored["schema_version"] = 1
+    del stored["original_text"]
+
+    fact = Fact.model_validate(stored)
+
+    assert fact.schema_version == 2
+    assert fact.original_text is None
+
+
+def test_v1_profile_is_read_with_v2_facts(load_fixture: Loader) -> None:
+    profile = load_fixture("profile")
+    for fact in profile["facts"]:
+        fact["schema_version"] = 1
+        del fact["original_text"]
+
+    assert all(f.schema_version == 2 for f in Profile.model_validate(profile).facts)

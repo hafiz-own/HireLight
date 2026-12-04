@@ -1,8 +1,9 @@
 {
-  "schema_version": 1,
+  "schema_version": 2,
   "id": "fact_proj01",
   "kind": "project",
   "text": "Text to Scene Generator project built with Python, LangChain, FastAPI, MySql, Gemini, JS",
+  "original_text": null,
   "details": {
     "name": "Text to Scene Generator",
     "tech": "Python, LangChain, FastAPI, MySql, Gemini, JS",

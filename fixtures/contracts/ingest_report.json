@@ -1,5 +1,5 @@
 {
-  "schema_version": 2,
+  "schema_version": 3,
   "user_id": "default",
   "target": "fixtures/master",
   "started_at": "2026-12-04T00:00:00Z",
@@ -28,6 +28,9 @@
       ],
       "contact": "saved",
       "contact_differs": [],
+      "memory_suggestions": [
+        "mem_interests01"
+      ],
       "model_calls": 6,
       "tool_calls": 14,
       "input_tokens": 41000,
@@ -45,6 +48,7 @@
       "ignored": [],
       "contact": "none",
       "contact_differs": [],
+      "memory_suggestions": [],
       "model_calls": 0,
       "tool_calls": 0,
       "input_tokens": 0,

@@ -1,11 +1,17 @@
 """The user's verified memory: facts with evidence, contact, preferences and vault questions."""
 
 from functools import partial
-from typing import Literal, Self
+from typing import Any, Literal, Self
 
 from pydantic import AwareDatetime, Field, model_validator
 
-from rizzume.contracts.base import ContractModel, SchemaVersion1, new_id, utc_now
+from rizzume.contracts.base import (
+    ContractModel,
+    SchemaVersion1,
+    SchemaVersion2,
+    new_id,
+    utc_now,
+)
 
 FactKind = Literal[
     "education",
@@ -32,10 +38,11 @@ class Evidence(ContractModel):
 class Fact(ContractModel):
     """One atomic, true statement about the user. Only confirmed facts may be used in outputs."""
 
-    schema_version: SchemaVersion1 = 1
+    schema_version: SchemaVersion2 = 2
     id: str = Field(default_factory=partial(new_id, "fact"))
     kind: FactKind
     text: str = Field(min_length=1)
+    original_text: str | None = None  # the document's wording, kept on the user's first edit
     details: dict[str, str] = Field(default_factory=dict)
     part_of: str | None = None  # parent fact, e.g. a bullet's job or project
     proven_by: list[str] = Field(default_factory=list)  # for skills; empty means "claimed"
@@ -44,6 +51,14 @@ class Fact(ContractModel):
     proposed_by: str = "vault"
     created_at: AwareDatetime = Field(default_factory=utc_now)
     updated_at: AwareDatetime = Field(default_factory=utc_now)
+
+    @model_validator(mode="before")
+    @classmethod
+    def _upgrade_v1(cls, data: Any) -> Any:
+        """Read a stored v1 fact as v2: v2 only added `original_text`, which starts empty."""
+        if isinstance(data, dict) and data.get("schema_version") == 1:
+            return {**data, "schema_version": 2}
+        return data
 
 
 class Contact(ContractModel):

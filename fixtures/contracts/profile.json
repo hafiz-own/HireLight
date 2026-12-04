@@ -14,10 +14,11 @@
   },
   "facts": [
     {
-      "schema_version": 1,
+      "schema_version": 2,
       "id": "fact_edu01",
       "kind": "education",
       "text": "Bachelor of Computer Science at University of the Punjab - PUCIT, Lahore, Sep 2023 - Present, CGPA 3.71/4.00",
+      "original_text": null,
       "details": {
         "org": "University of the Punjab - PUCIT",
         "degree": "Bachelor of Computer Science",
@@ -41,10 +42,11 @@
       "updated_at": "2026-12-04T00:00:00Z"
     },
     {
-      "schema_version": 1,
+      "schema_version": 2,
       "id": "fact_exp01",
       "kind": "experience",
       "text": "Teaching Assistant, Data Structures at Punjab University College of Information Technology (PUCIT), Lahore, Jan 2026 - Present",
+      "original_text": null,
       "details": {
         "role": "Teaching Assistant, Data Structures",
         "org": "Punjab University College of Information Technology (PUCIT)",
@@ -67,10 +69,11 @@
       "updated_at": "2026-12-04T00:00:00Z"
     },
     {
-      "schema_version": 1,
+      "schema_version": 2,
       "id": "fact_exp01b1",
       "kind": "experience",
       "text": "Conducted lab sessions and mentored 100+ students in implementing and debugging core data structures, providing technical feedback to strengthen problem-solving skills.",
+      "original_text": null,
       "details": {},
       "part_of": "fact_exp01",
       "proven_by": [],
@@ -88,10 +91,11 @@
       "updated_at": "2026-12-04T00:00:00Z"
     },
     {
-      "schema_version": 1,
+      "schema_version": 2,
       "id": "fact_exp02",
       "kind": "experience",
       "text": "Teaching Assistant, Discrete Structures at Punjab University College of Information Technology (PUCIT), Lahore, Nov 2024 - March 2025",
+      "original_text": null,
       "details": {
         "role": "Teaching Assistant, Discrete Structures",
         "org": "Punjab University College of Information Technology (PUCIT)",
@@ -114,10 +118,11 @@
       "updated_at": "2026-12-04T00:00:00Z"
     },
     {
-      "schema_version": 1,
+      "schema_version": 2,
       "id": "fact_exp02b1",
       "kind": "experience",
       "text": "Assisted students in logic and graph theory while grading assignments and guiding mathematical reasoning for computing problems.",
+      "original_text": null,
       "details": {},
       "part_of": "fact_exp02",
       "proven_by": [],
@@ -135,10 +140,11 @@
       "updated_at": "2026-12-04T00:00:00Z"
     },
     {
-      "schema_version": 1,
+      "schema_version": 2,
       "id": "fact_exp03",
       "kind": "experience",
       "text": "Computer Science Instructor at Al-Hadi Group of Schools and Academies, Lahore, 2024 - 2025",
+      "original_text": null,
       "details": {
         "role": "Computer Science Instructor",
         "org": "Al-Hadi Group of Schools and Academies",
@@ -161,10 +167,11 @@
       "updated_at": "2026-12-04T00:00:00Z"
     },
     {
-      "schema_version": 1,
+      "schema_version": 2,
       "id": "fact_exp03b1",
       "kind": "experience",
       "text": "Taught programming fundamentals and problem-solving to matric students through structured lessons and hands-on exercises.",
+      "original_text": null,
       "details": {},
       "part_of": "fact_exp03",
       "proven_by": [],
@@ -182,10 +189,11 @@
       "updated_at": "2026-12-04T00:00:00Z"
     },
     {
-      "schema_version": 1,
+      "schema_version": 2,
       "id": "fact_proj01",
       "kind": "project",
       "text": "Text to Scene Generator project built with Python, LangChain, FastAPI, MySql, Gemini, JS",
+      "original_text": null,
       "details": {
         "name": "Text to Scene Generator",
         "tech": "Python, LangChain, FastAPI, MySql, Gemini, JS",
@@ -207,10 +215,11 @@
       "updated_at": "2026-12-04T00:00:00Z"
     },
     {
-      "schema_version": 1,
+      "schema_version": 2,
       "id": "fact_proj01b1",
       "kind": "project",
       "text": "Developed an AI-powered system that converts story text into visual scenes using a multi-stage LLM pipeline.",
+      "original_text": null,
       "details": {},
       "part_of": "fact_proj01",
       "proven_by": [],
@@ -228,10 +237,11 @@
       "updated_at": "2026-12-04T00:00:00Z"
     },
     {
-      "schema_version": 1,
+      "schema_version": 2,
       "id": "fact_proj01b2",
       "kind": "project",
       "text": "Designed prompt-engineering and scene segmentation workflows for consistent text-to-image generation.",
+      "original_text": null,
       "details": {},
       "part_of": "fact_proj01",
       "proven_by": [],
@@ -249,10 +259,11 @@
       "updated_at": "2026-12-04T00:00:00Z"
     },
     {
-      "schema_version": 1,
+      "schema_version": 2,
       "id": "fact_proj01b3",
       "kind": "project",
       "text": "Built backend APIs and a responsive web interface to process user input and manage generated outputs stored in MySQL with the help of LangChain Orchestration.",
+      "original_text": null,
       "details": {},
       "part_of": "fact_proj01",
       "proven_by": [],
@@ -270,10 +281,11 @@
       "updated_at": "2026-12-04T00:00:00Z"
     },
     {
-      "schema_version": 1,
+      "schema_version": 2,
       "id": "fact_proj02",
       "kind": "project",
       "text": "Space Invaders project built with C++, Raylib, OOP",
+      "original_text": null,
       "details": {
         "name": "Space Invaders",
         "tech": "C++, Raylib, OOP",
@@ -295,10 +307,11 @@
       "updated_at": "2026-12-04T00:00:00Z"
     },
     {
-      "schema_version": 1,
+      "schema_version": 2,
       "id": "fact_proj02b1",
       "kind": "project",
       "text": "Built a 2D arcade-style shooter in C++ using Raylib with a game loop and modular entity management.",
+      "original_text": null,
       "details": {},
       "part_of": "fact_proj02",
       "proven_by": [],
@@ -316,10 +329,11 @@
       "updated_at": "2026-12-04T00:00:00Z"
     },
     {
-      "schema_version": 1,
+      "schema_version": 2,
       "id": "fact_proj02b2",
       "kind": "project",
       "text": "Implemented collision detection, enemy spawning, and real-time player state handling for cross-platform gameplay.",
+      "original_text": null,
       "details": {},
       "part_of": "fact_proj02",
       "proven_by": [],
@@ -337,10 +351,11 @@
       "updated_at": "2026-12-04T00:00:00Z"
     },
     {
-      "schema_version": 1,
+      "schema_version": 2,
       "id": "fact_proj03",
       "kind": "project",
       "text": "Dots and Boxes project built with Python, pygame",
+      "original_text": null,
       "details": {
         "name": "Dots and Boxes",
         "tech": "Python, pygame",
@@ -362,10 +377,11 @@
       "updated_at": "2026-12-04T00:00:00Z"
     },
     {
-      "schema_version": 1,
+      "schema_version": 2,
       "id": "fact_proj03b1",
       "kind": "project",
       "text": "Developed a Python-based strategy game with modular architecture separating GUI, game rules, and AI logic.",
+      "original_text": null,
       "details": {},
       "part_of": "fact_proj03",
       "proven_by": [],
@@ -383,10 +399,11 @@
       "updated_at": "2026-12-04T00:00:00Z"
     },
     {
-      "schema_version": 1,
+      "schema_version": 2,
       "id": "fact_proj03b2",
       "kind": "project",
       "text": "Implemented a heuristic-based AI opponent and packaged the game as a standalone Linux executable.",
+      "original_text": null,
       "details": {},
       "part_of": "fact_proj03",
       "proven_by": [],
@@ -404,10 +421,11 @@
       "updated_at": "2026-12-04T00:00:00Z"
     },
     {
-      "schema_version": 1,
+      "schema_version": 2,
       "id": "fact_proj04",
       "kind": "project",
       "text": "Inventory Management System project built with SQL, Relational Database Design, ER Modeling",
+      "original_text": null,
       "details": {
         "name": "Inventory Management System",
         "tech": "SQL, Relational Database Design, ER Modeling"
@@ -428,10 +446,11 @@
       "updated_at": "2026-12-04T00:00:00Z"
     },
     {
-      "schema_version": 1,
+      "schema_version": 2,
       "id": "fact_proj04b1",
       "kind": "project",
       "text": "Designed normalized relational database schema modeling products, suppliers, customers, invoices, and payments.",
+      "original_text": null,
       "details": {},
       "part_of": "fact_proj04",
       "proven_by": [],
@@ -449,10 +468,11 @@
       "updated_at": "2026-12-04T00:00:00Z"
     },
     {
-      "schema_version": 1,
+      "schema_version": 2,
       "id": "fact_proj04b2",
       "kind": "project",
       "text": "Implemented inventory tracking logic and optimized SQL queries to ensure data integrity and efficient business operations.",
+      "original_text": null,
       "details": {},
       "part_of": "fact_proj04",
       "proven_by": [],
@@ -470,10 +490,11 @@
       "updated_at": "2026-12-04T00:00:00Z"
     },
     {
-      "schema_version": 1,
+      "schema_version": 2,
       "id": "fact_skill_python",
       "kind": "skill",
       "text": "Python",
+      "original_text": null,
       "details": {
         "group": "Programming Languages"
       },
@@ -496,10 +517,11 @@
       "updated_at": "2026-12-04T00:00:00Z"
     },
     {
-      "schema_version": 1,
+      "schema_version": 2,
       "id": "fact_skill_c_c",
       "kind": "skill",
       "text": "C/C++",
+      "original_text": null,
       "details": {
         "group": "Programming Languages"
       },
@@ -521,10 +543,11 @@
       "updated_at": "2026-12-04T00:00:00Z"
     },
     {
-      "schema_version": 1,
+      "schema_version": 2,
       "id": "fact_skill_java",
       "kind": "skill",
       "text": "Java",
+      "original_text": null,
       "details": {
         "group": "Programming Languages"
       },
@@ -544,10 +567,11 @@
       "updated_at": "2026-12-04T00:00:00Z"
     },
     {
-      "schema_version": 1,
+      "schema_version": 2,
       "id": "fact_skill_kotlin",
       "kind": "skill",
       "text": "Kotlin",
+      "original_text": null,
       "details": {
         "group": "Programming Languages"
       },
@@ -567,10 +591,11 @@
       "updated_at": "2026-12-04T00:00:00Z"
     },
     {
-      "schema_version": 1,
+      "schema_version": 2,
       "id": "fact_skill_javascript",
       "kind": "skill",
       "text": "JavaScript",
+      "original_text": null,
       "details": {
         "group": "Programming Languages"
       },
@@ -592,10 +617,11 @@
       "updated_at": "2026-12-04T00:00:00Z"
     },
     {
-      "schema_version": 1,
+      "schema_version": 2,
       "id": "fact_skill_fastapi",
       "kind": "skill",
       "text": "FastAPI",
+      "original_text": null,
       "details": {
         "group": "Frameworks & Web"
       },
@@ -617,10 +643,11 @@
       "updated_at": "2026-12-04T00:00:00Z"
     },
     {
-      "schema_version": 1,
+      "schema_version": 2,
       "id": "fact_skill_spring_boot",
       "kind": "skill",
       "text": "Spring Boot",
+      "original_text": null,
       "details": {
         "group": "Frameworks & Web"
       },
@@ -640,10 +667,11 @@
       "updated_at": "2026-12-04T00:00:00Z"
     },
     {
-      "schema_version": 1,
+      "schema_version": 2,
       "id": "fact_skill_express_js",
       "kind": "skill",
       "text": "Express.js",
+      "original_text": null,
       "details": {
         "group": "Frameworks & Web"
       },
@@ -663,10 +691,11 @@
       "updated_at": "2026-12-04T00:00:00Z"
     },
     {
-      "schema_version": 1,
+      "schema_version": 2,
       "id": "fact_skill_node_js",
       "kind": "skill",
       "text": "Node.js",
+      "original_text": null,
       "details": {
         "group": "Frameworks & Web"
       },
@@ -686,10 +715,11 @@
       "updated_at": "2026-12-04T00:00:00Z"
     },
     {
-      "schema_version": 1,
+      "schema_version": 2,
       "id": "fact_skill_rest_apis",
       "kind": "skill",
       "text": "REST APIs",
+      "original_text": null,
       "details": {
         "group": "Frameworks & Web"
       },
@@ -711,10 +741,11 @@
       "updated_at": "2026-12-04T00:00:00Z"
     },
     {
-      "schema_version": 1,
+      "schema_version": 2,
       "id": "fact_skill_html_css",
       "kind": "skill",
       "text": "HTML/CSS",
+      "original_text": null,
       "details": {
         "group": "Frameworks & Web"
       },
@@ -734,10 +765,11 @@
       "updated_at": "2026-12-04T00:00:00Z"
     },
     {
-      "schema_version": 1,
+      "schema_version": 2,
       "id": "fact_skill_mysql",
       "kind": "skill",
       "text": "MySQL",
+      "original_text": null,
       "details": {
         "group": "Databases"
       },
@@ -759,10 +791,11 @@
       "updated_at": "2026-12-04T00:00:00Z"
     },
     {
-      "schema_version": 1,
+      "schema_version": 2,
       "id": "fact_skill_mariadb",
       "kind": "skill",
       "text": "MariaDB",
+      "original_text": null,
       "details": {
         "group": "Databases"
       },
@@ -782,10 +815,11 @@
       "updated_at": "2026-12-04T00:00:00Z"
     },
     {
-      "schema_version": 1,
+      "schema_version": 2,
       "id": "fact_skill_oracle",
       "kind": "skill",
       "text": "Oracle",
+      "original_text": null,
       "details": {
         "group": "Databases"
       },
@@ -805,10 +839,11 @@
       "updated_at": "2026-12-04T00:00:00Z"
     },
     {
-      "schema_version": 1,
+      "schema_version": 2,
       "id": "fact_skill_sql",
       "kind": "skill",
       "text": "SQL",
+      "original_text": null,
       "details": {
         "group": "Databases"
       },
@@ -830,10 +865,11 @@
       "updated_at": "2026-12-04T00:00:00Z"
     },
     {
-      "schema_version": 1,
+      "schema_version": 2,
       "id": "fact_skill_pl_sql",
       "kind": "skill",
       "text": "PL/SQL",
+      "original_text": null,
       "details": {
         "group": "Databases"
       },
@@ -853,10 +889,11 @@
       "updated_at": "2026-12-04T00:00:00Z"
     },
     {
-      "schema_version": 1,
+      "schema_version": 2,
       "id": "fact_skill_mongodb",
       "kind": "skill",
       "text": "MongoDB",
+      "original_text": null,
       "details": {
         "group": "Databases"
       },
@@ -876,10 +913,11 @@
       "updated_at": "2026-12-04T00:00:00Z"
     },
     {
-      "schema_version": 1,
+      "schema_version": 2,
       "id": "fact_skill_git",
       "kind": "skill",
       "text": "Git",
+      "original_text": null,
       "details": {
         "group": "Tools & Platforms"
       },
@@ -899,10 +937,11 @@
       "updated_at": "2026-12-04T00:00:00Z"
     },
     {
-      "schema_version": 1,
+      "schema_version": 2,
       "id": "fact_skill_docker",
       "kind": "skill",
       "text": "Docker",
+      "original_text": null,
       "details": {
         "group": "Tools & Platforms"
       },
@@ -922,10 +961,11 @@
       "updated_at": "2026-12-04T00:00:00Z"
     },
     {
-      "schema_version": 1,
+      "schema_version": 2,
       "id": "fact_skill_linux_cli_bash",
       "kind": "skill",
       "text": "Linux (CLI/Bash)",
+      "original_text": null,
       "details": {
         "group": "Tools & Platforms"
       },
@@ -945,10 +985,11 @@
       "updated_at": "2026-12-04T00:00:00Z"
     },
     {
-      "schema_version": 1,
+      "schema_version": 2,
       "id": "fact_skill_vs_code",
       "kind": "skill",
       "text": "VS Code",
+      "original_text": null,
       "details": {
         "group": "Tools & Platforms"
       },
@@ -968,10 +1009,11 @@
       "updated_at": "2026-12-04T00:00:00Z"
     },
     {
-      "schema_version": 1,
+      "schema_version": 2,
       "id": "fact_skill_intellij",
       "kind": "skill",
       "text": "IntelliJ",
+      "original_text": null,
       "details": {
         "group": "Tools & Platforms"
       },
@@ -991,10 +1033,11 @@
       "updated_at": "2026-12-04T00:00:00Z"
     },
     {
-      "schema_version": 1,
+      "schema_version": 2,
       "id": "fact_skill_pycharm",
       "kind": "skill",
       "text": "PyCharm",
+      "original_text": null,
       "details": {
         "group": "Tools & Platforms"
       },
@@ -1014,10 +1057,11 @@
       "updated_at": "2026-12-04T00:00:00Z"
     },
     {
-      "schema_version": 1,
+      "schema_version": 2,
       "id": "fact_skill_webstorm",
       "kind": "skill",
       "text": "WebStorm",
+      "original_text": null,
       "details": {
         "group": "Tools & Platforms"
       },
@@ -1037,10 +1081,11 @@
       "updated_at": "2026-12-04T00:00:00Z"
     },
     {
-      "schema_version": 1,
+      "schema_version": 2,
       "id": "fact_skill_data_structures_algorithms",
       "kind": "skill",
       "text": "Data Structures & Algorithms",
+      "original_text": null,
       "details": {
         "group": "Core Concepts"
       },
@@ -1062,10 +1107,11 @@
       "updated_at": "2026-12-04T00:00:00Z"
     },
     {
-      "schema_version": 1,
+      "schema_version": 2,
       "id": "fact_skill_oop",
       "kind": "skill",
       "text": "OOP",
+      "original_text": null,
       "details": {
         "group": "Core Concepts"
       },
@@ -1087,10 +1133,11 @@
       "updated_at": "2026-12-04T00:00:00Z"
     },
     {
-      "schema_version": 1,
+      "schema_version": 2,
       "id": "fact_skill_database_systems",
       "kind": "skill",
       "text": "Database Systems",
+      "original_text": null,
       "details": {
         "group": "Core Concepts"
       },
@@ -1112,10 +1159,11 @@
       "updated_at": "2026-12-04T00:00:00Z"
     },
     {
-      "schema_version": 1,
+      "schema_version": 2,
       "id": "fact_skill_operating_systems",
       "kind": "skill",
       "text": "Operating Systems",
+      "original_text": null,
       "details": {
         "group": "Core Concepts"
       },
@@ -1135,10 +1183,11 @@
       "updated_at": "2026-12-04T00:00:00Z"
     },
     {
-      "schema_version": 1,
+      "schema_version": 2,
       "id": "fact_skill_cybersecurity_concepts",
       "kind": "skill",
       "text": "Cybersecurity Concepts",
+      "original_text": null,
       "details": {
         "group": "Core Concepts"
       },
@@ -1158,10 +1207,11 @@
       "updated_at": "2026-12-04T00:00:00Z"
     },
     {
-      "schema_version": 1,
+      "schema_version": 2,
       "id": "fact_skill_problem_solving",
       "kind": "skill",
       "text": "Problem Solving",
+      "original_text": null,
       "details": {
         "group": "Soft Skills"
       },
@@ -1181,10 +1231,11 @@
       "updated_at": "2026-12-04T00:00:00Z"
     },
     {
-      "schema_version": 1,
+      "schema_version": 2,
       "id": "fact_skill_technical_mentoring",
       "kind": "skill",
       "text": "Technical Mentoring",
+      "original_text": null,
       "details": {
         "group": "Soft Skills"
       },
@@ -1206,10 +1257,11 @@
       "updated_at": "2026-12-04T00:00:00Z"
     },
     {
-      "schema_version": 1,
+      "schema_version": 2,
       "id": "fact_skill_communication",
       "kind": "skill",
       "text": "Communication",
+      "original_text": null,
       "details": {
         "group": "Soft Skills"
       },
@@ -1229,10 +1281,11 @@
       "updated_at": "2026-12-04T00:00:00Z"
     },
     {
-      "schema_version": 1,
+      "schema_version": 2,
       "id": "fact_skill_team_collaboration",
       "kind": "skill",
       "text": "Team Collaboration",
+      "original_text": null,
       "details": {
         "group": "Soft Skills"
       },
@@ -1252,10 +1305,11 @@
       "updated_at": "2026-12-04T00:00:00Z"
     },
     {
-      "schema_version": 1,
+      "schema_version": 2,
       "id": "fact_other01",
       "kind": "other",
       "text": "Interests: exploring Linux systems, learning cybersecurity concepts, touch typing",
+      "original_text": null,
       "details": {
         "group": "Interests & hobbies"
       },
@@ -1275,10 +1329,11 @@
       "updated_at": "2026-12-04T00:00:00Z"
     },
     {
-      "schema_version": 1,
+      "schema_version": 2,
       "id": "fact_cert01",
       "kind": "certificate",
       "text": "Google Cybersecurity Professional Certificate - Google/Coursera (2025)",
+      "original_text": null,
       "details": {
         "name": "Google Cybersecurity Professional Certificate",
         "issuer": "Google/Coursera",
@@ -1300,10 +1355,11 @@
       "updated_at": "2026-12-04T00:00:00Z"
     },
     {
-      "schema_version": 1,
+      "schema_version": 2,
       "id": "fact_cert02",
       "kind": "certificate",
       "text": "Google AI Essentials - Google/Coursera (2025)",
+      "original_text": null,
       "details": {
         "name": "Google AI Essentials",
         "issuer": "Google/Coursera",
@@ -1325,10 +1381,11 @@
       "updated_at": "2026-12-04T00:00:00Z"
     },
     {
-      "schema_version": 1,
+      "schema_version": 2,
       "id": "fact_cert03",
       "kind": "certificate",
       "text": "Google Python Certificate - Google/Coursera (2024)",
+      "original_text": null,
       "details": {
         "name": "Google Python Certificate",
         "issuer": "Google/Coursera",

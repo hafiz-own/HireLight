@@ -1,0 +1,10 @@
+{
+  "schema_version": 1,
+  "id": "mem_interests01",
+  "note": "Do not propose the interests line.",
+  "reason": "The user rejected the interests fact twice.",
+  "source_document_id": "doc_resume01",
+  "status": "pending",
+  "created_at": "2026-12-04T00:01:00Z",
+  "decided_at": null
+}
