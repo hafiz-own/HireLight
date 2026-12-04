@@ -1,5 +1,6 @@
 """Saving the profile and reading it back through `ProfileReader`."""
 
+import json
 from pathlib import Path
 
 import pytest
@@ -165,3 +166,74 @@ def test_put_contact_keeps_existing_preferences() -> None:
     put_contact(store, Contact(name="Hafiz Own"))
 
     assert ProfileReader(store).preferences().cities == ["Lahore"]
+
+
+def _linked_facts(parent_status: str) -> list[Fact]:
+    """A project (with `parent_status`), a confirmed bullet under it and a confirmed skill."""
+    evidence = [Evidence(source_type="cv", source_ref="cv.tex")]
+    project = Fact(
+        id="fact_p", kind="project", text="Game", status=parent_status, evidence=evidence
+    )
+    bullet = Fact(
+        id="fact_b",
+        kind="project",
+        text="Built a Python game",
+        part_of="fact_p",
+        status="confirmed",
+        evidence=evidence,
+    )
+    skill = Fact(
+        id="fact_s",
+        kind="skill",
+        text="Python",
+        proven_by=["fact_p", "fact_b"],
+        status="confirmed",
+        evidence=evidence,
+    )
+    return [project, bullet, skill]
+
+
+@pytest.mark.parametrize("parent_status", ["proposed", "rejected"])
+def test_reader_never_returns_a_bullet_of_an_unconfirmed_entry(
+    sqlite_store: SqliteStore, profile: Profile, parent_status: str
+) -> None:
+    save_profile(sqlite_store, profile.model_copy(update={"facts": _linked_facts(parent_status)}))
+    reader = ProfileReader(sqlite_store)
+
+    assert "fact_b" not in [f.id for f in reader.facts()]
+    assert reader.fact("fact_b") is None
+    assert "fact_b" not in [f.id for f in reader.search("python game", limit=10)]
+
+
+@pytest.mark.parametrize("parent_status", ["proposed", "rejected"])
+def test_reader_drops_links_to_unconfirmed_facts(
+    sqlite_store: SqliteStore, profile: Profile, parent_status: str
+) -> None:
+    save_profile(sqlite_store, profile.model_copy(update={"facts": _linked_facts(parent_status)}))
+    reader = ProfileReader(sqlite_store)
+
+    skill = reader.fact("fact_s")
+    assert skill is not None
+    # The bullet is hidden with its parent, so neither link may be handed out.
+    assert skill.proven_by == []
+    assert [f.proven_by for f in reader.search("python", limit=10) if f.id == "fact_s"] == [[]]
+    assert load_profile(sqlite_store).facts[2].proven_by == ["fact_p", "fact_b"]
+
+
+def test_reader_keeps_links_between_confirmed_facts(
+    sqlite_store: SqliteStore, profile: Profile
+) -> None:
+    save_profile(sqlite_store, profile.model_copy(update={"facts": _linked_facts("confirmed")}))
+
+    assert ProfileReader(sqlite_store).fact("fact_s").proven_by == ["fact_p", "fact_b"]
+
+
+def test_reader_from_a_v1_profile_file(tmp_path: Path, profile_path: Path) -> None:
+    data = json.loads(profile_path.read_text())
+    for fact in data["facts"]:
+        fact["schema_version"] = 1
+        del fact["original_text"]
+    path = tmp_path / "profile.json"
+    path.write_text(json.dumps(data))
+
+    assert len(ProfileReader.from_file(path).facts()) == 57

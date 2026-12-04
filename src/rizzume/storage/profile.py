@@ -106,6 +106,12 @@ def get_contact(store: BaseStore, user_id: str = "default") -> Contact | None:
     return None if item is None else Contact.model_validate(item.value)
 
 
+def get_preferences(store: BaseStore, user_id: str = "default") -> Preferences | None:
+    """The user's preferences, or `None` if none are stored yet."""
+    item = store.get(_ns(user_id, PROFILE), "preferences")
+    return None if item is None else Preferences.model_validate(item.value)
+
+
 def load_profile(store: BaseStore, user_id: str = "default") -> Profile:
     """Read the whole profile, facts of every status included (for the vault's export)."""
     return Profile(
@@ -158,15 +164,16 @@ class ProfileReader:
 
     def facts(self, kind: FactKind | None = None) -> list[Fact]:
         """Confirmed facts, optionally of one kind, sorted by id."""
-        facts = load_facts(self._store, self._user_id, status="confirmed")
-        return [fact for fact in facts if kind is None or fact.kind == kind]
+        confirmed = self._confirmed()
+        facts = (_visible(fact, confirmed) for fact in confirmed.values())
+        return [fact for fact in facts if fact and (kind is None or fact.kind == kind)]
 
     def fact(self, fact_id: str) -> Fact | None:
         """One confirmed fact, or `None` if it is missing or not confirmed."""
         item = self._store.get(_ns(self._user_id, FACTS), fact_id)
         if item is None or item.value["status"] != "confirmed":
             return None
-        return Fact.model_validate(item.value)
+        return _visible(Fact.model_validate(item.value), self._confirmed())
 
     def search(self, query: str, limit: int = 5) -> list[Fact]:
         """Confirmed facts ranked by how well their text matches the meaning of `query`."""
@@ -176,4 +183,23 @@ class ProfileReader:
         items = self._store.search(
             _ns(self._user_id, FACTS), query=query, filter={"status": "confirmed"}, limit=limit
         )
-        return [Fact.model_validate(item.value) for item in items]
+        confirmed = self._confirmed()
+        facts = (_visible(Fact.model_validate(item.value), confirmed) for item in items)
+        return [fact for fact in facts if fact]
+
+    def _confirmed(self) -> dict[str, Fact]:
+        """Confirmed facts that may be shown: a bullet only when its parent is confirmed too."""
+        facts = {f.id: f for f in load_facts(self._store, self._user_id, status="confirmed")}
+        return {i: f for i, f in facts.items() if f.part_of is None or f.part_of in facts}
+
+
+def _visible(fact: Fact, confirmed: dict[str, Fact]) -> Fact | None:
+    """`fact` as other components may see it: never linked to an unconfirmed fact (D46).
+
+    A bullet whose parent is not confirmed is hidden (`vault review` shows such orphans);
+    `proven_by` keeps only confirmed ids, so a skill with none left reads as claimed.
+    """
+    if fact.status != "confirmed" or (fact.part_of and fact.part_of not in confirmed):
+        return None
+    proven_by = [fact_id for fact_id in fact.proven_by if fact_id in confirmed]
+    return fact if proven_by == fact.proven_by else fact.model_copy(update={"proven_by": proven_by})
