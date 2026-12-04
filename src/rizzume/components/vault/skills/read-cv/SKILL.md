@@ -5,7 +5,9 @@ description: How to read a CV or resume (LaTeX source or PDF text) into proposed
 
 # Reading a CV
 
-Work section by section. Copy wording from the CV; never improve, merge or add to it.
+Use few turns: the contact, every entry and the certificates and interests can go in
+one turn, then the skills lines in the next. Copy wording from the CV; never improve,
+merge or add to it.
 
 Write `text` and `details` as plain text, without LaTeX markup: `\&` becomes `&`, `--`
 becomes `-`, and commands such as `\textbf{...}` are dropped. The `quote` stays an exact
@@ -19,36 +21,45 @@ shows only a label such as "portfolio" and no URL, leave it out. The header is n
 
 ## Education, experience, projects
 
-Finish one entry and its bullets before you start the next, so every bullet gets its
-own entry's id. For each entry:
+Call `propose_entry` once per entry, with all its bullets. Code links the bullets to the
+entry, so send every entry in the same turn.
 
-1. One fact for the entry itself. `text` names the role or degree, the organisation, the
-   place and the dates as written, e.g. "Teaching Assistant, Data Structures at Punjab
-   University College of Information Technology (PUCIT), Lahore, Jan 2026 - Present".
-   For a project: "<name> project built with <tech list>". Put the parts in `details`:
-   `org`, `role` or `degree`, `location`, `dates`, `cgpa`, `tech`, `link`.
-2. One fact per bullet, of the same kind as its entry, with `text` = the bullet and
-   `part_of` = that entry's fact id (`propose_fact` replies `<id>: <start of text>`;
-   check the text is this entry's before you use the id).
+- `text` names the role or degree, the organisation, the place and the dates as written,
+  e.g. "Teaching Assistant, Data Structures at Punjab University College of Information
+  Technology (PUCIT), Lahore, Jan 2026 - Present". For a project: "<name> project built
+  with <tech list>". `quote` is the entry's heading.
+- Put the parts in `details`: `org`, `role` or `degree`, `location`, `dates`, `cgpa`,
+  `tech`, `link`.
+- `bullets`: one item per bullet, `text` = the bullet, `quote` = its exact words.
+- If a bullet is refused, fix it with `propose_fact` and `part_of` = the entry's id.
 
 ## Skills
 
 Skill facts come only from the CV's skills lists. Tech named only in a project or job
 (its tech list or bullets) stays in that entry's `details.tech`; do not make skills of it.
 
-Every item in a skills list is one `skill` fact with `text` = the item exactly ("C/C++"
-stays one item; soft skills count too). Put the list's heading in `details.category`.
-Set `proven_by` to the ids of experience or project entries whose tech list or bullets
-name the skill; leave it empty when none does. Propose skills after the entries, so
-their ids exist.
+Call `propose_skills` once per skills line, after the entries, so their ids exist:
+`category` = the line's heading, `quote` = the whole line, `items` = every item exactly
+as listed ("C/C++" stays one item; soft skills count too). Set each item's `proven_by`
+to the ids of experience or project entries whose tech list or bullets name the skill
+(from the `propose_entry` replies); leave it empty when none does.
+
+## Second document
+
+If `find_facts` shows the CV is already stored (for example the PDF after the `.tex`),
+a fact with the same text only gets this document's quote as evidence. For an entry
+stored under other wording, pass its id as `existing_fact_id` to `propose_entry`, so no
+second entry is made.
 
 ## Interests and hobbies
 
-One `other` fact listing them, e.g. "Interests: exploring Linux systems, touch typing".
+One `other` fact with `propose_fact` listing them, e.g. "Interests: exploring Linux
+systems, touch typing".
 
 ## Certifications
 
-One `certificate` fact each, `text` as written, `details.issuer` and `details.year`.
+One `certificate` fact each with `propose_fact`, `text` as written, `details.issuer` and
+`details.year`.
 
 ## Questions
 

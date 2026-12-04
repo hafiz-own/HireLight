@@ -1,10 +1,12 @@
 """The vault agent's shape: no subagents, read-only sources, call limits (D42)."""
 
 import itertools
+import json
 from collections.abc import Callable
 from pathlib import Path
 
 import pytest
+import tiktoken
 from langchain.agents.middleware.model_call_limit import ModelCallLimitExceededError
 from langchain.messages import AIMessage
 from langgraph.store.memory import InMemoryStore
@@ -20,6 +22,8 @@ from rizzume.testing import FakeChatModel, tool_call
 LIMITS = VaultSettings()
 VAULT_TOOLS = {
     "classify_document",
+    "propose_entry",
+    "propose_skills",
     "propose_fact",
     "find_facts",
     "ask_question",
@@ -80,7 +84,8 @@ def test_no_write_to_sources_succeeds(
 
     out = agent.invoke({"messages": [task_message(cv_tex)]}, context=run_for(cv_tex))
 
-    assert "permission denied" in out["messages"][-2].content
+    reply = out["messages"][-2].content
+    assert "is not available" in reply or "permission denied" in reply
     assert (sources / f"{cv_tex.id}.txt").read_text() == cv_tex.text
 
 
@@ -122,3 +127,84 @@ def test_as_subagent_is_named_vault(
 
     assert subagent["name"] == "vault"
     assert "task" not in _tool_names(subagent["runnable"])
+
+
+def test_model_sees_only_read_file_grep_and_vault_tools(
+    tmp_path: Path,
+    cv_tex: SourceDocument,
+    run_for: Callable[..., VaultRun],
+    recording_model: Callable,
+) -> None:
+    model = recording_model()
+
+    build_agent(model, tmp_path, LIMITS).invoke(
+        {"messages": [task_message(cv_tex)]}, context=run_for(cv_tex)
+    )
+
+    assert {tool["function"]["name"] for tool in model.bound} == {"read_file", "grep"} | VAULT_TOOLS
+
+
+def test_task_message_holds_the_full_text(cv_tex: SourceDocument) -> None:
+    message = task_message(cv_tex)
+
+    assert cv_tex.text in message
+    assert f"/sources/{cv_tex.id}.txt" in message
+
+
+def test_scripted_entry_and_skills_run_completes(
+    tmp_path: Path, cv_tex: SourceDocument, store: InMemoryStore
+) -> None:
+    ta = "Teaching Assistant, Data Structures"
+    bullet = "Conducted lab sessions and mentored 100+ students"
+    model = _scripted(
+        tool_call("classify_document", {"document_type": "cv", "reason": "a resume"}, "c1"),
+        tool_call(
+            "propose_entry",
+            {
+                "kind": "experience",
+                "text": ta,
+                "quote": ta,
+                "bullets": [{"text": bullet, "quote": bullet}],
+            },
+            "c2",
+        ),
+        tool_call(
+            "propose_skills",
+            {"category": "Languages", "quote": "Python, C/C++", "items": [{"text": "Python"}]},
+            "c3",
+        ),
+    )
+    run = VaultRun.start(cv_tex, store=store)
+
+    build_agent(model, _sources(tmp_path, cv_tex), LIMITS).invoke(
+        {"messages": [task_message(cv_tex)]}, context=run
+    )
+
+    facts = {fact.text: fact for fact in load_facts(store)}
+    assert set(facts) == {ta, bullet, "Python"}
+    assert facts[bullet].part_of == facts[ta].id
+    assert len(run.result.facts_proposed) == 3
+
+
+def test_fixed_prompt_is_within_3800_tokens(
+    tmp_path: Path,
+    cv_tex: SourceDocument,
+    run_for: Callable[..., VaultRun],
+    recording_model: Callable,
+) -> None:
+    """System prompt plus tool schemas, resent every turn (V-001b budget; baseline 4,075)."""
+    model = recording_model()
+    build_agent(model, tmp_path, LIMITS).invoke(
+        {"messages": [task_message(cv_tex)]}, context=run_for(cv_tex)
+    )
+    system = model.prompts[0][0]
+    blocks = system.content if isinstance(system.content, list) else [system.content]
+    text = "".join(b["text"] if isinstance(b, dict) else b for b in blocks)
+    encoding = tiktoken.get_encoding("o200k_base")
+
+    tokens = len(encoding.encode(text)) + sum(
+        len(encoding.encode(json.dumps(tool))) for tool in model.bound
+    )
+
+    print(f"fixed prompt: {tokens} tokens")
+    assert tokens <= 3800

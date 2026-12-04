@@ -2,8 +2,12 @@
 
 from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 
 import pytest
+from langchain.messages import AIMessage
+from langchain_core.messages import BaseMessage
+from langchain_core.utils.function_calling import convert_to_openai_tool
 from langgraph.store.memory import InMemoryStore
 
 from rizzume.components.vault.tools import VaultRun
@@ -79,5 +83,31 @@ def scripted() -> Callable[..., tuple[FakeChatModel, Script]]:
     def make(*items: object) -> tuple[FakeChatModel, Script]:
         script = Script(*items)
         return FakeChatModel(messages=script), script
+
+    return make
+
+
+class RecordingModel(FakeChatModel):
+    """A scripted model that also keeps the tool schemas it is bound with and every prompt."""
+
+    bound: list[dict[str, Any]] = []
+    prompts: list[list[BaseMessage]] = []
+
+    def bind_tools(self, tools: Any, **kwargs: Any) -> RecordingModel:
+        """Record the schemas the model would receive, then ignore them."""
+        self.bound = [convert_to_openai_tool(tool) for tool in tools]
+        return self
+
+    def _generate(self, messages: list[BaseMessage], *args: Any, **kwargs: Any) -> Any:
+        self.prompts.append(messages)
+        return super()._generate(messages, *args, **kwargs)
+
+
+@pytest.fixture
+def recording_model() -> Callable[..., RecordingModel]:
+    """Return a factory for a model that plays the given replies, then "Done.", and records."""
+
+    def make(*messages: AIMessage) -> RecordingModel:
+        return RecordingModel(messages=iter([*messages, AIMessage(content="Done.")]))
 
     return make
