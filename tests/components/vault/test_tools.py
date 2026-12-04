@@ -50,6 +50,49 @@ def test_pdf_quote_across_a_wrapped_line_gets_a_page(
     assert load_facts(store)[0].evidence[0].location == "page 1"
 
 
+def test_github_runs_give_github_evidence_with_the_repo_url(store: InMemoryStore) -> None:
+    text = (
+        "Repository: me/one\none languages: Python 100%\n"
+        "Repository: me/two\ntwo languages: Python 100%\n"
+    )
+    batch = SourceDocument(
+        connector="github",
+        name="github: me",
+        uri="https://github.com/me",
+        media_type="text/markdown",
+        text=text,
+    )
+    run = VaultRun.start(batch, store=store, document_type="github")
+
+    run.propose_fact("project", "two", quote="two languages: Python 100%")
+
+    assert load_facts(store)[0].evidence[0].model_dump() == {
+        "source_type": "github",
+        "source_ref": "https://github.com/me/two",
+        "location": "me/two, line 4",
+        "quote": "two languages: Python 100%",
+    }
+
+
+def test_classify_refuses_github(run_for: RunFor, cv_tex: SourceDocument) -> None:
+    """Only code sets `github`; a file can never be classified as one (V-005)."""
+    run = run_for(cv_tex, document_type=None)
+
+    assert run.classify("github", "repo").startswith("Error: document_type must be one of")
+
+
+def test_a_github_batch_cannot_be_reclassified(store: InMemoryStore) -> None:
+    batch = SourceDocument(
+        connector="github", name="b", uri="u", media_type="text/markdown", text="Repository: me/a"
+    )
+    run = VaultRun.start(batch, store=store, document_type="github")
+
+    reply = run.classify("project_doc", "a write-up")
+
+    assert reply.startswith("Error:")
+    assert run.document_type == run.result.document_type == "github"
+
+
 def test_other_documents_give_file_evidence(
     run_for: RunFor, cv_tex: SourceDocument, store: InMemoryStore
 ) -> None:
@@ -455,6 +498,27 @@ def test_skill_already_stored_gets_evidence(
     [fact] = load_facts(store)
     assert reply == f"{first}: Kotlin (evidence added)"
     assert len(fact.evidence) == 2
+
+
+def test_stored_skill_gains_new_proven_by_links_only(
+    run_for: RunFor, cv_tex: SourceDocument, store: InMemoryStore
+) -> None:
+    """A skill seen again with a new project keeps its links and adds that one (V-005)."""
+    run = run_for(cv_tex)
+    old, new, gone = (
+        _id(run.propose_fact("project", t, quote=t))
+        for t in ["Space Invaders", "Dots and Boxes", "Inventory Management System"]
+    )
+    rejected = next(f for f in load_facts(store) if f.id == gone)
+    put_fact(store, rejected.model_copy(update={"status": "rejected"}))
+    skill = _id(run.propose_fact("skill", "Python", quote="Python", proven_by=[old]))
+
+    reply = run.propose_skills(
+        "Languages", LANGUAGES, [SkillItem(text="Python", proven_by=[new, gone])]
+    )
+
+    assert reply == f"{skill}: Python (evidence added)"
+    assert next(f for f in load_facts(store) if f.id == skill).proven_by == [old, new]
 
 
 def test_new_tools_need_classification_first(

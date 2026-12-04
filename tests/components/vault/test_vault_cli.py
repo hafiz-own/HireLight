@@ -1,5 +1,6 @@
 """`rizzume vault ...`: ingest, show, review, script commands, rules, prefs, contact."""
 
+import json
 from collections.abc import Callable
 from datetime import timedelta
 from pathlib import Path
@@ -27,6 +28,7 @@ from rizzume.storage import get_contact, load_facts, put_contact, put_fact, put_
 from rizzume.testing import tool_call
 
 runner = CliRunner()
+GITHUB_FIXTURES = Path(__file__).parents[2] / "fixtures" / "github"
 
 SCRIPT = [
     tool_call("classify_document", {"document_type": "cv", "reason": "a resume"}, "c1"),
@@ -652,3 +654,148 @@ def test_review_and_show_point_at_open_questions(vault: SqliteStore) -> None:
 
     assert "1 open questions (see vault questions)" in reviewed.output
     assert "1 open questions (see vault questions)" in shown.output
+
+
+# --- GitHub (V-005, D49) ---
+
+DONE = AIMessage(content="Done.")
+OWNER = "hafiz-own"
+SECRET = {
+    "name": "secret-repo",
+    "full_name": f"{OWNER}/secret-repo",
+    "private": True,
+    "fork": False,
+    "archived": False,
+    "language": "Go",
+    "pushed_at": "2026-01-01T00:00:00Z",
+}
+
+
+@pytest.fixture
+def use_github(
+    use_model: Callable,
+    github_replay: Callable,
+    scripted: Callable,
+    monkeypatch: pytest.MonkeyPatch,
+) -> Callable[..., tuple[object, object]]:
+    """Return `install(*replies)`: the CLI gets a replayed connector (plus one private repo)
+    and a scripted model; returns the transport and the script."""
+
+    def install(*replies: object) -> tuple[object, object]:
+        saved = json.loads((GITHUB_FIXTURES / "user_repos.json").read_text())
+        [(key, entry)] = saved.items()
+        connector, transport = github_replay({key: entry | {"body": [*entry["body"], SECRET]}})
+        monkeypatch.setattr(cli, "get_connector", lambda name, settings=None: connector)
+        model, script = scripted(*replies)
+        use_model(model)
+        return transport, script
+
+    return install
+
+
+def _contents_fetched(transport) -> bool:
+    return any("/repos/" in url for _, url in transport.requests)
+
+
+def test_connect_github_prints_login_and_source(use_github: Callable) -> None:
+    transport, script = use_github()
+
+    result = runner.invoke(build_app(), ["vault", "connect", "github"])
+
+    assert result.exit_code == 0, result.output
+    assert f"GitHub login: {OWNER}" in result.output
+    assert "token from .env" in result.output
+    assert script.calls == 0
+    assert not _contents_fetched(transport)
+
+
+def test_checklist_first_time_ticks_and_q_cancels(use_github: Callable) -> None:
+    transport, script = use_github()
+
+    result = runner.invoke(build_app(), ["vault", "ingest", "github"], input="q\n")
+
+    assert result.exit_code == 0, result.output
+    lines = result.output.splitlines()
+    assert any(line.strip().startswith("1. [x] Calculator") for line in lines)
+    assert any("skipped: fork  dotfiles" in line for line in lines)
+    secret = next(line for line in lines if "secret-repo" in line)
+    assert "[ ]" in secret and secret.endswith("private")
+    assert "13 repos ticked, 0 probably unchanged (skipped), about" in result.output
+    assert not _contents_fetched(transport)
+    assert script.calls == 0
+    assert api.load_ticks(resolve_store(None), "default") is None
+
+
+def test_checklist_flips_accepts_saves_and_starts_from_saved(use_github: Callable) -> None:
+    # 3 carouself and 5 Coding-Agent are unticked; 6 is the fork dotfiles.
+    transport, script = use_github(DONE, DONE)
+
+    result = runner.invoke(build_app(), ["vault", "ingest", "github"], input="3 5-6\n\n")
+
+    assert result.exit_code == 0, result.output
+    assert "6. dotfiles is a fork; forks are not read" in result.output
+    saved = api.load_ticks(resolve_store(None), "default")
+    assert f"{OWNER}/carouself" not in saved["ticked"]
+    assert f"{OWNER}/Coding-Agent" not in saved["ticked"]
+    assert f"{OWNER}/secret-repo" not in saved["ticked"]
+    assert len(saved["ticked"]) == 11
+    assert script.calls == 2  # 11 repos: two batches
+
+    again = runner.invoke(build_app(), ["vault", "ingest", "github"], input="q\n")
+    assert any(line.strip().startswith("3. [ ] carouself") for line in again.output.splitlines())
+    assert "11 repos ticked, 11 probably unchanged (skipped), about 0 tokens" in again.output
+
+
+def test_bad_flip_line_asks_again(use_github: Callable) -> None:
+    use_github()
+
+    result = runner.invoke(build_app(), ["vault", "ingest", "github"], input="99\nq\n")
+
+    assert "out of range" in result.output
+    assert result.exit_code == 0
+
+
+def test_yes_uses_saved_ticks_without_a_prompt(use_github: Callable) -> None:
+    use_github(DONE)
+    [entry] = json.loads((GITHUB_FIXTURES / "user_repos.json").read_text()).values()
+    seen = [repo["full_name"] for repo in [*entry["body"], SECRET]]
+    api.save_ticks(resolve_store(None), "default", OWNER, [f"{OWNER}/Calculator"], seen)
+
+    result = runner.invoke(build_app(), ["vault", "ingest", "github", "--yes"])
+
+    assert result.exit_code == 0, result.output
+    assert f"github: {OWNER} (Calculator..Calculator)" in result.output
+    assert "[x]" not in result.output
+
+
+def test_repos_option_skips_the_checklist_and_saves_nothing(use_github: Callable) -> None:
+    use_github(DONE)
+
+    result = runner.invoke(
+        build_app(), ["vault", "ingest", "github", "--repos", "Calculator,carouself"]
+    )
+
+    assert result.exit_code == 0, result.output
+    assert f"github: {OWNER} (Calculator..carouself)" in result.output
+    assert api.load_ticks(resolve_store(None), "default") is None
+
+
+def test_github_word_routes_to_github_and_dot_slash_to_files(
+    isolated: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    calls: list[str] = []
+    monkeypatch.setattr(cli, "_ingest_github", lambda *a: calls.append("github"))
+    monkeypatch.setattr(cli, "ingest", lambda path, force: calls.append(f"files {path}") or None)
+    monkeypatch.setattr(cli, "_finish", lambda report: None)
+
+    runner.invoke(build_app(), ["vault", "ingest", "github"])
+    runner.invoke(build_app(), ["vault", "ingest", "./github"])
+
+    assert calls == ["github", "files ./github"]
+
+
+def test_yes_with_a_file_path_is_an_error(isolated: Path) -> None:
+    result = runner.invoke(build_app(), ["vault", "ingest", "./notes.md", "--yes"])
+
+    assert result.exit_code == 1
+    assert "--yes and --repos are for github only" in result.output

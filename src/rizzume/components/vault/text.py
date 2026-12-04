@@ -19,6 +19,8 @@ _LATEX_ESCAPED = "&%$#_"
 # Spacing and punctuation that layout changes between formats; `+`, `#` and `/` are kept,
 # so "C", "C++", "C#" and "C/C++" stay different skills.
 _LOOSE = re.compile(r"[\s.,;:!?()\[\]'\"-]+")
+# The first line of each repo in a GitHub batch text (V-005), written by the connector.
+_REPOSITORY_LINE = re.compile(r"^Repository: (\S+)$", re.MULTILINE)
 # Two texts at least this similar (rapidfuzz `token_set_ratio`) may say the same thing (D43).
 SIMILAR = 85
 
@@ -69,12 +71,21 @@ def find_quote(text: str, quote: str) -> int | None:
     return None if position < 0 else origin[kept[position]]
 
 
+def repo_at(text: str, offset: int) -> str | None:
+    """The `owner/repo` of the nearest `Repository:` line at or above `offset`, or `None`."""
+    found = [m.group(1) for m in _REPOSITORY_LINE.finditer(text) if m.start() <= offset]
+    return found[-1] if found else None
+
+
 def location(document: SourceDocument, offset: int) -> str:
     """`page N` for a PDF (pages are joined by form feeds), otherwise `line N`.
 
-    Text a vision model transcribed from an image says so (V-004, D48).
+    Text a vision model transcribed from an image says so (V-004, D48); a GitHub batch
+    names the repo the line belongs to (V-005, D49).
     """
     before = document.text[:offset]
+    if document.connector == "github" and (repo := repo_at(document.text, offset)):
+        return f"{repo}, line {before.count(chr(10)) + 1}"
     if document.metadata.get("transcribed_by"):
         return f"vision transcript, line {before.count(chr(10)) + 1}"
     if document.media_type == "application/pdf":

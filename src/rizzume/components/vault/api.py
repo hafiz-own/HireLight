@@ -2,7 +2,9 @@
 
 `ingest` reads files through the files connector, keeps each document's text in a
 read-only sources folder, and runs the vault agent once per new document. An image is first
-transcribed by the `vision` model; the agent reads the transcript (V-004, D48). Review,
+transcribed by the `vision` model; the agent reads the transcript (V-004, D48).
+`ingest_github` reads the user's ticked GitHub repos, in batches, with the repo-reader
+subagent (V-005, D49). Review,
 memory rules, preferences and contact (V-002) and answering questions (V-003) are plain
 Python, re-exported here so other code imports only this module (CLAUDE.md section 8).
 """
@@ -20,7 +22,17 @@ from langchain_core.language_models import BaseChatModel
 from langgraph.graph.state import CompiledStateGraph
 from langgraph.store.base import BaseStore
 
-from rizzume.components.vault.agent import build_agent, task_message
+from rizzume.components.vault.agent import build_agent, github_task_message, task_message
+from rizzume.components.vault.github import (
+    TOKENS_PER_REPO,
+    batches,
+    combine,
+    forks,
+    index_lines,
+    load_ticks,
+    save_ticks,
+    starting_ticks,
+)
 from rizzume.components.vault.memory import add_rule, forget_rule, list_rules
 from rizzume.components.vault.prefs import get_preferences, set_contact, set_preferences
 from rizzume.components.vault.questions import (
@@ -44,6 +56,7 @@ from rizzume.components.vault.tools import VaultRun
 from rizzume.components.vault.vision import transcribe
 from rizzume.config import AppSettings, StorageSettings
 from rizzume.connectors import get_connector
+from rizzume.connectors.github import GitHubConnector
 from rizzume.contracts import (
     DocumentResult,
     IgnoredItem,
@@ -59,6 +72,7 @@ from rizzume.storage import connect, load_facts, open_store
 logger = logging.getLogger(__name__)
 
 __all__ = [
+    "TOKENS_PER_REPO",
     "FactEdit",
     "QuestionError",
     "add_rule",
@@ -71,14 +85,18 @@ __all__ = [
     "forget_rule",
     "get_preferences",
     "ingest",
+    "ingest_github",
     "list_rules",
+    "load_ticks",
     "merge",
     "move",
     "open_questions",
     "pending_facts",
     "reject",
+    "save_ticks",
     "set_contact",
     "set_preferences",
+    "starting_ticks",
 ]
 
 SOURCES = "sources"
@@ -179,21 +197,105 @@ def _ingest_one(
         run.result.ignored.append(
             IgnoredItem(item=f"pages {pages.replace(',', ', ')}", reason=reason)
         )
+    message = task_message(document, facts_stored=bool(load_facts(store, user_id)))
+    if _run_agent(agent, run, message, counter):
+        _record_source(store, user_id, document)
+    return run.result
+
+
+def _run_agent(agent: CompiledStateGraph, run: VaultRun, message: str, counter: RunCounter) -> bool:
+    """Run the agent on its document's own thread; True when the run completed."""
+    document = run.document
     try:
         agent.invoke(
-            {"messages": [task_message(document, facts_stored=bool(load_facts(store, user_id)))]},
+            {"messages": [message]},
             context=run,
             config={"configurable": {"thread_id": document.id}, "callbacks": [counter]},
         )
     except Exception as error:  # a failed run must not stop the other documents
         run.result.reason = _error_line(error)
         logger.warning("vault: %s incomplete: %s", document.name, run.result.reason)
+        return False
     else:
         run.result.status = "complete"
-        _record_source(store, user_id, document)
+        return True
     finally:
         _count(run.result, counter)
-    logger.info("vault: %s took %d model calls", document.name, counter.model_calls)
+        logger.info("vault: %s took %d model calls", document.name, counter.model_calls)
+
+
+def ingest_github(
+    repos: list[str] | None = None,
+    *,
+    force: bool = False,
+    user_id: str = "default",
+    store: BaseStore | None = None,
+    data_dir: Path | None = None,
+    model: BaseChatModel | None = None,
+    settings: AppSettings | None = None,
+    connector: GitHubConnector | None = None,
+) -> IngestReport:
+    """Read the user's GitHub repos into proposed projects, skills and evidence (V-005, D49).
+
+    `repos` names `owner/repo` (a bare name is the user's own); `None` uses the saved
+    checklist ticks, or public non-forks the first time. Forks are never read. A repo whose
+    text is unchanged since a complete run is skipped unless `force`. Nothing reaches a
+    model when nothing is left to read. Raises `ConnectorError` without a token, for a
+    refused token or a spent rate limit, before any model call.
+    """
+    settings = settings or AppSettings.load()
+    data_dir = data_dir or StorageSettings().rizzume_data_dir
+    store = store or open_store(connect(data_dir / "rizzume.db"))
+    github = connector or get_connector("github", settings)
+    login = github.login()
+    listings = github.list_repos()
+    report = IngestReport(user_id=user_id, target="github", skipped_files=forks(listings))
+    if repos is None:
+        names = starting_ticks(listings, load_ticks(store, user_id))
+    else:
+        names = {name if "/" in name else f"{login}/{name}" for name in repos}
+        names -= {r.full_name for r in listings if r.fork}
+    fetched = github.fetch(",".join(sorted(names)))
+    report.skipped_files += [SkippedFile(uri=s.uri, reason=s.reason) for s in fetched.skipped]
+    to_read = []
+    for document in fetched.documents:
+        previous = None if force else _ingested_before(store, user_id, document)
+        if previous:
+            reason = f"unchanged since {previous[:10]}"
+            report.skipped_files.append(SkippedFile(uri=document.uri, reason=reason))
+        else:
+            to_read.append(document)
+    if to_read:
+        folder = sources_dir(data_dir)
+        folder.mkdir(parents=True, exist_ok=True)
+        agent = build_agent(
+            model or get_chat_model("main"), folder, settings.vault, store, github=True
+        )
+        with track_usage("vault") as usage:
+            for batch in batches(to_read):
+                report.documents.append(_ingest_batch(batch, login, agent, store, folder, user_id))
+        report.tokens = {name: c["total_tokens"] for name, c in usage.usage_metadata.items()}
+    report.finished_at = utc_now()
+    return report
+
+
+def _ingest_batch(
+    batch: list[SourceDocument],
+    login: str,
+    agent: CompiledStateGraph,
+    store: BaseStore,
+    folder: Path,
+    user_id: str,
+) -> DocumentResult:
+    """One run over a batch's combined text; its repos are recorded only if it completes."""
+    combined = combine(batch, login)
+    (folder / f"{combined.id}.txt").write_text(combined.text, encoding="utf-8")
+    run = VaultRun.start(combined, store=store, user_id=user_id, document_type="github")
+    stored = bool(load_facts(store, user_id))
+    message = github_task_message(combined, index_lines(batch), facts_stored=stored)
+    if _run_agent(agent, run, message, RunCounter()):
+        for document in batch:  # an incomplete batch is read again next time
+            _record_source(store, user_id, document)
     return run.result
 
 
@@ -269,5 +371,7 @@ def _record_source(store: BaseStore, user_id: str, document: SourceDocument) -> 
             "media_type": document.media_type,
             "sha256": document.metadata.get("sha256", ""),
             "ingested_at": utc_now().isoformat(),
+            # A repo's last push, so the checklist can tell "probably unchanged" (V-005).
+            **({"pushed_at": pushed} if (pushed := document.metadata.get("pushed_at")) else {}),
         },
     )

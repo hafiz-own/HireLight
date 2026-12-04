@@ -1,4 +1,4 @@
-"""`rizzume vault ...`: ingest files, review what the vault proposed, rules, prefs, contact."""
+"""`rizzume vault ...`: ingest files and GitHub repos, review proposals, rules, prefs, contact."""
 
 import sys
 from typing import Annotated
@@ -8,8 +8,22 @@ from langgraph.store.base import BaseStore
 from pydantic import ValidationError
 
 from rizzume.components.vault import memory, questions, review
-from rizzume.components.vault.api import ingest
+from rizzume.components.vault.api import (
+    TOKENS_PER_REPO,
+    ingest,
+    ingest_github,
+    load_ticks,
+    save_ticks,
+    starting_ticks,
+)
+from rizzume.components.vault.checklist import (
+    checklist_lines,
+    cost_line,
+    parse_flips,
+    probably_unchanged,
+)
 from rizzume.components.vault.evals.files_spec import FILES_SPEC
+from rizzume.components.vault.evals.github_spec import GITHUB_SPEC
 from rizzume.components.vault.evals.spec import SPEC
 from rizzume.components.vault.prefs import (
     city_default,
@@ -21,7 +35,8 @@ from rizzume.components.vault.question_walk import QuestionWalk, block
 from rizzume.components.vault.store import resolve_store
 from rizzume.components.vault.walk import Walk, decide_suggestions, edit_form
 from rizzume.config import ConfigError
-from rizzume.connectors import ConnectorError
+from rizzume.connectors import ConnectorError, get_connector
+from rizzume.connectors.github import TOKEN_SOURCE_LINES, GitHubConnector
 from rizzume.contracts import Fact, IngestReport
 from rizzume.evals import add_eval_command
 from rizzume.storage import get_contact, load_facts
@@ -65,14 +80,31 @@ def _report_lines(report: IngestReport) -> list[str]:
 
 @app.command("ingest")
 def ingest_command(
-    path: Annotated[str, typer.Argument(help="A file or a folder to read.")],
-    force: Annotated[bool, typer.Option(help="Read files again even if already ingested.")] = False,
+    path: Annotated[str, typer.Argument(help="A file or folder, or github for your repos.")],
+    force: Annotated[bool, typer.Option(help="Read again even if already ingested.")] = False,
+    yes: Annotated[bool, typer.Option(help="github: use the saved ticks, no checklist.")] = False,
+    repos: Annotated[
+        str | None, typer.Option(help="github: read only these repos (a,b), once, unsaved.")
+    ] = None,
 ) -> None:
-    """Read files into proposed facts. Review them later; nothing is confirmed here."""
+    """Read files or GitHub repos into proposed facts. Review them later; nothing is confirmed.
+
+    The word github means your GitHub repos; write ./github for a folder of that name.
+    """
+    if path != "github" and (yes or repos is not None):
+        raise _fail("--yes and --repos are for github only.")
     try:
+        if path == "github":
+            _ingest_github(yes, repos, force)
+            return
         report = ingest(path, force=force)
     except (ConnectorError, ConfigError) as error:
         raise _fail(error) from error
+    _finish(report)
+
+
+def _finish(report: IngestReport) -> None:
+    """Print the report, decide rule suggestions in a terminal, exit 1 if a run is incomplete."""
     typer.echo("\n".join(_report_lines(report)))
     ids = {i for d in report.documents for i in d.memory_suggestions}
     if ids and _is_interactive():
@@ -81,6 +113,71 @@ def ingest_command(
         decide_suggestions(suggestions, "ingest", store, "default")
     if any(d.status == "incomplete" for d in report.documents):
         raise typer.Exit(1)
+
+
+def _ingest_github(yes: bool, repos: str | None, force: bool) -> None:
+    """The checklist (unless --yes or --repos), then the ingest of the repos to read."""
+    store = resolve_store(None)
+    connector = get_connector("github")
+    names: list[str] | None = None
+    if repos is not None:
+        names = [name.strip() for name in repos.split(",") if name.strip()]
+    elif not yes:
+        names = _checklist(connector, store, force)
+        if names is None:
+            typer.echo("Cancelled: no repo was read.")
+            return
+    report = ingest_github(names, force=force, store=store, connector=connector)
+    if not report.documents:
+        typer.echo("No repos to read.")
+    _finish(report)
+
+
+def _checklist(connector: GitHubConnector, store: BaseStore, force: bool) -> list[str] | None:
+    """Show the repos, let the user flip ticks; save and return them, or `None` on `q`."""
+    login = connector.login()
+    listings = sorted(connector.list_repos(), key=lambda repo: repo.name.casefold())
+    ticked = starting_ticks(listings, load_ticks(store, "default"))
+    while True:
+        typer.echo("\n".join(checklist_lines(listings, ticked)))
+        unchanged = 0 if force else probably_unchanged(store, "default", listings, ticked)
+        typer.echo(cost_line(len(ticked), unchanged, TOKENS_PER_REPO))
+        line = typer.prompt(
+            "Numbers or ranges to flip (empty line accepts, q cancels)",
+            default="",
+            show_default=False,
+        ).strip()
+        if line.lower() == "q":
+            return None
+        if not line:
+            break
+        flips = parse_flips(line, len(listings))
+        if isinstance(flips, str):
+            typer.echo(flips)
+            continue
+        for number in sorted(flips):
+            repo = listings[number - 1]
+            if repo.fork:
+                typer.echo(f"{number}. {repo.name} is a fork; forks are not read")
+            else:
+                ticked ^= {repo.full_name}
+    save_ticks(store, "default", login, ticked, {repo.full_name for repo in listings})
+    return sorted(ticked)
+
+
+@app.command("connect")
+def connect_command(
+    source: Annotated[str, typer.Argument(help="What to connect: github.")],
+) -> None:
+    """Check access to a source: shows the login and where the token comes from."""
+    if source != "github":
+        raise _fail("Only github can be connected.")
+    try:
+        connector = get_connector("github")
+        login = connector.login()
+    except (ConnectorError, ConfigError) as error:
+        raise _fail(error) from error
+    typer.echo(f"GitHub login: {login}\ntoken: {TOKEN_SOURCE_LINES[connector.token_source]}")
 
 
 def _fact_lines(facts: list[Fact]) -> list[str]:
@@ -408,4 +505,4 @@ def contact(
     typer.echo(current.model_dump_json(indent=2, exclude_none=True) if current else "No contact.")
 
 
-add_eval_command(app, SPEC, extra={"files": FILES_SPEC})
+add_eval_command(app, SPEC, extra={"files": FILES_SPEC, "github": GITHUB_SPEC})

@@ -4,19 +4,24 @@ import itertools
 import json
 from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 
 import pytest
 import tiktoken
 from deepagents import create_deep_agent
 from langchain.agents.middleware.model_call_limit import ModelCallLimitExceededError
-from langchain.messages import AIMessage
+from langchain.messages import AIMessage, ToolMessage
+from langchain_core.messages import BaseMessage
+from langchain_core.utils.function_calling import convert_to_openai_tool
 from langgraph.store.memory import InMemoryStore
 
 from rizzume.components.vault.agent import (
     PERMISSIONS,
+    READER_MODEL_CALLS,
     as_subagent,
     backend_for,
     build_agent,
+    github_task_message,
     task_message,
 )
 from rizzume.components.vault.memory import AGENTS_FILE, add_rule, list_rules, pending_suggestions
@@ -443,3 +448,157 @@ def test_someone_elses_certificate_records_nothing(tmp_path: Path, store: InMemo
     assert load_facts(store) == before
     assert run.result.facts_proposed == []
     assert [i.item for i in run.result.ignored] == ["whole document"]
+
+
+# --- GitHub runs: the repo-reader subagent (V-005, D49) ---
+
+# Measured with an empty AGENTS.md, rounded up to 50 plus 100 (V-002 rule): the main agent
+# (system + tools, task included) 4,864; the repo-reader (its system prompt, skill listing,
+# read_file, grep and RepoReport) 1,868 (V-005).
+GITHUB_PROMPT_CEILING = 5_000
+READER_PROMPT_CEILING = 2_000
+REPORT = {
+    "repo": "me/demo",
+    "keep": True,
+    "summary": {"text": "A demo tool", "quote": "demo description: A demo tool"},
+    "bullets": [],
+    "tech": [],
+    "skills_line": None,
+}
+
+
+class BindLog(FakeChatModel):
+    """A scripted model that keeps the tool names of every bind and every prompt, in order."""
+
+    binds: list[list[dict[str, Any]]] = []
+    prompts: list[list[BaseMessage]] = []
+
+    def bind_tools(self, tools: Any, **kwargs: Any) -> BindLog:
+        """Record the schemas the caller would send, then ignore them."""
+        self.binds.append([convert_to_openai_tool(tool) for tool in tools])
+        return self
+
+    def _generate(self, messages: list[BaseMessage], *args: Any, **kwargs: Any) -> Any:
+        self.prompts.append(messages)
+        return super()._generate(messages, *args, **kwargs)
+
+
+def _names(schemas: list[dict[str, Any]]) -> set[str]:
+    return {schema["function"]["name"] for schema in schemas}
+
+
+def _text(message: BaseMessage) -> str:
+    blocks = message.content if isinstance(message.content, list) else [message.content]
+    return "".join(b["text"] if isinstance(b, dict) else b for b in blocks)
+
+
+def _tokens(system: BaseMessage, schemas: list[dict[str, Any]]) -> int:
+    encoding = tiktoken.get_encoding("o200k_base")
+    return len(encoding.encode(_text(system))) + sum(
+        len(encoding.encode(json.dumps(schema))) for schema in schemas
+    )
+
+
+GITHUB_TEXT = "Repository: me/demo\ndemo description: A demo tool\ndemo README: (none)"
+
+
+@pytest.fixture
+def github_batch(tmp_path: Path) -> SourceDocument:
+    """A one-repo GitHub batch written to `tmp_path` as its sources folder."""
+    batch = SourceDocument(
+        connector="github",
+        name="github: me (demo..demo)",
+        uri="https://github.com/me",
+        media_type="text/markdown",
+        text=GITHUB_TEXT,
+    )
+    (tmp_path / f"{batch.id}.txt").write_text(batch.text)
+    return batch
+
+
+def _github_run(
+    model: FakeChatModel, tmp_path: Path, batch: SourceDocument, store: InMemoryStore
+) -> dict[str, Any]:
+    run = VaultRun.start(batch, store=store, document_type="github")
+    message = github_task_message(batch, ["- me/demo: lines 1-3"], facts_stored=False)
+    return build_agent(model, tmp_path, LIMITS, store, github=True).invoke(
+        {"messages": [message]}, context=run
+    )
+
+
+def _task(description: str = "Read me/demo, lines 1-3") -> AIMessage:
+    return tool_call("task", {"description": description, "subagent_type": "repo-reader"}, "t1")
+
+
+def test_github_run_has_task_with_only_the_repo_reader(
+    tmp_path: Path, github_batch: SourceDocument, store: InMemoryStore
+) -> None:
+    model = BindLog(messages=iter([AIMessage(content="Done.")]))
+
+    _github_run(model, tmp_path, github_batch, store)
+
+    [task] = [t for t in model.binds[0] if t["function"]["name"] == "task"]
+    description = task["function"]["description"]
+    assert "- repo-reader:" in description
+    assert "- general-purpose:" not in description
+    assert _names(model.binds[0]) == {"read_file", "grep", "task"} | VAULT_TOOLS
+    system = _text(model.prompts[0][0])
+    assert "read-cv" in system
+    assert "read-github-repo" not in system
+
+
+def test_repo_reader_sees_no_proposal_tool_and_its_own_skill(
+    tmp_path: Path, github_batch: SourceDocument, store: InMemoryStore
+) -> None:
+    model = BindLog(
+        messages=iter([_task(), tool_call("RepoReport", REPORT, "r1"), AIMessage(content="Done.")])
+    )
+
+    out = _github_run(model, tmp_path, github_batch, store)
+
+    assert _names(model.binds[1]) == {"read_file", "grep", "RepoReport"}
+    reader_system = _text(model.prompts[1][0])
+    assert "read-github-repo" in reader_system
+    assert "read-cv" not in reader_system
+    reply = next(m for m in out["messages"] if isinstance(m, ToolMessage) and m.name == "task")
+    assert json.loads(reply.content)["summary"]["quote"] == "demo description: A demo tool"
+
+
+def test_looping_repo_reader_stops_and_the_main_run_goes_on(
+    tmp_path: Path, github_batch: SourceDocument, store: InMemoryStore
+) -> None:
+    path = f"/sources/{github_batch.id}.txt"
+    loop = [tool_call("read_file", {"file_path": path}, f"r{i}") for i in range(READER_MODEL_CALLS)]
+    model = FakeChatModel(messages=iter([_task(), *loop, AIMessage(content="Done.")]))
+
+    out = _github_run(model, tmp_path, github_batch, store)
+
+    reply = next(m for m in out["messages"] if isinstance(m, ToolMessage) and m.name == "task")
+    assert "limit" in reply.content
+    assert out["messages"][-1].content == "Done."
+
+
+def test_github_task_message_holds_the_index_not_the_text(github_batch: SourceDocument) -> None:
+    message = github_task_message(github_batch, ["- me/demo: lines 1-3"], facts_stored=True)
+
+    assert "- me/demo: lines 1-3" in message
+    assert f"/sources/{github_batch.id}.txt" in message
+    assert "repo-reader" in message
+    assert "conflict-check" in message
+    assert "A demo tool" not in message
+
+
+def test_github_fixed_prompts_are_within_their_ceilings(
+    tmp_path: Path, github_batch: SourceDocument, store: InMemoryStore
+) -> None:
+    model = BindLog(
+        messages=iter([_task(), tool_call("RepoReport", REPORT, "r1"), AIMessage(content="Done.")])
+    )
+    _github_run(model, tmp_path, github_batch, store)
+
+    main = _tokens(model.prompts[0][0], model.binds[0])
+    reader = _tokens(model.prompts[1][0], model.binds[1])
+
+    print(f"github main fixed prompt: {main} tokens; repo-reader: {reader} tokens")
+    assert main <= GITHUB_PROMPT_CEILING
+    assert reader <= READER_PROMPT_CEILING

@@ -28,6 +28,7 @@ from rizzume.components.vault.text import (
     find_quote,
     location,
     normalise,
+    repo_at,
     same_text,
     similarity,
 )
@@ -38,6 +39,7 @@ from rizzume.contracts import (
     Evidence,
     Fact,
     FactKind,
+    FileDocumentType,
     IgnoredItem,
     MemorySuggestion,
     QuestionOption,
@@ -145,16 +147,25 @@ class VaultRun:
         offset = find_quote(self.document.text, quote)
         if offset is None:
             return None
+        source_type, source_ref = "file", self.document.uri
+        if self.document_type == "cv":
+            source_type = "cv"
+        elif self.document_type == "github":
+            # The repo's own URL, so the user can open what the quote came from (V-005).
+            source_type = "github"
+            source_ref = f"https://github.com/{repo_at(self.document.text, offset)}"
         return Evidence(
-            source_type="cv" if self.document_type == "cv" else "file",
-            source_ref=self.document.uri,
+            source_type=source_type,
+            source_ref=source_ref,
             location=location(self.document, offset),
             quote=quote.strip(),
         )
 
     def classify(self, document_type: str, reason: str, holder_name: str | None = None) -> str:
         """Record what kind of document this is and, if issued to someone, whether to the user."""
-        types = get_args(DocumentType)
+        if self.document_type == "github":  # set by code; the agent never changes it
+            return "Error: this is a GitHub batch; it needs no classifying."
+        types = get_args(FileDocumentType)
         holder = (holder_name or "").strip()
         if document_type not in types:
             return f"Error: document_type must be one of {', '.join(types)}."
@@ -287,7 +298,7 @@ class VaultRun:
         same = _same_fact(facts.values(), kind, text, part_of)
         if same is not None:
             # The same statement from another format or a rerun: one fact, more evidence (D45).
-            return self._add_evidence(facts, same.id, evidence)
+            return self._add_evidence(facts, same.id, evidence, proven_by)
         like = _similar_bullet(facts.values(), kind, text, part_of)
         if like is not None:
             # Code never merges on a fuzzy match (D46): it points, and the agent decides.
@@ -309,15 +320,33 @@ class VaultRun:
         return fact, False
 
     def _add_evidence(
-        self, facts: dict[str, Fact], fact_id: str, evidence: Evidence
+        self,
+        facts: dict[str, Fact],
+        fact_id: str,
+        evidence: Evidence,
+        proven_by: list[str] | None = None,
     ) -> tuple[Fact, bool] | str:
-        """Add `evidence` to a stored fact (links unchanged); count it as unchanged."""
+        """Add `evidence` to a stored fact; count it as unchanged.
+
+        `proven_by` links only grow, and only to facts not rejected (V-005): a skill on the
+        CV can then be proven by a project found later.
+        """
         fact = facts.get(fact_id)
         if fact is None:
             return f"Error: unknown fact id {fact_id}."
-        if evidence not in fact.evidence:
+        links = [
+            i
+            for i in proven_by or []
+            if i not in fact.proven_by and i != fact_id and facts[i].status != "rejected"
+        ]
+        if evidence not in fact.evidence or links:
+            evidence_list = fact.evidence + ([] if evidence in fact.evidence else [evidence])
             fact = fact.model_copy(
-                update={"evidence": [*fact.evidence, evidence], "updated_at": utc_now()}
+                update={
+                    "evidence": evidence_list,
+                    "proven_by": [*fact.proven_by, *links],
+                    "updated_at": utc_now(),
+                }
             )
             put_fact(self.store, fact, self.user_id)
         if fact_id not in self.result.facts_unchanged and fact_id not in self.result.facts_proposed:
@@ -630,7 +659,7 @@ def _differing_fields(stored: Contact, new: Contact) -> list[str]:
 
 @tool
 def classify_document(
-    document_type: DocumentType,
+    document_type: FileDocumentType,
     reason: str,
     runtime: ToolRuntime[VaultRun],
     holder_name: str | None = None,

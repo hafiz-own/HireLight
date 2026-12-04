@@ -1,6 +1,13 @@
 """Quote finding that survives PDF line wraps, dash styles and LaTeX escapes."""
 
-from rizzume.components.vault.text import bare_link, digits, find_quote, location, normalise
+from rizzume.components.vault.text import (
+    bare_link,
+    digits,
+    find_quote,
+    location,
+    normalise,
+    repo_at,
+)
 from rizzume.contracts import SourceDocument
 
 WRAPPED = (
@@ -80,3 +87,23 @@ def test_location_of_a_vision_transcript() -> None:
     )
 
     assert location(document, document.text.index("Awarded")) == "vision transcript, line 2"
+
+
+BATCH = (
+    "Repository: me/one\none languages: Python 100%\none README: (none)\n" + "=" * 40 + "\n"
+    "Repository: me/two\ntwo languages: Python 100%\ntwo README (README.md):\nSame line\n"
+)
+
+
+def test_repo_at_finds_the_nearest_repository_line_above() -> None:
+    assert repo_at(BATCH, 0) == "me/one"
+    assert repo_at(BATCH, BATCH.index("two languages")) == "me/two"
+    assert repo_at("no repo here", 3) is None
+
+
+def test_github_location_names_the_repo_and_line() -> None:
+    document = SourceDocument(
+        connector="github", name="batch", uri="u", media_type="text/markdown", text=BATCH
+    )
+
+    assert location(document, BATCH.index("Same line")) == "me/two, line 8"
