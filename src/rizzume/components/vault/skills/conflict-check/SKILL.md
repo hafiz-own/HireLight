@@ -8,29 +8,34 @@ description: How to handle a document that repeats or contradicts facts already 
 Stored facts of any status count, except rejected ones. You never change a stored fact:
 a contradiction becomes a question, and the user decides.
 
-## Entries: let code compare
+Go through the document one statement at a time. For each, find the stored fact it is
+about (`find_facts` with a key word; `grep` over `/sources/` when the wording differs),
+then do exactly one of these:
 
-When the document mentions a stored education, experience or project entry, call
-`propose_entry` with `existing_fact_id` = the stored id and `details` as the document
-gives them (`dates`, `cgpa`, `link`). Code compares those and, if they differ, files the
-question itself and puts the bullets under the stored entry. Read its reply; do not ask
-again about the same detail.
+## 1. It says the same thing: add evidence, never a new fact
 
-## Contradictions only meaning shows
+Other words, more or less detail, first person ("I taught ...") are still the same
+fact. Call the proposing tool with `existing_fact_id` = the stored id and the document's
+quote. Do not propose it again in the new wording: that would be a duplicate.
 
-Compare what the document says with the stored facts by meaning: a team project vs a
-solo one, a different number ("about 40 students" vs "100+"), another language or tool
-for the same project. Use `find_facts`, and `grep` over `/sources/` when the wording
-differs.
+## 2. It contradicts the fact: ask, propose nothing
 
-For each real contradiction, call `ask_question` with `kind="conflict"` and one option
-per stored fact it contradicts: `fact_id`, the document's version as `text`, and its exact
-`quote`. Do **not** also propose that version as a fact.
+A different number ("about 40 students" vs "100+ students"), date, language or tool
+("Python with pygame" vs "C++ and Raylib"), role, or team size for the same thing is a
+contradiction. Call `ask_question` with `kind="conflict"` and one option: `fact_id` = the
+stored fact, `text` = the document's version, `quote` = its exact words. Then propose
+nothing for that statement, and do not pass the stored fact's id as `existing_fact_id`
+with this quote: the quote does not support it.
 
-## Not a conflict
+Entries are the exception: when the statement names a stored education, experience or
+project entry, call `propose_entry` with `existing_fact_id` = that entry and `details` as
+the document gives them (`dates`, `cgpa`, `link`). Code compares those, files the question
+itself and replies; do not ask again about the same detail.
 
-A statement that says the same thing in other words, or only adds detail, is not a
-conflict: add evidence with `existing_fact_id` and ask nothing.
+## 3. It is new: propose it
+
+Only what no stored fact covers. Tech or tools named in passing are not skills: in a
+document that is not a CV, propose a skill only from a list of skills.
 
 ## Ambiguity
 

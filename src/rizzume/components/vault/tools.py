@@ -21,12 +21,14 @@ from rizzume.components.vault.memory import (
     put_suggestion,
 )
 from rizzume.components.vault.text import (
+    SIMILAR,
     bare_link,
     digits,
     find_quote,
     location,
     normalise,
     same_text,
+    similarity,
 )
 from rizzume.contracts import (
     Contact,
@@ -247,6 +249,14 @@ class VaultRun:
         if same is not None:
             # The same statement from another format or a rerun: one fact, more evidence (D45).
             return self._add_evidence(facts, same.id, evidence)
+        like = _similar_bullet(facts.values(), kind, text, part_of)
+        if like is not None:
+            # Code never merges on a fuzzy match (D46): it points, and the agent decides.
+            return (
+                f'Error: this looks like {like.id} ("{like.text[:60]}"). If it is the same '
+                f"fact, pass existing_fact_id={like.id}; if it states a different value, "
+                "call ask_question instead."
+            )
         fact = Fact(
             kind=kind,  # type: ignore[arg-type]
             text=text.strip(),
@@ -519,6 +529,25 @@ def _same_fact(facts: Iterable[Fact], kind: str, text: str, part_of: str | None)
         ),
         None,
     )
+
+
+def _similar_bullet(
+    facts: Iterable[Fact], kind: str, text: str, part_of: str | None
+) -> Fact | None:
+    """The most similar live bullet under the same entry, if it scores >= `SIMILAR` (V-003).
+
+    Distinct bullets of bitbyte's CV score at most 54 against each other, while the same
+    bullet restated in other words scores 85 or more (notes/2026-12-04_v003_live_eval).
+    """
+    if part_of is None:
+        return None
+    siblings = [
+        fact
+        for fact in facts
+        if fact.part_of == part_of and fact.kind == kind and fact.status != "rejected"
+    ]
+    best = max(siblings, key=lambda fact: similarity(text, fact.text), default=None)
+    return best if best is not None and similarity(text, best.text) >= SIMILAR else None
 
 
 def _differing_fields(stored: Contact, new: Contact) -> list[str]:

@@ -165,3 +165,16 @@ def test_failed_run_still_reports_its_calls_and_tokens(
     assert result.status == "incomplete"
     assert (result.model_calls, result.tool_calls) == (2, 1)  # the failing call counts too
     assert (result.input_tokens, result.output_tokens) == (100, 10)
+
+
+def test_second_document_is_told_to_check_conflicts(
+    cv_dir: Path, recording_model: Callable, store: InMemoryStore, tmp_path: Path
+) -> None:
+    """The first message names conflict-check only once facts are stored (V-003)."""
+    first = recording_model(CLASSIFY, KOTLIN)
+    _ingest(cv_dir / "resume.tex", first, store, tmp_path)
+    second = recording_model(CLASSIFY)
+    _ingest(cv_dir / "resume.pdf", second, store, tmp_path)
+
+    assert "conflict-check" not in first.prompts[0][-1].content
+    assert "conflict-check" in second.prompts[0][-1].content

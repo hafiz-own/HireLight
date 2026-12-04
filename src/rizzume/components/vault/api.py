@@ -41,7 +41,7 @@ from rizzume.connectors import get_connector
 from rizzume.contracts import DocumentResult, IngestReport, SkippedFile, SourceDocument, utc_now
 from rizzume.llm import get_chat_model, track_usage
 from rizzume.log import mask_pii
-from rizzume.storage import connect, open_store
+from rizzume.storage import connect, load_facts, open_store
 
 logger = logging.getLogger(__name__)
 
@@ -148,7 +148,7 @@ def _ingest_one(
     counter = RunCounter()
     try:
         agent.invoke(
-            {"messages": [task_message(document)]},
+            {"messages": [task_message(document, facts_stored=bool(load_facts(store, user_id)))]},
             context=run,
             config={"configurable": {"thread_id": document.id}, "callbacks": [counter]},
         )

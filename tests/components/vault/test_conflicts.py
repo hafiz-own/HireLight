@@ -423,3 +423,36 @@ def test_a_value_in_an_open_question_is_not_proposed_too(
     )
     assert "bullet 1 refused: Error: already in question" in entry
     assert _facts(store).keys() == stored.keys()
+
+
+def test_a_restated_bullet_is_refused_with_a_pointer_to_the_stored_one(
+    run_for: RunFor, note: SourceDocument, store: InMemoryStore, stored: dict[str, Fact]
+) -> None:
+    """Code never merges on a fuzzy match (D46); it names the stored bullet instead."""
+    restated = "I taught programming fundamentals to matric students."
+    document = note.model_copy(update={"text": NOTE + restated + "\n"})
+    run = run_for(document, "other")
+
+    refused = run.propose_fact("experience", restated, quote=restated, part_of="fact_exp03")
+    added = run.propose_fact(
+        "experience", restated, quote=restated, existing_fact_id="fact_exp03b1"
+    )
+
+    assert refused.startswith("Error: this looks like fact_exp03b1")
+    assert "existing_fact_id=fact_exp03b1" in refused and "ask_question" in refused
+    assert added.endswith("(evidence added)")
+    assert _facts(store).keys() == stored.keys()
+
+
+def test_a_different_bullet_under_the_same_entry_is_stored(
+    run_for: RunFor, note: SourceDocument, store: InMemoryStore, stored: dict[str, Fact]
+) -> None:
+    reply = run_for(note, "other").propose_fact(
+        "experience",
+        "In the labs I mentored about 40 students.",
+        quote="In the labs I mentored about 40 students",
+        part_of="fact_exp01",
+    )
+
+    assert not reply.startswith("Error")
+    assert len(_facts(store)) == len(stored) + 1

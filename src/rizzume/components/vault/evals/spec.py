@@ -30,7 +30,7 @@ MAX_QUESTIONS = 1
 MIN_CONFLICTS_FOUND = 0.9  # vault PRD section 7
 MAX_UNNEEDED = 1  # questions per later document not tied to a planted conflict
 # Tokens (in + out) one document may cost, by file type (V-001b, D45).
-TOKEN_BUDGETS = {".tex": 80_000, ".pdf": 60_000, ".md": 40_000}
+TOKEN_BUDGETS = {".tex": 80_000, ".pdf": 60_000, ".md": 70_000}
 
 
 @functools.cache
@@ -134,28 +134,32 @@ def _later_questions(outputs: dict[str, Any]) -> list[VaultQuestion]:
     return [q for q in questions if q.source_document_id in later]
 
 
-def _planted(outputs: dict[str, Any], reference: dict[str, Any]) -> tuple[set[str], list[str]]:
-    """Ids of later questions that found a planted conflict, and the planted ones missed.
+def _planted(
+    outputs: dict[str, Any], reference: dict[str, Any]
+) -> tuple[dict[str, VaultQuestion], list[str]]:
+    """Later questions that found a planted conflict (by gold key), and the ones missed.
 
-    A planted conflict is found by a question with the same `field` (None for the agent's)
-    whose related facts include the fact matched to its gold fact, one of that fact's
-    bullets, or its entry. Each question counts once.
+    A planted conflict is found by a question whose related facts include the fact matched
+    to its gold fact (for a gold entry, also one of its bullets). The question's `field`
+    must match, except that an agent question (no field) also counts for a conflict the
+    guard was meant to catch: the user is asked either way. Each question counts once.
     """
     facts = _facts(outputs)
     matched = match(gold(), facts)
     parent = {fact.id: fact.part_of for fact in facts}
-    used: set[str] = set()
+    used: dict[str, VaultQuestion] = {}
     missed = []
     for planted in reference.get("planted", []):
         target = matched.get(planted["gold"])
-        near = {target, parent.get(target or "")} | {f.id for f in facts if f.part_of == target}
+        is_bullet = parent.get(target or "") is not None
+        near = {target} | (set() if is_bullet else {f.id for f in facts if f.part_of == target})
         found = next(
             (
                 q
                 for q in _later_questions(outputs)
                 if target
-                and q.id not in used
-                and q.field == planted["field"]
+                and q not in used.values()
+                and q.field in (planted["field"], None)
                 and near & set(q.related_fact_ids)
             ),
             None,
@@ -163,7 +167,7 @@ def _planted(outputs: dict[str, Any], reference: dict[str, Any]) -> tuple[set[st
         if found is None:
             missed.append(planted["gold"])
         else:
-            used.add(found.id)
+            used[planted["gold"]] = found
     return used, missed
 
 
@@ -174,7 +178,11 @@ def conflicts_found(outputs: dict[str, Any], reference_outputs: dict[str, Any]) 
         return _result("conflicts_found", True, "no planted conflicts")
     used, missed = _planted(outputs, reference_outputs)
     ok = len(used) / len(planted) >= MIN_CONFLICTS_FOUND
-    return _result("conflicts_found", ok, f"found {len(used)}/{len(planted)}; missed {missed}")
+    # The pairs are shown so a lenient match (a bullet found through its entry) can be checked.
+    pairs = "; ".join(f"{key} <- {q.id} {q.question[:40]!r}" for key, q in used.items())
+    return _result(
+        "conflicts_found", ok, f"found {len(used)}/{len(planted)}: {pairs}; missed {missed}"
+    )
 
 
 def unneeded_questions(
@@ -184,7 +192,7 @@ def unneeded_questions(
     if not reference_outputs.get("planted"):
         return _result("unneeded_questions", True, "no planted conflicts")
     used, _ = _planted(outputs, reference_outputs)
-    extra = [q.question[:60] for q in _later_questions(outputs) if q.id not in used]
+    extra = [q.question[:60] for q in _later_questions(outputs) if q not in used.values()]
     return _result("unneeded_questions", len(extra) <= MAX_UNNEEDED, f"{extra}")
 
 

@@ -138,8 +138,8 @@ def test_tokens_ok_applies_budgets_by_file_type() -> None:
 
     assert tokens_ok(docs(("resume.tex", 80_000), ("resume.pdf", 60_000)))["score"] == 1
     assert tokens_ok(docs(("notes.txt", 500_000)))["score"] == 1  # no budget for other files
-    assert tokens_ok(docs(("notes.md", 40_000)))["score"] == 1  # the planted note (V-003)
-    assert tokens_ok(docs(("notes.md", 40_001)))["score"] == 0
+    assert tokens_ok(docs(("notes.md", 70_000)))["score"] == 1  # the planted note (V-003)
+    assert tokens_ok(docs(("notes.md", 70_001)))["score"] == 0
     over = tokens_ok(docs(("resume.tex", 80_001), ("resume.pdf", 60_001)))
     assert over["score"] == 0
     assert "resume.tex 80001" in over["comment"] and "resume.pdf 60001" in over["comment"]

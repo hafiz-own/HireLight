@@ -66,7 +66,7 @@ def _outputs(*questions: dict[str, Any], facts: list[dict] | None = None) -> dic
 FOUR = (
     _question("fact_exp01", "dates"),
     _question("fact_edu01", "cgpa"),
-    _question("fact_exp01", None),  # the bullet's entry counts for the bullet
+    _question("fact_exp01b1", None),
     _question("fact_proj02b1", None),  # a bullet counts for its entry
 )
 
@@ -84,6 +84,22 @@ def test_a_missed_conflict_fails_and_a_wrong_field_does_not_count() -> None:
     result = conflicts_found(outputs, PLANTED)
 
     assert result["score"] == 0 and "fact_proj02" in result["comment"]
+
+
+def test_an_agent_question_counts_for_a_guard_conflict() -> None:
+    """The agent asked about the dates itself (no field): the user is still asked."""
+    outputs = _outputs(_question("fact_exp01", None), *FOUR[1:])
+
+    assert conflicts_found(outputs, PLANTED)["score"] == 1
+
+
+def test_a_question_on_the_entry_does_not_count_for_its_bullet() -> None:
+    """The live 3/4 run: a dates question about the entry is not the "40 students" one."""
+    outputs = _outputs(FOUR[0], FOUR[1], _question("fact_exp01", None), FOUR[3])
+
+    result = conflicts_found(outputs, PLANTED)
+
+    assert result["score"] == 0 and "fact_exp01b1" in result["comment"]
 
 
 def test_questions_on_the_first_document_do_not_count() -> None:

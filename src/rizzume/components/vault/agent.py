@@ -132,12 +132,22 @@ def build_agent(
     )
 
 
-def task_message(document: SourceDocument) -> str:
-    """The user message that starts a run: the document's full text, so no read is needed."""
+def task_message(document: SourceDocument, facts_stored: bool = False) -> str:
+    """The user message that starts a run: the document's full text, so no read is needed.
+
+    When facts are already stored, it names the conflict-check skill: this costs one run's
+    first message, not every turn's system prompt (V-003).
+    """
+    check = (
+        " Facts about the user are already stored: load the conflict-check skill first and "
+        "check each statement against them before proposing."
+        if facts_stored
+        else ""
+    )
     return (
         f"Below is the full text of /sources/{document.id}.txt ({document.name}, "
         f"{document.media_type}); you do not need to read it. Record what it says about "
-        f"the user.\n\n<document>\n{document.text}\n</document>"
+        f"the user.{check}\n\n<document>\n{document.text}\n</document>"
     )
 
 
