@@ -1,6 +1,5 @@
 """Live check: `--upload` syncs the toy dataset and experiment to LangSmith."""
 
-import os
 from collections.abc import Callable
 from pathlib import Path
 
@@ -13,8 +12,9 @@ _ENV_FILE = Path(__file__).parents[2] / ".env"
 
 
 def _langsmith_key() -> str | None:
-    """A real LangSmith key from the shell or the repo's `.env`, read before tests isolate."""
-    key = os.environ.get("LANGSMITH_API_KEY") or dotenv_values(_ENV_FILE).get("LANGSMITH_API_KEY")
+    """A real LangSmith key from this repo's `.env` only; the shell's LangSmith setup may
+    belong to other tools, so it is never used (D40)."""
+    key = dotenv_values(_ENV_FILE).get("LANGSMITH_API_KEY")
     return key if key and key != "changeme" else None
 
 
@@ -26,7 +26,7 @@ def test_upload_toy_eval(
     toy_spec: Callable[..., EvalSpec], pinned: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     if _KEY is None:
-        pytest.skip("needs a real LANGSMITH_API_KEY")
+        pytest.skip("needs a real LANGSMITH_API_KEY in .env")
     monkeypatch.setenv("LANGSMITH_API_KEY", _KEY)
     report = run_eval(toy_spec(), upload=True)
     assert report.examples == 3
