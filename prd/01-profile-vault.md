@@ -41,7 +41,7 @@ Python API: `ingest(source) -> IngestReport`, `sync(source=None) -> IngestReport
 - **Conflict handling:** a new statement that contradicts a stored fact that is not rejected becomes a question, never an overwrite (V-003, D47). Code catches same-entry clashes it can check (dates, CGPA, project link; identity by org + role or degree, or project name) and stores no second entry; the agent catches meaning-only clashes with the `conflict-check` skill. The new value lives only in the question's options, each the fact's whole text and details with evidence; option 0 keeps the stored fact. Answers need no model call: picking an option edits the fact, and a typed answer can edit a fact, add one in the user's words, or stay an answer. A question is never asked twice (same text, or the same field and new value). A new bullet >= 85 similar to a bullet under the same entry is refused with a pointer to it, so the agent adds evidence or asks; code never merges on a fuzzy match (D46). When facts are stored, the run's first message names the `conflict-check` skill.
 - **GitHub reading:** repos the user allows (public and private), README, languages, topics, commit activity, the user's own contribution share, releases, pinned repos. A repo becomes a project fact only after the agent has summarised what it does and the user's role in it.
 - **LaTeX CV:** the Overleaf `.tex` (Jake's Resume) is parsed for structure and bullets; it is also kept as the master resume for the Tailor.
-- **Skills (deep-agent skills):** `read-cv`, `read-github-repo`, `read-certificate`, `conflict-check`. Each describes how to read that source and what a good fact looks like (`read-github-repo` belongs to the repo-reader subagent, section 4.1).
+- **Skills (deep-agent skills):** `read-cv`, `read-github-repo`, `read-certificate` (certificates and transcripts), `read-document` (project write-ups and notes, V-004, D48), `conflict-check`. Each describes how to read that source and what a good fact looks like (`read-github-repo` belongs to the repo-reader subagent, section 4.1).
 - **Embeddings:** confirmed facts are embedded (local Ollama) so other components can ask "facts relevant to this job".
 - **Daily check:** off by default; enabled in settings; runs from the CLI scheduler now and the Orchestrator later.
 
@@ -56,7 +56,8 @@ Python API: `ingest(source) -> IngestReport`, `sync(source=None) -> IngestReport
 - **Tools** (the only way the agent changes anything):
   - `propose_fact` stores a `proposed` fact after checking it in code: the kind is valid, the evidence quote occurs in the source text, and it is not an exact duplicate.
   - `ask_question` stores an `open` `VaultQuestion`.
-  - `classify_document` says whether the document is a CV or something else; it must come first (V-001).
+  - `classify_document` sets the document type (`cv`, `certificate`, `transcript`, `project_doc`, `notes`, `other`) and, for a certificate or transcript, the holder's name, which code compares with the stored contact name: all words shared is the user's, some shared asks a question, none shared ignores the whole document; it must come first (V-001, V-004, D48).
+  - **Images** are transcribed by vault code with the `vision` model role before the run (one call; the image kept in `/sources/`, the transcript as `<doc_id>.txt`); quotes are checked against the transcript and evidence says `vision transcript, line N`. Scanned PDFs are skipped with a reason (V-004, D48).
   - `ignore_item` records an "ignored, because..." line for the `IngestReport`.
   - `find_facts(kind, query)` returns existing facts so the agent can spot conflicts and duplicates.
   - `suggest_memory(note, reason)` stores a pending memory suggestion (see Memory; V-002, D43).
@@ -102,7 +103,7 @@ Python API: `ingest(source) -> IngestReport`, `sync(source=None) -> IngestReport
 | `V-001b-vault-cost` | Cut the vault agent's token cost before more specs build on it (D44): entry-level proposal tools, hide unused harness tools, CV text in the first message, turns and tokens per document in the report | Measured token budgets per CV ingest and per eval, with V-001's recall, precision and hard gates still passing |
 | `V-002-review-flow` | Confirm, edit, reject facts in the CLI; preferences; the memory flow (`suggest_memory`, `AGENTS.md`, "save as rule", `vault remember`, D43) | Only confirmed facts are returned by `ProfileReader` (test) |
 | `V-003-questions` | Conflict and ambiguity detection, question queue, answering updates facts, "save as rule" after an answer (moved from V-002, D46) | Planted contradictions in a fixture produce questions, not overwrites |
-| `V-004-any-file` | Reason about arbitrary files (certificate image, transcript, project doc, notes) | Each fixture file yields the expected kinds of facts or an "ignored, because..." line |
+| `V-004-any-file` | Reason about arbitrary files (certificate image, transcript, project doc, notes) | Each fixture file yields the expected kinds of facts or an "ignored, because..." line: `vault eval --dataset files` (7 cases, own budget, D48) |
 | `V-005-github` | GitHub connector (allowlisted repos), repo-to-project reasoning, contribution share | On saved API fixtures: correct project facts, forks and tutorial repos handled sensibly |
 | `V-006-sync-and-daily` | On-demand sync and optional daily check producing proposals only | A new repo in the fixture produces one proposal and no confirmed change |
 | `V-007-reader-and-search` | `ProfileReader` API, embeddings, cross-component proposals | Query "React frontend job" returns the React project facts first |
@@ -122,4 +123,4 @@ Writing resumes or portfolios; job search; any UI (the Orchestrator adds one).
 
 ## 9. Open questions
 
-- None blocking. Which extra file types to include in the eval set can be settled in the V-004 interview.
+- None blocking. The V-004 eval file types are settled (D48).

@@ -140,6 +140,10 @@ One place for every source, site, API, tool, project and reference found while r
 | docs.langchain.com, deepagents long-term memory (read-only org memory via permissions) | Pattern for read-only memory written by application code | Read (V-002); matches D42 | notes/2026-12-04_v002_api_check |
 | `ModelCallLimitMiddleware`, `ToolCallLimitMiddleware` (langchain 1.5.2) | Stop runaway vault runs | Core (D42) | notes/2026-12-04_vault_agent_shape |
 | `PIIMiddleware` (langchain 1.5.2) | Mask PII inside agent runs | Not used in the vault: the CV must reach the model with contact details; logs use `mask_pii` | notes/2026-12-04_vault_agent_shape |
+| deepagents `read_file` multimodal blocks (images as `{"type": "image", "base64", "mime_type"}`; deepagents 0.7.44) | Let the vault agent look at an image in `/sources/` | Not used (V-004, D48): quotes could not be checked in code, the image is resent every turn, and a rejected image is silently replaced by "Unsupported content"; code transcribes instead | notes/2026-12-04_v004_api_check |
+| LangChain standard image content block in `HumanMessage(content_blocks=[...])` | One vision call that transcribes an image to text | Use (V-004, D48), live-checked through OmniRoute with `cx/gpt-5.6-luna` (704 tokens for a small PNG) | notes/2026-12-04_v004_api_check |
+| pypdfium2 | Render scanned PDF pages (`needs_ocr`) to images for transcription | Deferred (V-004, D48): new dependency; scanned PDFs are skipped with a reason | notes/2026-12-04_v004_api_check |
+| `deepagents[video]` extra, audio and video blocks | Read video or audio files | Not used (V-004): no user file type needs them | notes/2026-12-04_v004_api_check |
 
 ## 7b. Proxies (24 Nov)
 
