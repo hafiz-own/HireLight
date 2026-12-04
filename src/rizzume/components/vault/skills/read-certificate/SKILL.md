@@ -5,9 +5,10 @@ description: How to read a certificate or a transcript into facts and ignore lin
 
 # Reading a certificate or transcript
 
-Follow what classify_document replied about the holder's name first: if it says the
-document is not the user's, stop; if it asks for a question, ask it once, unless a user
-rule already says that name is the user's.
+Follow what classify_document replied about the holder's name first. If it says the
+document is not the user's, stop. If it asks for a question, ask it once (unless a user
+rule already says that name is the user's), then still record everything below: the
+facts stay proposed, and the user's answer and review decide.
 
 ## Certificate
 

@@ -21,6 +21,8 @@ Record only what the document says about the user's own work and life, in its wo
 ## Notes
 
 - One fact per statement about the user: an achievement, a role, a certificate, a project.
+- A statement that only restates a stored entry (the same role, degree or project) gets
+  evidence on that entry through `existing_fact_id`; do not add it as a bullet.
 - Skills only from an explicit list of skills (`propose_skills` with the list as the quote).
 - Plans and wishes ("I want to learn ..."), to-do items and opinions are not facts: ignore
   each with a reason such as "a plan, not a fact".
