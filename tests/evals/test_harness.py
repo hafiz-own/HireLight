@@ -1,0 +1,168 @@
+"""Tests for the eval harness: dataset loading, thresholds, reports and pinning."""
+
+import json
+from collections.abc import Callable
+from pathlib import Path
+
+import langsmith.client
+import pytest
+
+from rizzume.evals import (
+    EvalError,
+    EvalReport,
+    EvalSpec,
+    MetricResult,
+    Threshold,
+    format_report,
+    load_dataset,
+    run_eval,
+)
+from rizzume.llm import ModelNotPinnedError
+
+
+def _metric(report: EvalReport, name: str) -> MetricResult:
+    return next(m for m in report.metrics if m.metric == name)
+
+
+def test_toy_eval_passes(toy_spec: Callable[..., EvalSpec], pinned: Path) -> None:
+    report = run_eval(toy_spec())
+
+    assert report.examples == 3
+    assert report.pinned_model == "fake-pinned"
+    exact = _metric(report, "exact_match")
+    assert exact.score == pytest.approx(2 / 3)
+    assert exact.passed
+    assert _metric(report, "no_empty_answer").score == 0
+    assert _metric(report, "helpful").score == 1.0  # shown without a threshold
+    assert report.passed
+    assert [(f.example, f.metric) for f in report.failures] == [(3, "exact_match")]
+    assert "expected '7', got '6'" in report.failures[0].comment
+    saved = Path(report.saved_to)
+    assert saved.parent == pinned / "data" / "evals" / "toy"
+    assert json.loads(saved.read_text())["passed"] is True
+
+
+def test_threshold_too_high_fails(toy_spec: Callable[..., EvalSpec], pinned: Path) -> None:
+    spec = toy_spec(thresholds=[Threshold(metric="exact_match", op=">=", value=0.9)])
+    report = run_eval(spec)
+    assert not _metric(report, "exact_match").passed
+    assert not report.passed
+
+
+def test_hard_gate_fails_on_one_failure(toy_spec: Callable[..., EvalSpec], pinned: Path) -> None:
+    report = run_eval(toy_spec(answers=("4", "", "7")))
+    gate = _metric(report, "no_empty_answer")
+    assert gate.score == 1
+    assert not gate.passed
+    assert not report.passed
+
+
+def test_metric_without_scores_fails(toy_spec: Callable[..., EvalSpec], pinned: Path) -> None:
+    spec = toy_spec(thresholds=[Threshold(metric="missing", op=">=", value=0.5)])
+    report = run_eval(spec)
+    missing = _metric(report, "missing")
+    assert missing.score is None
+    assert not missing.passed
+    assert any(f.comment == "no scores" for f in report.failures)
+
+
+def test_target_error_counts_as_failure(toy_spec: Callable[..., EvalSpec], pinned: Path) -> None:
+    report = run_eval(toy_spec(answers=("4", None, "7")))
+    exact = _metric(report, "exact_match")
+    assert exact.score == pytest.approx(2 / 3)
+    failures = [f for f in report.failures if f.example == 2]
+    assert {f.metric for f in failures} == {"exact_match", "no_empty_answer"}
+    assert all("model unavailable" in f.comment for f in failures)
+    assert not report.passed  # the hard gate counts the crashed example
+
+
+def test_evaluator_error_counts_as_failure(toy_spec: Callable[..., EvalSpec], pinned: Path) -> None:
+    def flaky(inputs: dict) -> dict:
+        if inputs["question"] == "3+3":
+            raise ValueError("evaluator broke")
+        return {"key": "flaky", "score": 1}
+
+    spec = toy_spec(
+        evaluators=[flaky], thresholds=[Threshold(metric="flaky", op="==", value=0, hard=True)]
+    )
+    report = run_eval(spec)
+    assert _metric(report, "flaky").score == 1
+    assert [(f.example, f.comment) for f in report.failures] == [(2, "no score")]
+
+
+@pytest.mark.parametrize("implied_by_judge", [False, True])
+def test_pinning_required(
+    toy_spec: Callable[..., EvalSpec], model_env: Path, implied_by_judge: bool
+) -> None:
+    calls: list[dict] = []
+
+    def target(inputs: dict) -> dict:
+        calls.append(inputs)
+        return {"answer": "4"}
+
+    spec = toy_spec(target=target)  # the toy evaluators include an llm_judge
+    if not implied_by_judge:
+        spec.evaluators = spec.evaluators[:1]
+        spec.uses_model = True
+    with pytest.raises(ModelNotPinnedError):
+        run_eval(spec)
+    assert calls == []
+
+
+def test_upload_needs_key(toy_spec: Callable[..., EvalSpec], pinned: Path) -> None:
+    with pytest.raises(EvalError, match="LANGSMITH_API_KEY"):
+        run_eval(toy_spec(), upload=True)
+
+
+def test_dataset_stable_ids(toy_spec: Callable[..., EvalSpec]) -> None:
+    dataset = toy_spec().dataset
+    first, second = load_dataset(dataset), load_dataset(dataset)
+    assert [e.id for e in first] == [e.id for e in second]
+    assert len({e.id for e in first}) == 3
+    assert first[0].inputs == {"question": "2+2"}
+    assert first[0].outputs == {"answer": "4"}
+
+
+@pytest.mark.parametrize(
+    ("content", "message"),
+    [
+        ('{"inputs": {"q": 1}}\n{not json\n', ":2: not valid JSON"),
+        ('{"inputs": {"q": 1}}\n\n{"outputs": {}}\n', ":3: needs an 'inputs' object"),
+        ("\n\n", "dataset is empty"),
+    ],
+)
+def test_dataset_errors(tmp_path: Path, content: str, message: str) -> None:
+    path = tmp_path / "bad.jsonl"
+    path.write_text(content)
+    with pytest.raises(EvalError, match=message):
+        load_dataset(path)
+
+
+def test_dataset_missing_file(tmp_path: Path) -> None:
+    with pytest.raises(EvalError, match="not found"):
+        load_dataset(tmp_path / "nope.jsonl")
+
+
+def test_format_report(toy_spec: Callable[..., EvalSpec], pinned: Path) -> None:
+    text = format_report(run_eval(toy_spec()))
+    assert "Eval: toy  (3 examples, model: fake-pinned)" in text
+    assert "exact_match" in text
+    assert ">= 0.60" in text
+    assert "== 0 (hard)" in text
+    assert "PASS" in text
+    assert "example 3  exact_match: expected '7', got '6'" in text
+    assert "Saved: " in text
+
+
+def test_offline_eval_sends_nothing(
+    toy_spec: Callable[..., EvalSpec], pinned: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Even with tracing on, an offline eval posts no runs (LangChain calls included)."""
+    monkeypatch.setenv("LANGSMITH_TRACING", "true")
+    monkeypatch.setenv("LANGSMITH_API_KEY", "test")
+    posted: list[str] = []
+    monkeypatch.setattr(
+        langsmith.client.Client, "create_run", lambda self, *a, **k: posted.append(k["name"])
+    )
+    assert run_eval(toy_spec()).passed
+    assert posted == []

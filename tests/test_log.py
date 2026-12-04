@@ -2,11 +2,15 @@
 
 import json
 import logging
+from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
+from langchain_core.tracers.langchain import LangChainTracer
+from langsmith import run_trees
+from langsmith.utils import get_env_var
 
-from rizzume.log import mask_pii, setup_logging
+from rizzume.log import configure_tracing, mask_pii, setup_logging
 
 PROFILE_FIXTURE = Path(__file__).parent.parent / "fixtures" / "contracts" / "profile.json"
 
@@ -67,3 +71,31 @@ def test_masks_fixture_contact() -> None:
 
     for value in (contact["phone"], contact["email"]):
         assert value not in mask_pii(f"contact: {value}")
+
+
+@pytest.fixture
+def no_trace_client() -> Iterator[None]:
+    """Clear the global LangSmith client and langsmith's cached env reads around a test."""
+    run_trees.configure(client=None)
+    get_env_var.cache_clear()
+    yield
+    run_trees.configure(client=None)
+    get_env_var.cache_clear()
+
+
+def test_tracing_masks_pii(monkeypatch: pytest.MonkeyPatch, no_trace_client: None) -> None:
+    monkeypatch.setenv("LANGSMITH_TRACING", "true")
+    monkeypatch.setenv("LANGSMITH_API_KEY", "test")
+    configure_tracing()
+    client = LangChainTracer().client
+    assert client is run_trees.get_cached_client()
+    masked = client._anonymizer({"a": {"b": "mail x@y.com or 0300-1234567"}})
+    assert masked == {"a": {"b": "mail <email> or <phone>"}}
+
+
+def test_tracing_off_configures_nothing(
+    monkeypatch: pytest.MonkeyPatch, no_trace_client: None
+) -> None:
+    monkeypatch.setenv("LANGSMITH_TRACING", "false")
+    configure_tracing()
+    assert run_trees._CLIENT is None

@@ -7,6 +7,10 @@ import logging
 import re
 import sys
 
+from langsmith import Client, run_trees
+from langsmith.anonymizer import create_anonymizer
+from langsmith.utils import tracing_is_enabled
+
 _HANDLER_NAME = "rizzume"
 
 # CNICs are masked before phone numbers so a CNIC is never half-masked as a phone number.
@@ -53,3 +57,14 @@ def setup_logging(level: str = "INFO") -> None:
     handler.setFormatter(logging.Formatter("%(levelname)s %(name)s: %(message)s"))
     root.addHandler(handler)
     root.setLevel(level)
+
+
+def configure_tracing() -> None:
+    """When LangSmith tracing is on, send every trace through a client that masks PII.
+
+    LangChain's tracer uses the client set here, so emails, phone numbers and CNICs are
+    replaced before anything leaves the machine. With tracing off it does nothing.
+    """
+    if not tracing_is_enabled():
+        return
+    run_trees.configure(client=Client(anonymizer=create_anonymizer(mask_pii)))

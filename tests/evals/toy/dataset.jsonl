@@ -1,0 +1,3 @@
+{"inputs": {"question": "2+2"}, "outputs": {"answer": "4"}}
+{"inputs": {"question": "3+3"}, "outputs": {"answer": "6"}}
+{"inputs": {"question": "3+4"}, "outputs": {"answer": "7"}}

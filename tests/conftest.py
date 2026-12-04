@@ -2,11 +2,14 @@
 
 import importlib
 import logging
+import os
 import sys
 from collections.abc import Callable, Iterator
 from pathlib import Path
 
 import pytest
+from langsmith import run_trees
+from langsmith.utils import get_env_var
 
 import rizzume.components
 from rizzume.approvals import ApprovalStore
@@ -126,6 +129,21 @@ def make_component(
     for module in list(sys.modules):
         if any(module == p or module.startswith(p + ".") for p in prefixes):
             del sys.modules[module]
+
+
+@pytest.fixture(autouse=True)
+def no_langsmith(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
+    """Keep every test away from LangSmith, whatever the developer's shell sets.
+
+    langsmith caches environment reads, so the cache and its global client are reset too.
+    """
+    for name in [n for n in os.environ if n.startswith(("LANGSMITH_", "LANGCHAIN_"))]:
+        monkeypatch.delenv(name)
+    get_env_var.cache_clear()
+    run_trees.configure(client=None)
+    yield
+    get_env_var.cache_clear()
+    run_trees.configure(client=None)
 
 
 @pytest.fixture(autouse=True)

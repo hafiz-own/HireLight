@@ -8,7 +8,6 @@ from langchain.agents import create_agent
 from langchain.agents.middleware import HumanInTheLoopMiddleware
 from langchain.messages import AIMessage
 from langchain.tools import tool
-from langchain_core.language_models.fake_chat_models import GenericFakeChatModel
 from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.types import Command
 from pydantic import ValidationError
@@ -23,6 +22,7 @@ from rizzume.approvals import (
 )
 from rizzume.contracts import ApprovalDecision, ApprovalRequest
 from rizzume.storage import connect
+from rizzume.testing import FakeChatModel
 
 APPROVE = ApprovalDecision(type="approve")
 EMAIL = {"to": "hr@example.com", "subject": "Application", "body": "Hello"}
@@ -308,13 +308,6 @@ def test_hitl_decision_mapping(approval_store: ApprovalStore) -> None:
     }
 
 
-class _FakeModel(GenericFakeChatModel):
-    """Scripted chat model for agent tests; tools are bound by ignoring them."""
-
-    def bind_tools(self, tools: Any, **kwargs: Any) -> _FakeModel:
-        return self
-
-
 @pytest.mark.parametrize(
     ("decision", "expected_calls"),
     [
@@ -343,7 +336,7 @@ def test_agent_pause_and_resume(
         payload = {"to": to, "subject": subject}
         return approval_store.run_approved_action("send_email", payload, deliver)
 
-    model = _FakeModel(
+    model = FakeChatModel(
         messages=iter(
             [
                 AIMessage(

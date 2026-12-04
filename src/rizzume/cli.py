@@ -17,7 +17,7 @@ from rizzume.approvals import ApprovalError, ApprovalStore, prompt_decision
 from rizzume.config import AppSettings, ConfigError, ConnectorSettings, StorageSettings
 from rizzume.connectors import ConnectorError, discover_connectors, get_connector
 from rizzume.doctor import format_result, run_checks
-from rizzume.log import setup_logging
+from rizzume.log import configure_tracing, setup_logging
 from rizzume.privacy import delete_contents, unsafe_reason
 from rizzume.registry import ComponentManifest, EntryPointError, discover, load_entry
 from rizzume.storage import connect
@@ -117,6 +117,7 @@ def main(
 ) -> None:
     """Rizzume: personal AI job-hunting copilot."""
     setup_logging()
+    configure_tracing()
 
 
 def doctor() -> None:
