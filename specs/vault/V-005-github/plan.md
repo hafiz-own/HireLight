@@ -240,6 +240,19 @@ Frontmatter `name` and `description`. The body holds the five rules of spec sect
 - `DECISIONS.md`: a D49 addendum for deviations 1-2, once approved.
 - `RESOURCES.md`: httpx becomes a direct dependency.
 
+## Changes during implementation
+
+- The eval matches repos by evidence location (`hafiz-own/<repo>, line N`), not by name.
+- `GitHubConnector(token=)` is new, so the eval's replay never runs `gh`.
+- `classify_document` refuses on a GitHub batch.
+- The how-to sends `existing_fact_id` with no details.
+- A shared `_DotenvOnlySettings` base is new.
+- Draft releases are dropped.
+- The vault helper tests are in `tests/components/vault/test_github_helpers.py`.
+- `skills_ok` is report-only.
+- `feeder-24` and `calculator-mcp-server` got minimal READMEs and the fixtures were recorded again; a stored skill's `proven_by` links now grow on the evidence path (bitbyte, D49 addendum 2).
+- `TOKEN_BUDGET` 350,000 and `TOKENS_PER_REPO` 21,500 from the manual run (bitbyte approved).
+
 ## Dependencies
 
 - **`httpx` (>= 0.29.0), made a direct dependency (D49).** The connector imports it directly: `httpx.Client` with a request event hook is the GET-only guard, and `httpx.MockTransport` replays the fixtures in tests and the eval. It is already installed through langchain-core, langgraph-sdk and ollama, so nothing new is downloaded. Declaring it keeps us safe if those packages ever drop it.

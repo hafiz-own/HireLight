@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | Approved (5 Dec 2026): Draft v2 with the checklist flow and 14 fixture repos after bitbyte's review |
+| Status | Done (5 Dec 2026): Live eval `vault eval --dataset github` on `cx/gpt-5.6-luna` (empty AGENTS.md, replayed fixtures): every hard gate passes, judge 4.57 (>= 4.0), unneeded_questions passes (<= 1), skills_ok 1.00 (report-only); ingest 236,010 tokens in 49 model calls (31 + 18), within the 350,000 budget (with the judge: 253,353). Manual ingest of the 13 repos: 278,360 tokens; bitbyte approved `TOKEN_BUDGET` 350,000 and `TOKENS_PER_REPO` 21,500. Fixed prompts: GitHub main agent 4,864 (ceiling 5,000), repo-reader 1,868 (ceiling 2,000), file and CV runs unchanged (4,600). During implementation bitbyte had minimal READMEs added to `feeder-24` and `calculator-mcp-server`, and a stored skill's `proven_by` links now grow on the evidence path (D49 addendum 2). Approved 5 Dec 2026: Draft v2 with the checklist flow and 14 fixture repos after bitbyte's review |
 | Component | vault (`prd/01-profile-vault.md`) |
 | Spec ID | V-005 |
 | PRD refs | Main PRD section 8 (connectors, least privilege); vault PRD sections 2.1 (ingest GitHub), 2.2 (reason first), 4 (GitHub reading, `read-github-repo`), 4.1 (repo-reader subagent), 5 (PV-2 report, PV-4 evidence, PV-6 GitHub), 6 (`V-005-github`), 7 (GitHub summaries judge >= 4/5) |

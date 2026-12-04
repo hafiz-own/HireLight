@@ -153,7 +153,7 @@ One place for every source, site, API, tool, project and reference found while r
 | github/github-mcp-server (`--read-only`, remote `/readonly`, `--toolsets`) | Agent reads GitHub through MCP (`MCPAdapter`, PV-6) | Deferred (D49): tool schemas on every call (estimated 1K-5K tokens), agent-fetched text breaks the quote check, fake server needed in tests, extra process | notes/2026-12-05_v005_github_access |
 | PyGithub | GitHub SDK | Not used (D49): a whole SDK for about seven GET endpoints | notes/2026-12-05_v005_github_access |
 | deepagents `SubAgent` dict (`tools`, `skills`, `middleware`, `response_format`; deepagents 0.7.44) | The vault's `repo-reader` subagent | Use (D42, D49); `tools=[]` must be explicit (tools are inherited otherwise); parent permissions and harness profile reach it; own call limits needed | notes/2026-12-05_v005_api_check |
-| httpx (0.29, today a transitive dependency) | HTTP client for the GitHub connector; `MockTransport` replays saved responses in tests | Use (D49), becomes a direct dependency | notes/2026-12-05_v005_github_access |
+| httpx (0.29, today a transitive dependency) | HTTP client for the GitHub connector; `MockTransport` replays saved responses in tests | Used (D49): a direct dependency since V-005 (`httpx>=0.29.0`) | notes/2026-12-05_v005_github_access |
 
 ## 7b. Proxies (24 Nov)
 
