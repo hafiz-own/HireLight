@@ -68,12 +68,16 @@ Python API: `ingest(source) -> IngestReport`, `sync(source=None) -> IngestReport
 
   The agent can never confirm a fact.
 - **Human in the loop:** the user confirms, edits or rejects facts after the run (`vault review`) and answers questions in `vault questions`. There is no `interrupt_on`, because nothing leaves the machine.
-- **Memory** (built in V-002, D43): `memory=["/memories/AGENTS.md"]`. It holds how-to-work notes only (for example what not to propose, or how to word facts), never facts about the user.
+  - Review is plain Python (V-002, D46). A bullet is confirmed only after its entry. `ProfileReader` returns only confirmed facts whose parent is confirmed, with `proven_by` cut to confirmed ids.
+  - Rejecting an entry never loses a bullet silently: a bullet with the same text elsewhere is rejected with its evidence moved; a similar one (rapidfuzz >= 85) or a unique one waits for the user (move, merge as duplicate, reject on purpose, or cancel). Orphans from imports are shown in `vault review` and `vault show`.
+  - A user edit keeps the document wording in `Fact.original_text` (v2), so a re-ingest does not bring it back.
+- **Memory** (built in V-002, D43, D46): deepagents' `MemoryMiddleware` loads `/memories/AGENTS.md` with a short read-only template passed in `middleware=`, not `create_deep_agent(memory=...)` (its stock prompt says to save with `edit_file`). A user rule wins over a skill instruction. It holds how-to-work notes only (for example what not to propose, or how to word facts), never facts about the user.
   - The agent only reads it: writes to `/memories/` are denied, so an ingested document cannot plant a lasting instruction.
   - The agent may call `suggest_memory`. At the end of an interactive `vault ingest`, the CLI asks the user y / n / edit for each suggestion. Suggestions from unattended runs (daily check) wait for `vault review`.
-  - Vault code also writes a note when the user says "save as rule" after answering a question or rejecting a fact with a reason, or runs `vault remember "..."`.
+  - Vault code also writes a note when the user says "save as rule" after rejecting a fact with a reason (V-002) or after answering a question (V-003), or runs `vault remember "..."`. `vault memory` lists rules and `vault forget <n>` removes one.
+  - Code refuses a rule over 300 characters, one that contains an email, phone or CNIC, and any write past 4,000 characters. Suggestions are `MemorySuggestion` contracts listed per document in `IngestReport` v3.
   - Only vault code writes `AGENTS.md`. Tests enforce this and the no-facts rule in the first spec that touches memory.
-- **Limits:** `ModelCallLimitMiddleware` and `ToolCallLimitMiddleware` on every run. Tokens are logged with `llm.track_usage("vault")` and reported in the `IngestReport`. `IngestReport` v2 reports model calls, tool calls and input and output tokens per document. Budgets on the pinned eval model: a `.tex` CV ingest <= 80K tokens, a PDF <= 60K (hard eval gate `tokens_ok`), the vault eval <= 300K, and a fixed prompt (system + tool schemas) <= 3,800 tokens (V-001b, D45).
+- **Limits:** `ModelCallLimitMiddleware` and `ToolCallLimitMiddleware` on every run. Tokens are logged with `llm.track_usage("vault")` and reported in the `IngestReport`. `IngestReport` v2 reports model calls, tool calls and input and output tokens per document. Budgets on the pinned eval model: a `.tex` CV ingest <= 80K tokens, a PDF <= 60K (hard eval gate `tokens_ok`), the vault eval <= 300K, and a fixed prompt (system + tool schemas + the memory template) <= 4,050 tokens (measured 3,922 in V-002 with an empty AGENTS.md; 3,800 in V-001b) (D45, D46).
 
 ## 5. Functional requirements
 
@@ -97,7 +101,7 @@ Python API: `ingest(source) -> IngestReport`, `sync(source=None) -> IngestReport
 | `V-001-cv-ingest` | Ingest the CV (PDF + .tex) into proposed facts with evidence | On bitbyte's CV fixture: facts extracted match a hand-checked list (precision and recall thresholds below) |
 | `V-001b-vault-cost` | Cut the vault agent's token cost before more specs build on it (D44): entry-level proposal tools, hide unused harness tools, CV text in the first message, turns and tokens per document in the report | Measured token budgets per CV ingest and per eval, with V-001's recall, precision and hard gates still passing |
 | `V-002-review-flow` | Confirm, edit, reject facts in the CLI; preferences; the memory flow (`suggest_memory`, `AGENTS.md`, "save as rule", `vault remember`, D43) | Only confirmed facts are returned by `ProfileReader` (test) |
-| `V-003-questions` | Conflict and ambiguity detection, question queue, answering updates facts | Planted contradictions in a fixture produce questions, not overwrites |
+| `V-003-questions` | Conflict and ambiguity detection, question queue, answering updates facts, "save as rule" after an answer (moved from V-002, D46) | Planted contradictions in a fixture produce questions, not overwrites |
 | `V-004-any-file` | Reason about arbitrary files (certificate image, transcript, project doc, notes) | Each fixture file yields the expected kinds of facts or an "ignored, because..." line |
 | `V-005-github` | GitHub connector (allowlisted repos), repo-to-project reasoning, contribution share | On saved API fixtures: correct project facts, forks and tutorial repos handled sensibly |
 | `V-006-sync-and-daily` | On-demand sync and optional daily check producing proposals only | A new repo in the fixture produces one proposal and no confirmed change |

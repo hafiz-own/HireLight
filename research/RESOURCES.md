@@ -136,6 +136,8 @@ One place for every source, site, API, tool, project and reference found while r
 | `CompositeBackend` + `FilesystemBackend(virtual_mode=True)` + `StoreBackend` (deepagents 0.7.44) | Vault: read-only `/sources/`, scratch in state, `/memories/` in the LangGraph store | Core (D42) | notes/2026-12-04_vault_agent_shape |
 | `FilesystemPermission` (deepagents 0.7.44) | Deny agent writes to `/sources/` | Core (D42) | notes/2026-12-04_vault_agent_shape |
 | `HarnessProfile.general_purpose_subagent` (deepagents.profiles, beta) | Switch off the general-purpose subagent | Core (D42), beta API; exact call checked in the first agent spec | notes/2026-12-04_vault_agent_shape |
+| `deepagents.middleware.memory.MemoryMiddleware(system_prompt=...)` (deepagents 0.7.44) | Load `/memories/AGENTS.md` into the vault prompt with a short read-only template | Use (V-002, D46) in `middleware=`, instead of `create_deep_agent(memory=...)`, whose stock prompt (about 7.1K characters) says to save with `edit_file` | notes/2026-12-04_v002_api_check |
+| docs.langchain.com, deepagents long-term memory (read-only org memory via permissions) | Pattern for read-only memory written by application code | Read (V-002); matches D42 | notes/2026-12-04_v002_api_check |
 | `ModelCallLimitMiddleware`, `ToolCallLimitMiddleware` (langchain 1.5.2) | Stop runaway vault runs | Core (D42) | notes/2026-12-04_vault_agent_shape |
 | `PIIMiddleware` (langchain 1.5.2) | Mask PII inside agent runs | Not used in the vault: the CV must reach the model with contact details; logs use `mask_pii` | notes/2026-12-04_vault_agent_shape |
 
