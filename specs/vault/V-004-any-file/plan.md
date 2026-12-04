@@ -108,6 +108,17 @@ The vault reads CVs and plain notes today. An image is skipped ("no text"), ever
 
 - After the live runs: the budgets and the fixed-prompt measurement go in section 4.1 Limits, and the spec status and outcome in D48.
 
+## Changes during implementation
+
+- The PNG was rendered at density 120 with 64 colours (413 KB), because density 150 gave 593 KB, over pre-commit's 500 KB limit.
+- `unchanged_ok` accepts this file's evidence on the entry or on a bullet under it: the agent adds restated bullets as evidence to the bullets.
+- A gold fact may require `part_of` (the project write-up's new bullets go under `fact_proj02`).
+- New gates: `transcript_ok` (an image's quotes cite the vision transcript) and `ignored_contains` (the "issued to Ayesha Khan" line).
+- `key_facts` scores 1.0 for a case with no key facts.
+- The fixed prompt measured 4,499 tokens, so the ceiling is 4,600.
+- Skill wording fixed after the manual runs (see the live-eval note).
+- Budgets were raised after the first eval run (bitbyte; D48 outcome).
+
 ## Dependencies
 
 None new. python-docx, pypdf and rapidfuzz are already installed. ImageMagick and Ghostscript are used once on the host to make a fixture, and are not project dependencies.

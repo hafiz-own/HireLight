@@ -12,6 +12,6 @@
 - [x] 10. Fixtures and samples: rendered PNG, samples (notes, lecture notes, project doc .docx, README), planted other certificate (+ README row)
 - [x] 11. `files_spec.py` + `files_dataset.jsonl`, wired in `cli.py`; offline gate tests
 - [x] 12. Full offline verify: pytest, ruff check, ruff format --check, pre-commit
-- [ ] 13. Manual live ingests of the 7 files; live-eval note; budgets to bitbyte (stop)
-- [ ] 14. Live `vault eval --dataset files` and `vault eval`; tables to bitbyte; PRD, spec and D48 outcome
-- [ ] 15. Commit series; handoff (`research/SESSION.md`)
+- [x] 13. Manual live ingests of the 7 files; live-eval note; budgets to bitbyte (stop)
+- [x] 14. Live `vault eval --dataset files` and `vault eval`; tables to bitbyte; PRD, spec and D48 outcome
+- [x] 15. Commit series; handoff (`research/SESSION.md`)

@@ -32,11 +32,20 @@ CV_REF, CV_FILE = "data/resume.tex", REPO / "fixtures" / "master" / "resume.tex"
 MIN_KEY_FACTS = 0.9
 MAX_UNNEEDED = 1
 CASES = 7
-# shortcut: placeholder budgets until the manual runs are measured and bitbyte approves
-# the numbers (spec section 10); then one budget per file and the total.
-TOKEN_BUDGETS: dict[str, int] = {}
-DEFAULT_BUDGET = 100_000
-TOTAL_BUDGET = CASES * DEFAULT_BUDGET
+# Tokens (in + out, the vision call included) per file: the largest of the manual runs and
+# the first eval run plus about 25%, rounded up to 5K; the total is their sum plus 10%
+# (bitbyte approved, D48, notes/2026-12-04_v004_live_eval).
+TOKEN_BUDGETS: dict[str, int] = {
+    "Coursera 13PNUJUYJCPN.pdf": 35_000,
+    "certificate_linux_sql.png": 40_000,
+    "transcript.pdf": 75_000,
+    "notes.md": 40_000,
+    "project_doc.docx": 50_000,
+    "lecture_notes.md": 35_000,
+    "other_certificate.txt": 15_000,
+}
+DEFAULT_BUDGET = 40_000  # a file added to the dataset without its own budget yet
+TOTAL_BUDGET = 235_000
 
 
 def seed(store: BaseStore) -> None:

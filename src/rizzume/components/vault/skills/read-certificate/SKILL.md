@@ -36,6 +36,8 @@ programme is a new certificate, not a conflict. The title's subjects are not ski
 
 ## Ignore, once each, with ignore_item
 
+Always record these, even when the text is short or came from an image:
+
 Per-semester grades and marks; the roll or registration number and a parent's name
 (identifiers, not facts about skills or work); signatures and signatory titles; seals;
 verification URLs other than the credential URL; grading scales; issuance and validity

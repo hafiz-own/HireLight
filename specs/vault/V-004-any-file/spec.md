@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | Approved (4 Dec 2026; bitbyte resolved the open questions: Claude picks the project details, the overlap rule's extra questions are acceptable, the CV eval also runs at the end, and the notes file is made up) |
+| Status | Done (4 Dec 2026): Live (4 Dec): files eval, every quality gate passes on all 7 cases (key_facts 1.00); tokens over the first budgets (transcript 59,017 in 8 calls, project write-up 36,730; total 202,551), so bitbyte raised them to the largest of the manual and eval runs plus about 25%: PDF certificate 35K, PNG 40K, transcript 75K, notes 40K, project write-up 50K, lecture notes 35K, someone else 15K, total 235K. CV eval: recall 1.00, precision 0.97, 281,680 tokens, only the known conflicts_found 3/4 gap. Fixed prompt 4,499 tokens, ceiling 4,600. Skill fixes after manual runs: read-certificate records after the name question and always records the signature and verification ignore lines; read-document gives a restated entry evidence instead of a bullet. Approved 4 Dec 2026; bitbyte resolved the open questions: Claude picks the project details, the overlap rule's extra questions are acceptable, the CV eval also runs at the end, and the notes file is made up) |
 | Component | vault (`prd/01-profile-vault.md`) |
 | Spec ID | V-004 |
 | PRD refs | Vault PRD sections 2.1 (ingest anything), 2.2 (reason first), 4 (skills `read-certificate`), 4.1 (tools, `/sources/` holds original images), 5 (PV-1 images through a vision model, PV-2 classify and report ignored items with reasons, PV-4 evidence), 6 (`V-004-any-file`), 9 (extra file types for the eval) |
