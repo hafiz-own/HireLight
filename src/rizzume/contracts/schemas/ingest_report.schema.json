@@ -35,7 +35,8 @@
                 "transcript",
                 "project_doc",
                 "notes",
-                "other"
+                "other",
+                "github"
               ],
               "type": "string"
             },
@@ -204,8 +205,8 @@
       "title": "Finished At"
     },
     "schema_version": {
-      "const": 4,
-      "default": 4,
+      "const": 5,
+      "default": 5,
       "title": "Schema Version",
       "type": "integer"
     },

@@ -8,13 +8,15 @@ from pydantic import AwareDatetime, Field, model_validator
 from rizzume.contracts.base import (
     ContractModel,
     SchemaVersion1,
-    SchemaVersion4,
+    SchemaVersion5,
     new_id,
     utc_now,
 )
 
-# What a document is (V-004, D48); the agent sets it with `classify_document`.
-DocumentType = Literal["cv", "certificate", "transcript", "project_doc", "notes", "other"]
+# What a file is (V-004, D48); the agent sets it with `classify_document`.
+FileDocumentType = Literal["cv", "certificate", "transcript", "project_doc", "notes", "other"]
+# Plus `github`, set by code for a batch of repos (V-005, D49); never picked by the agent.
+DocumentType = Literal["cv", "certificate", "transcript", "project_doc", "notes", "other", "github"]
 
 
 class IgnoredItem(ContractModel):
@@ -29,7 +31,7 @@ class DocumentResult(ContractModel):
 
     document_id: str
     name: str
-    document_type: DocumentType | None = None  # None until the agent classifies it
+    document_type: DocumentType | None = None  # None until the file is classified
     status: Literal["complete", "incomplete", "skipped"]
     reason: str | None = None  # why it was skipped or is incomplete
     facts_proposed: list[str] = Field(default_factory=list)
@@ -56,7 +58,7 @@ class SkippedFile(ContractModel):
 class IngestReport(ContractModel):
     """Everything one `vault ingest` call did, for the CLI and later the Orchestrator UI."""
 
-    schema_version: SchemaVersion4 = 4
+    schema_version: SchemaVersion5 = 5
     user_id: str = "default"
     target: str
     started_at: AwareDatetime = Field(default_factory=utc_now)
@@ -67,10 +69,10 @@ class IngestReport(ContractModel):
 
     @model_validator(mode="before")
     @classmethod
-    def _upgrade_v3(cls, data: Any) -> Any:
-        """Read a v3 report as v4: v4 only added document types, so v3 values stay valid."""
-        if isinstance(data, dict) and data.get("schema_version") == 3:
-            return {**data, "schema_version": 4}
+    def _upgrade(cls, data: Any) -> Any:
+        """Read a v3 or v4 report as v5: both later versions only added document types."""
+        if isinstance(data, dict) and data.get("schema_version") in (3, 4):
+            return {**data, "schema_version": 5}
         return data
 
 

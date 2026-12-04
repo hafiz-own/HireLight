@@ -11,6 +11,7 @@ SchemaVersion1 = Literal[1]
 SchemaVersion2 = Literal[2]
 SchemaVersion3 = Literal[3]
 SchemaVersion4 = Literal[4]
+SchemaVersion5 = Literal[5]
 
 
 class ContractModel(BaseModel):
