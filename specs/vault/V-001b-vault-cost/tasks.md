@@ -10,4 +10,4 @@
 - [x] 7. Full verification (pytest, ruff, format, pre-commit).
 - [x] 8. Manual ingest and show (scratch data folder): PDF 35.8K, `.tex` 46.5K tokens, 6 model calls each.
 - [x] 9. Live eval, once: all thresholds and gates pass, 179,774 tokens; notes; D45 outcome.
-- [ ] 10. Commits, fast-forward `main`, handoff.
+- [x] 10. Commits, fast-forward `main`, handoff.
