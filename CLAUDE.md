@@ -1,6 +1,6 @@
-# CLAUDE.md: Rizzume
+# CLAUDE.md: HireLight
 
-Rizzume is a personal AI job-hunting product. It is built as independent **components** (Profile vault, Resume tailor, Job scout, Application writer, Apply and track, Interview prep; Portfolio updater in v2) on a shared **Foundation**, combined at the end by an **Orchestrator** with a proper web UI where components can be switched on or off.
+HireLight is a personal AI job-hunting product. It is built as independent **components** (Profile vault, Resume tailor, Job scout, Application writer, Apply and track, Interview prep; Portfolio updater in v2) on a shared **Foundation**, combined at the end by an **Orchestrator** with a proper web UI where components can be switched on or off.
 
 - Product: `PRD.md` (main) and `prd/NN-<component>.md` (one PRD per component, with its specs and judgment criteria).
 - Decisions and research: `research/DECISIONS.md`, `research/RESOURCES.md`, `research/notes/`.
@@ -78,7 +78,7 @@ Never use (removed, legacy or sunset):
 
 ## 6. Models and keys
 
-- All models come from **`src/rizzume/llm.py`**, nothing else creates one. Roles: `main`, `cheap`, `judge`, plus embeddings.
+- All models come from **`src/hirelight/llm.py`**, nothing else creates one. Roles: `main`, `cheap`, `judge`, `vision` (image transcription, defaults to `main`, D48), plus embeddings.
 - Default provider: **OmniRoute** (OpenAI-compatible): `LLM_BASE_URL`, `LLM_MODEL`, `LLM_API_KEY` in `.env`. Other providers come later through the same file.
 - Embeddings: local Ollama (`ollama:nomic-embed-text`) by default.
 - Evals pin one model with auto-routing off.
@@ -93,30 +93,30 @@ Never use (removed, legacy or sunset):
 4. **Connectors are the user's choice.** Support whatever connector the user adds, with the narrowest scopes that work, allowlists for repos and folders, and tokens only in `.env` or the OS keychain. Never store a site password in plain text.
 5. **Public job listings may be read**, including past bot blocks (three-tier fetcher, PRD `prd/03-job-scout.md`), at a polite rate with caching, and every job keeps `source` and `source_url`. Do not republish listings as a public feed.
 6. **No government portal automation** (NJP, FPSC, PPSC, NTS): discover, remind, checklist only.
-7. **Privacy by default.** Data in `data/` (git-ignored). Mask CNIC, phone and email in logs and traces. `rizzume delete-my-data` must work.
+7. **Privacy by default.** Data in `data/` (git-ignored). Mask CNIC, phone and email in logs and traces. `hirelight delete-my-data` must work.
 
 ## 8. Shared contracts and components
 
-- Shared models live only in `src/rizzume/contracts/`, with `schema_version`. Change one only through a spec, bump the version, regenerate JSON Schemas (`contracts/schemas/`) and update `fixtures/contracts/`.
+- Shared models live only in `src/hirelight/contracts/`, with `schema_version`. Change one only through a spec, bump the version, regenerate JSON Schemas (`contracts/schemas/`) and update `fixtures/contracts/`.
 - Never define a private copy of a shared model inside a component.
-- Every component lives in `src/rizzume/components/<name>/` and provides: `manifest.py`, `api.py` (public functions over contracts), `cli.py` (Typer subcommands), `agent.py` with `as_subagent()` if it has an agent, `skills/` if it uses deep-agent skills, and `evals/`.
-- A component may import from `rizzume.foundation`-level packages (`contracts`, `storage`, `connectors`, `llm`, `approvals`, `config`) and from another component's `api.py` only. Never from another component's internals.
+- Every component lives in `src/hirelight/components/<name>/` and provides: `manifest.py`, `api.py` (public functions over contracts), `cli.py` (Typer subcommands), `agent.py` with `as_subagent()` if it has an agent, `skills/` if it uses deep-agent skills, and `evals/`.
+- A component may import from `hirelight.foundation`-level packages (`contracts`, `storage`, `connectors`, `llm`, `approvals`, `config`) and from another component's `api.py` only. Never from another component's internals.
 - If a needed component is not built yet, read its output from `fixtures/contracts/` (for example `--profile fixtures/contracts/profile.json`). Prefer building in the PRD's order so this is rare.
 - No UI inside components. The Orchestrator owns the only UI.
 
 ## 9. Project layout
 
 ```
-# This folder is the repo root (private GitHub repo `rizzume`).
+# This folder is the repo root (private GitHub repo `hirelight`).
 PRD.md                      # main PRD
 prd/NN-<component>.md       # one PRD per component
 CLAUDE.md
-src/rizzume/
+src/hirelight/
   llm.py                    # the only place models are created
-  config.py                 # settings (rizzume.toml + .env)
+  config.py                 # settings (hirelight.toml + .env)
   registry.py               # component manifests, enabled flags
   approvals.py              # ApprovalRequest flow (CLI prompt; UI reuses it)
-  cli.py                    # root CLI: uv run rizzume <component> <command>
+  cli.py                    # root CLI: uv run hirelight <component> <command>
   contracts/                # shared Pydantic models (+ schemas/ export)
   storage/                  # store, SQLite tables, ProfileReader
   connectors/               # connector plugins: base, files, github, gmail, drive, telegram ...
@@ -138,7 +138,7 @@ fixtures/master/            # bitbyte's master Jake's Resume .tex and its PDF, r
 ## 10. Testing rules
 
 - Unit tests never call a real model or the network. Use fixtures and a fake chat model (a `GenericFakeChatModel` subclass whose `bind_tools` returns `self`).
-- Mark tests that hit real services with `@pytest.mark.live` (skipped by default; `uv run pytest -m live`). Mark eval runs with `@pytest.mark.eval` or run them with `uv run rizzume <component> eval`.
+- Mark tests that hit real services with `@pytest.mark.live` (skipped by default; `uv run pytest -m live`). Mark eval runs with `@pytest.mark.eval` or run them with `uv run hirelight <component> eval`.
 - Every source adapter and connector has a test against a saved response.
 - Every honesty check has tests with planted fabrications: a trap requirement from a JD that is not in the profile must never appear in any output.
 - Every outward action has a test proving it cannot run without approval.
@@ -149,13 +149,13 @@ fixtures/master/            # bitbyte's master Jake's Resume .tex and its PDF, r
 
 ```bash
 uv sync                          # install Python deps
-uv run rizzume --help            # CLI (lists enabled components)
-uv run rizzume doctor            # environment checks
-uv run rizzume <component> eval  # component eval
+uv run hirelight --help            # CLI (lists enabled components)
+uv run hirelight doctor            # environment checks
+uv run hirelight <component> eval  # component eval
 uv run pytest                    # offline tests
 uv run pytest -m live            # tests that call real services
 uv run ruff check . && uv run ruff format .
-uv run rizzume serve             # Orchestrator API (once built)
+uv run hirelight serve             # Orchestrator API (once built)
 cd web && pnpm install && pnpm dev && pnpm test   # web UI (once built)
 ```
 

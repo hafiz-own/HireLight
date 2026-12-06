@@ -10,7 +10,7 @@ import pytest
 from docx import Document
 from pypdf import PdfWriter
 
-import rizzume.connectors
+import hirelight.connectors
 
 FIXTURES = Path(__file__).parents[2] / "fixtures"
 
@@ -31,6 +31,12 @@ def cv_tex() -> Path:
 def cv_pdf() -> Path:
     """bitbyte's CV compiled with pdflatex (D37)."""
     return FIXTURES / "master" / "resume.pdf"
+
+
+@pytest.fixture
+def certificate_pdf() -> Path:
+    """bitbyte's Coursera certificate; its text layer has NUL characters and broken spacing."""
+    return FIXTURES / "master" / "Coursera 13PNUJUYJCPN.pdf"
 
 
 @pytest.fixture
@@ -94,19 +100,21 @@ def make_pdf() -> Callable[..., Path]:
 def make_connector(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> Iterator[Callable[[str, str], Path]]:
-    """Return a factory that adds a connector module under `rizzume.connectors`.
+    """Return a factory that adds a connector module under `hirelight.connectors`.
 
     `make(name, source)` writes `<tmp>/connectors/<name>.py`; no file under `src/` changes.
     """
     folder = tmp_path / "connectors"
     folder.mkdir()
-    monkeypatch.setattr(rizzume.connectors, "__path__", [*rizzume.connectors.__path__, str(folder)])
+    monkeypatch.setattr(
+        hirelight.connectors, "__path__", [*hirelight.connectors.__path__, str(folder)]
+    )
     names: list[str] = []
 
     def make(name: str, source: str) -> Path:
         path = folder / f"{name}.py"
         path.write_text(source)
-        names.append(f"rizzume.connectors.{name}")
+        names.append(f"hirelight.connectors.{name}")
         importlib.invalidate_caches()
         return path
 

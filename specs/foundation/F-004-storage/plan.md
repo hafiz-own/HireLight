@@ -16,14 +16,14 @@ First step after approval: copy this plan to `specs/foundation/F-004-storage/pla
 
 | File | Change |
 |---|---|
-| `src/rizzume/config.py` | Add `StorageSettings` (`rizzume_data_dir`, `db_path` property); `LLMSettings.embeddings_dims: int = 768` |
-| `src/rizzume/storage/__init__.py` | New: re-exports |
-| `src/rizzume/storage/db.py` | New: `connect`, `open_store`, `open_checkpointer` |
-| `src/rizzume/storage/profile.py` | New: write functions, `load_profile`, `load_questions`, `ProfileReader`, errors |
-| `src/rizzume/storage/jobs.py` | New: `JobStore` |
+| `src/hirelight/config.py` | Add `StorageSettings` (`hirelight_data_dir`, `db_path` property); `LLMSettings.embeddings_dims: int = 768` |
+| `src/hirelight/storage/__init__.py` | New: re-exports |
+| `src/hirelight/storage/db.py` | New: `connect`, `open_store`, `open_checkpointer` |
+| `src/hirelight/storage/profile.py` | New: write functions, `load_profile`, `load_questions`, `ProfileReader`, errors |
+| `src/hirelight/storage/jobs.py` | New: `JobStore` |
 | `tests/storage/conftest.py` | New: `KeywordEmbeddings` fake, `profile` fixture (bitbyte's), `tmp_db` |
 | `tests/storage/test_db.py`, `test_profile.py`, `test_jobs.py` | New |
-| `.env.example` | Add commented `RIZZUME_DATA_DIR` and `EMBEDDINGS_DIMS` |
+| `.env.example` | Add commented `HIRELIGHT_DATA_DIR` and `EMBEDDINGS_DIMS` |
 
 ## Code
 
@@ -31,15 +31,15 @@ First step after approval: copy this plan to `specs/foundation/F-004-storage/pla
 
 ```python
 class StorageSettings(BaseSettings):
-    """Where Rizzume keeps user data on disk."""
+    """Where HireLight keeps user data on disk."""
 
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
-    rizzume_data_dir: Path = Path("data")
+    hirelight_data_dir: Path = Path("data")
 
     @property
     def db_path(self) -> Path:
-        return self.rizzume_data_dir / "rizzume.db"
+        return self.hirelight_data_dir / "hirelight.db"
 ```
 
 ### `storage/db.py`
@@ -78,7 +78,7 @@ None.
 
 ## Tests
 
-`tests/storage/conftest.py`: `KeywordEmbeddings(Embeddings)` (vector = presence of a fixed word list, plus 0.01 so no zero vectors); `profile` fixture loads `fixtures/contracts/profile.json`; `sqlite_store(tmp_path)` returns `open_store(connect(tmp_path / "rizzume.db"), KeywordEmbeddings(), dims=len(words))`.
+`tests/storage/conftest.py`: `KeywordEmbeddings(Embeddings)` (vector = presence of a fixed word list, plus 0.01 so no zero vectors); `profile` fixture loads `fixtures/contracts/profile.json`; `sqlite_store(tmp_path)` returns `open_store(connect(tmp_path / "hirelight.db"), KeywordEmbeddings(), dims=len(words))`.
 
 `tests/storage/test_profile.py`
 
@@ -116,7 +116,7 @@ None.
 
 - `uv run pytest tests/storage -v`.
 - `uv run pytest && uv run ruff check . && uv run ruff format --check . && uv run pre-commit run --all-files`.
-- Manual: `uv run python -c "from rizzume.storage import ProfileReader; r = ProfileReader.from_file('fixtures/contracts/profile.json'); print(len(r.facts()), r.contact().name)"`.
+- Manual: `uv run python -c "from hirelight.storage import ProfileReader; r = ProfileReader.from_file('fixtures/contracts/profile.json'); print(len(r.facts()), r.contact().name)"`.
 - Optional live check (Ollama): `ProfileReader.from_file(..., embeddings=get_embeddings())` then `search("React frontend job")` (not an acceptance check; real embeddings come into play with the vault).
 
 ## Risks

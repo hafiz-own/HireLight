@@ -5,7 +5,7 @@ from collections.abc import Callable
 import pytest
 from langgraph.store.memory import InMemoryStore
 
-from rizzume.components.vault.memory import (
+from hirelight.components.vault.memory import (
     AGENTS_FILE,
     MAX_FILE,
     RuleError,
@@ -16,8 +16,8 @@ from rizzume.components.vault.memory import (
     pending_suggestions,
     rules_backend,
 )
-from rizzume.components.vault.tools import VaultRun
-from rizzume.contracts import SourceDocument
+from hirelight.components.vault.tools import VaultRun
+from hirelight.contracts import SourceDocument
 
 RULE = "Do not propose the interests line."
 
@@ -36,6 +36,12 @@ def test_add_rule_writes_a_bullet_with_its_origin(store: InMemoryStore) -> None:
     assert content.endswith("-->\n")
     assert rules_backend(store).read(AGENTS_FILE).error is None
     assert list_rules(store=store) == [RULE]
+
+
+def test_a_rule_saved_after_a_question_has_the_questions_origin(store: InMemoryStore) -> None:
+    add_rule("Do not ask about months.", "questions", store=store)
+
+    assert _file(store).startswith("- Do not ask about months. <!-- questions 20")
 
 
 @pytest.mark.parametrize(

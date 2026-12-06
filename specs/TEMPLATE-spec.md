@@ -38,7 +38,7 @@ Which of the component's judgment criteria this spec affects, and how we will me
 The exact tests or commands that prove it works. Each one must pass before commit.
 
 - [ ] `uv run pytest tests/<path>::<test_name>`: <what it proves>
-- [ ] Manual: `uv run rizzume ...` shows <expected result>
+- [ ] Manual: `uv run hirelight ...` shows <expected result>
 
 ## Open questions
 

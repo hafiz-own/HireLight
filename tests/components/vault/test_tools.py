@@ -5,9 +5,9 @@ from collections.abc import Callable
 import pytest
 from langgraph.store.memory import InMemoryStore
 
-from rizzume.components.vault.tools import TOOLS, Bullet, SkillItem, VaultRun
-from rizzume.contracts import Contact, SourceDocument
-from rizzume.storage import get_contact, load_facts, load_questions, put_contact, put_fact
+from hirelight.components.vault.tools import TOOLS, Bullet, SkillItem, VaultRun
+from hirelight.contracts import Contact, SourceDocument
+from hirelight.storage import get_contact, load_facts, load_questions, put_contact, put_fact
 
 BULLET = "Conducted lab sessions and mentored 100+ students"
 TA = "Teaching Assistant, Data Structures"
@@ -48,6 +48,49 @@ def test_pdf_quote_across_a_wrapped_line_gets_a_page(
     run_for(cv_pdf).propose_fact("experience", "Mentored students.", quote=quote)
 
     assert load_facts(store)[0].evidence[0].location == "page 1"
+
+
+def test_github_runs_give_github_evidence_with_the_repo_url(store: InMemoryStore) -> None:
+    text = (
+        "Repository: me/one\none languages: Python 100%\n"
+        "Repository: me/two\ntwo languages: Python 100%\n"
+    )
+    batch = SourceDocument(
+        connector="github",
+        name="github: me",
+        uri="https://github.com/me",
+        media_type="text/markdown",
+        text=text,
+    )
+    run = VaultRun.start(batch, store=store, document_type="github")
+
+    run.propose_fact("project", "two", quote="two languages: Python 100%")
+
+    assert load_facts(store)[0].evidence[0].model_dump() == {
+        "source_type": "github",
+        "source_ref": "https://github.com/me/two",
+        "location": "me/two, line 4",
+        "quote": "two languages: Python 100%",
+    }
+
+
+def test_classify_refuses_github(run_for: RunFor, cv_tex: SourceDocument) -> None:
+    """Only code sets `github`; a file can never be classified as one (V-005)."""
+    run = run_for(cv_tex, document_type=None)
+
+    assert run.classify("github", "repo").startswith("Error: document_type must be one of")
+
+
+def test_a_github_batch_cannot_be_reclassified(store: InMemoryStore) -> None:
+    batch = SourceDocument(
+        connector="github", name="b", uri="u", media_type="text/markdown", text="Repository: me/a"
+    )
+    run = VaultRun.start(batch, store=store, document_type="github")
+
+    reply = run.classify("project_doc", "a write-up")
+
+    assert reply.startswith("Error:")
+    assert run.document_type == run.result.document_type == "github"
 
 
 def test_other_documents_give_file_evidence(
@@ -272,6 +315,17 @@ def test_propose_contact_refuses_values_not_in_the_text(
     assert get_contact(store) is None
 
 
+def test_propose_contact_refuses_a_bare_handle_as_a_link(
+    run_for: RunFor, cv_tex: SourceDocument, store: InMemoryStore
+) -> None:
+    """A handle occurs in the text but is not a link (D52, the second CV's 'LinkedIn: name')."""
+    reply = run_for(cv_tex).propose_contact(**(HEADER | {"links": {"linkedin": "hafiz-own"}}))
+
+    assert reply.startswith("Error:")
+    assert "links.linkedin (not a URL)" in reply
+    assert get_contact(store) is None
+
+
 def test_pdf_has_no_portfolio_url(
     run_for: RunFor, cv_pdf: SourceDocument, store: InMemoryStore
 ) -> None:
@@ -300,6 +354,7 @@ def test_quote_at_the_very_start_of_the_text_counts(
 
 
 def _entry(run: VaultRun, *bullets: Bullet, **kwargs: object) -> str:
+    kwargs.setdefault("details", {"org": "PUCIT", "role": TA})
     return run.propose_entry("experience", TA, quote=TA, bullets=list(bullets), **kwargs)
 
 
@@ -308,13 +363,14 @@ def test_propose_entry_links_bullets_to_the_entry(
 ) -> None:
     run = run_for(cv_tex)
 
-    reply = _entry(run, Bullet(text=BULLET, quote=BULLET), details={"org": "PUCIT"})
+    details = {"org": "PUCIT", "role": TA}
+    reply = _entry(run, Bullet(text=BULLET, quote=BULLET), details=details)
 
     header_line, bullet_line = reply.splitlines()
     facts = {fact.id: fact for fact in load_facts(store)}
     header, bullet = facts[_id(header_line)], facts[_id(bullet_line)]
     assert (header.part_of, bullet.part_of) == (None, header.id)
-    assert header.details == {"org": "PUCIT"}
+    assert header.details == details
     assert bullet.evidence[0].location == "line 140"
     assert run.result.facts_proposed == [header.id, bullet.id]
 
@@ -393,7 +449,13 @@ def test_same_bullet_text_under_another_parent_is_a_new_fact(
     _entry(run, Bullet(text=BULLET, quote=BULLET))
     other = "Teaching Assistant, Discrete Structures"
 
-    run.propose_entry("experience", other, quote=other, bullets=[Bullet(text=BULLET, quote=BULLET)])
+    run.propose_entry(
+        "experience",
+        other,
+        quote=other,
+        bullets=[Bullet(text=BULLET, quote=BULLET)],
+        details={"org": "PUCIT", "role": other},
+    )
 
     assert [fact.text for fact in load_facts(store)].count(BULLET) == 2
 
@@ -436,6 +498,19 @@ def test_skill_not_in_the_line_or_with_unknown_proof_is_refused_alone(
     assert [fact.text for fact in load_facts(store)] == ["Kotlin"]
 
 
+@pytest.mark.parametrize("category", ["Interests & hobbies", "Hobbies", "Skills"])
+def test_interests_line_is_never_skills(
+    category: str, run_for: RunFor, cv_tex: SourceDocument, store: InMemoryStore
+) -> None:
+    """An interests line is one `other` fact, never skills (D52, 6 of 12 live runs)."""
+    quote = next(line for line in cv_tex.text.splitlines() if "Interests" in line).strip()
+
+    reply = run_for(cv_tex).propose_skills(category, quote, [SkillItem(text="Touch Typing")])
+
+    assert reply.startswith("Error: an interests or hobbies line")
+    assert load_facts(store) == []
+
+
 def test_skills_line_quote_not_in_text_stores_nothing(
     run_for: RunFor, cv_tex: SourceDocument, store: InMemoryStore
 ) -> None:
@@ -457,6 +532,27 @@ def test_skill_already_stored_gets_evidence(
     assert len(fact.evidence) == 2
 
 
+def test_stored_skill_gains_new_proven_by_links_only(
+    run_for: RunFor, cv_tex: SourceDocument, store: InMemoryStore
+) -> None:
+    """A skill seen again with a new project keeps its links and adds that one (V-005)."""
+    run = run_for(cv_tex)
+    old, new, gone = (
+        _id(run.propose_fact("project", t, quote=t))
+        for t in ["Space Invaders", "Dots and Boxes", "Inventory Management System"]
+    )
+    rejected = next(f for f in load_facts(store) if f.id == gone)
+    put_fact(store, rejected.model_copy(update={"status": "rejected"}))
+    skill = _id(run.propose_fact("skill", "Python", quote="Python", proven_by=[old]))
+
+    reply = run.propose_skills(
+        "Languages", LANGUAGES, [SkillItem(text="Python", proven_by=[new, gone])]
+    )
+
+    assert reply == f"{skill}: Python (evidence added)"
+    assert next(f for f in load_facts(store) if f.id == skill).proven_by == [old, new]
+
+
 def test_new_tools_need_classification_first(
     run_for: RunFor, cv_tex: SourceDocument, store: InMemoryStore
 ) -> None:
@@ -467,3 +563,115 @@ def test_new_tools_need_classification_first(
         "Languages", LANGUAGES, [SkillItem(text="Python")]
     )
     assert load_facts(store) == []
+
+
+# --- document types and the holder's name (V-004) ---
+
+CERTIFICATE = """\
+Certificate of Completion
+Awarded to {holder}
+Tools of the Trade: Linux and SQL
+"""
+
+
+def _certificate(holder: str) -> SourceDocument:
+    text = CERTIFICATE.format(holder=holder)
+    return SourceDocument(
+        connector="files", name="cert.txt", uri="cert.txt", media_type="text/plain", text=text
+    )
+
+
+def _with_contact(store: InMemoryStore, name: str = "Hafiz Own") -> None:
+    put_contact(store, Contact(name=name))
+
+
+@pytest.mark.parametrize(
+    "document_type", ["cv", "certificate", "transcript", "project_doc", "notes", "other"]
+)
+def test_classify_accepts_the_six_types(
+    document_type: str, run_for: RunFor, store: InMemoryStore
+) -> None:
+    _with_contact(store)
+    run = run_for(_certificate("Hafiz Own"), document_type=None)
+
+    reply = run.classify(document_type, "test", holder_name="Hafiz Own")
+
+    assert reply.startswith(f"Classified as {document_type}")
+    assert run.result.document_type == document_type
+
+
+def test_classify_refuses_an_unknown_type(run_for: RunFor) -> None:
+    run = run_for(_certificate("Hafiz Own"), document_type=None)
+
+    assert run.classify("receipt", "test").startswith("Error: document_type must be one of")
+    assert run.document_type is None
+
+
+@pytest.mark.parametrize("document_type", ["certificate", "transcript"])
+def test_issued_documents_need_the_holder_name(document_type: str, run_for: RunFor) -> None:
+    run = run_for(_certificate("Hafiz Own"), document_type=None)
+
+    assert "needs holder_name" in run.classify(document_type, "test", holder_name="  ")
+    assert run.document_type is None
+
+
+@pytest.mark.parametrize(
+    ("holder", "words"),
+    [
+        ("HAFIZ MUHAMMAD OWN MUSTAFVI", "issued to the user"),
+        ("Mr. H. Own", "issued to the user"),
+        ("Hafiz Muhammad Mustafvi", "only partly matches the user's (Hafiz Own)"),
+    ],
+)
+def test_holder_that_is_or_may_be_the_user_allows_proposals(
+    holder: str, words: str, run_for: RunFor, store: InMemoryStore
+) -> None:
+    _with_contact(store)
+    run = run_for(_certificate(holder), document_type=None)
+
+    assert words in run.classify("certificate", "test", holder_name=holder)
+    reply = run.propose_fact(
+        "certificate", "Tools of the Trade: Linux and SQL", quote="Tools of the Trade"
+    )
+    assert not reply.startswith("Error"), reply
+
+
+def test_someone_elses_document_records_nothing(run_for: RunFor, store: InMemoryStore) -> None:
+    _with_contact(store)
+    run = run_for(_certificate("Ayesha Khan"), document_type=None)
+
+    reply = run.classify("certificate", "test", holder_name="Ayesha Khan")
+
+    assert "Finish now" in reply
+    assert [(i.item, i.reason) for i in run.result.ignored] == [
+        ("whole document", "issued to Ayesha Khan, not the user (Hafiz Own)")
+    ]
+    replies = [
+        run.propose_fact("certificate", "Linux and SQL", quote="Tools of the Trade"),
+        run.propose_entry("education", "Linux and SQL", quote="Tools of the Trade"),
+        run.propose_skills("Tools", "Tools of the Trade: Linux and SQL", [SkillItem(text="SQL")]),
+        run.propose_contact("Ayesha Khan", quote="Awarded to Ayesha Khan"),
+    ]
+    assert all(r.startswith("Error: this document is not the user's") for r in replies)
+    assert load_facts(store) == []
+    assert get_contact(store).name == "Hafiz Own"
+
+
+def test_no_stored_contact_asks_and_allows_proposals(run_for: RunFor, store: InMemoryStore) -> None:
+    run = run_for(_certificate("Hafiz Own"), document_type=None)
+
+    assert "no name is stored" in run.classify("certificate", "test", holder_name="Hafiz Own")
+    assert not run.propose_fact("certificate", "Linux and SQL", quote="Linux and SQL").startswith(
+        "Error"
+    )
+
+
+@pytest.mark.parametrize(("document_type", "source"), [("cv", "cv"), ("certificate", "file")])
+def test_only_a_cv_gives_cv_evidence(
+    document_type: str, source: str, run_for: RunFor, store: InMemoryStore
+) -> None:
+    run_for(_certificate("Hafiz Own"), document_type=document_type).propose_fact(
+        "certificate", "Linux and SQL", quote="Linux and SQL"
+    )
+
+    assert load_facts(store)[0].evidence[0].source_type == source

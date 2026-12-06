@@ -8,15 +8,18 @@ from typing import Any
 import pytest
 from pydantic import ValidationError
 
-from rizzume.contracts import (
+from hirelight.contracts import (
     CONTRACTS,
     Evidence,
     Fact,
+    IngestReport,
     JobPosting,
     Preferences,
     Profile,
+    QuestionOption,
     VaultQuestion,
     new_id,
+    utc_now,
 )
 
 Loader = Callable[[str], dict[str, Any]]
@@ -108,6 +111,55 @@ def test_vault_question_answer_matches_status() -> None:
         VaultQuestion(question="Which months?", context="CV line 151", answer="Jan to Dec")
 
 
+def _option(text: str) -> QuestionOption:
+    return QuestionOption(label=text, fact_id="fact_exp01", text=text)
+
+
+def test_v1_question_is_read_as_v2_ambiguity(load_fixture: Loader) -> None:
+    """Questions stored before V-003 still load, as ambiguity questions with no options."""
+    stored = load_fixture("vault_question")
+    stored["schema_version"] = 1
+    for key in ("kind", "field", "options", "chosen_option", "dismiss_reason"):
+        del stored[key]
+
+    question = VaultQuestion.model_validate(stored)
+
+    assert (question.schema_version, question.kind, question.options) == (2, "ambiguity", [])
+
+
+@pytest.mark.parametrize(
+    ("fields", "message"),
+    [
+        ({"kind": "conflict", "options": [_option("a")]}, "two options"),
+        (
+            {"kind": "conflict", "options": [_option("a"), _option("b")], "chosen_option": 2},
+            "one of",
+        ),
+        ({"dismiss_reason": "not now"}, "open question"),
+        ({"status": "dismissed"}, "dismissed"),
+        ({"status": "dismissed", "answered_at": utc_now(), "answer": "x"}, "dismissed"),
+    ],
+)
+def test_vault_question_v2_rules(fields: dict[str, Any], message: str) -> None:
+    with pytest.raises(ValidationError, match=message):
+        VaultQuestion(question="Which dates?", context="notes line 3", **fields)
+
+
+def test_vault_question_v2_accepts_an_answered_conflict() -> None:
+    question = VaultQuestion(
+        question="Which dates?",
+        context="notes line 3",
+        kind="conflict",
+        options=[_option("Jan 2026"), _option("Sep 2025")],
+        status="answered",
+        answer="Sep 2025",
+        chosen_option=1,
+        answered_at=utc_now(),
+    )
+
+    assert VaultQuestion.model_validate_json(question.model_dump_json()) == question
+
+
 def test_profile_round_trips_through_json(load_fixture: Loader) -> None:
     profile = Profile.model_validate(load_fixture("profile"))
 
@@ -133,3 +185,29 @@ def test_v1_profile_is_read_with_v2_facts(load_fixture: Loader) -> None:
         del fact["original_text"]
 
     assert all(f.schema_version == 2 for f in Profile.model_validate(profile).facts)
+
+
+@pytest.mark.parametrize("version", [3, 4])
+def test_older_ingest_report_is_read_as_v5(load_fixture: Loader, version: int) -> None:
+    """Reports from before V-005 still load; v4 and v5 only added document types."""
+    stored = load_fixture("ingest_report") | {"schema_version": version}
+
+    assert IngestReport.model_validate(stored).schema_version == 5
+
+
+@pytest.mark.parametrize(
+    "document_type", ["certificate", "transcript", "project_doc", "notes", "github"]
+)
+def test_ingest_report_accepts_document_types(load_fixture: Loader, document_type: str) -> None:
+    report = load_fixture("ingest_report")
+    report["documents"][0]["document_type"] = document_type
+
+    assert IngestReport.model_validate(report).documents[0].document_type == document_type
+
+
+def test_ingest_report_rejects_unknown_document_type(load_fixture: Loader) -> None:
+    report = load_fixture("ingest_report")
+    report["documents"][0]["document_type"] = "receipt"
+
+    with pytest.raises(ValidationError, match="document_type"):
+        IngestReport.model_validate(report)

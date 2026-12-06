@@ -2,7 +2,7 @@
 
 ## Context
 
-Spec `specs/foundation/F-003-contracts/spec.md` (approved by asking for the plan, 4 Dec 2026). Components must exchange data only through versioned Pydantic models in `src/rizzume/contracts/`. D31 limits this spec to the eight contracts whose fields are settled; D32 makes the fixtures bitbyte's real CV data. Shape: plain Python (D27). Branch: `spec/F-003-contracts`.
+Spec `specs/foundation/F-003-contracts/spec.md` (approved by asking for the plan, 4 Dec 2026). Components must exchange data only through versioned Pydantic models in `src/hirelight/contracts/`. D31 limits this spec to the eight contracts whose fields are settled; D32 makes the fixtures bitbyte's real CV data. Shape: plain Python (D27). Branch: `spec/F-003-contracts`.
 
 First step after approval: copy this plan to `specs/foundation/F-003-contracts/plan.md`, mark the spec Approved, and apply the approved contact call to `prd/01-profile-vault.md` line 40 (drop `contact` from the kind list, add "contact details live in `Profile.contact`").
 
@@ -10,13 +10,13 @@ First step after approval: copy this plan to `specs/foundation/F-003-contracts/p
 
 | File | Change |
 |---|---|
-| `src/rizzume/contracts/__init__.py` | New: re-exports, `CONTRACTS` registry |
-| `src/rizzume/contracts/base.py` | New: `ContractModel`, `new_id`, `utc_now` |
-| `src/rizzume/contracts/profile.py` | New: `Evidence`, `Fact`, `Contact`, `Preferences`, `Profile`, `VaultQuestion` |
-| `src/rizzume/contracts/documents.py` | New: `SourceDocument` |
-| `src/rizzume/contracts/jobs.py` | New: `JobPosting`, `Knockouts`, `JobRequirements` |
-| `src/rizzume/contracts/export.py` | New: `schema_files()`, `write_schemas()`, `__main__` entry |
-| `src/rizzume/contracts/schemas/*.schema.json` | Generated, 9 files |
+| `src/hirelight/contracts/__init__.py` | New: re-exports, `CONTRACTS` registry |
+| `src/hirelight/contracts/base.py` | New: `ContractModel`, `new_id`, `utc_now` |
+| `src/hirelight/contracts/profile.py` | New: `Evidence`, `Fact`, `Contact`, `Preferences`, `Profile`, `VaultQuestion` |
+| `src/hirelight/contracts/documents.py` | New: `SourceDocument` |
+| `src/hirelight/contracts/jobs.py` | New: `JobPosting`, `Knockouts`, `JobRequirements` |
+| `src/hirelight/contracts/export.py` | New: `schema_files()`, `write_schemas()`, `__main__` entry |
+| `src/hirelight/contracts/schemas/*.schema.json` | Generated, 9 files |
 | `fixtures/contracts/*.json` | New, 9 files |
 | `tests/contracts/test_models.py`, `test_fixtures.py`, `test_schemas.py` | New |
 | `prd/01-profile-vault.md` | Contact call (above) |
@@ -123,9 +123,9 @@ None (Pydantic only; no `email-validator`, emails stay `str`).
 ## Verification
 
 - `uv run pytest tests/contracts -v` (all acceptance tests above).
-- `uv run python -m rizzume.contracts.export && git status --porcelain src/rizzume/contracts/schemas` prints nothing.
+- `uv run python -m hirelight.contracts.export && git status --porcelain src/hirelight/contracts/schemas` prints nothing.
 - `uv run pytest && uv run ruff check . && uv run ruff format --check . && uv run pre-commit run --all-files`.
-- Manual spot check: `uv run python -c "from rizzume.contracts import Profile; import pathlib; p = Profile.model_validate_json(pathlib.Path('fixtures/contracts/profile.json').read_text()); print(len(p.facts), p.preferences)"`.
+- Manual spot check: `uv run python -c "from hirelight.contracts import Profile; import pathlib; p = Profile.model_validate_json(pathlib.Path('fixtures/contracts/profile.json').read_text()); print(len(p.facts), p.preferences)"`.
 
 ## Risks
 

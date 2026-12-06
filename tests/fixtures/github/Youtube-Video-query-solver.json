@@ -1,0 +1,66 @@
+{
+ "/repos/hafiz-own/Youtube-Video-query-solver": {
+  "body": {
+   "archived": false,
+   "default_branch": "main",
+   "description": "A simple web app chatbot to summarize or query any youtube video.",
+   "fork": false,
+   "full_name": "hafiz-own/Youtube-Video-query-solver",
+   "homepage": null,
+   "html_url": "https://github.com/hafiz-own/Youtube-Video-query-solver",
+   "name": "Youtube-Video-query-solver",
+   "private": false,
+   "pushed_at": "2026-09-01T08:07:30Z",
+   "topics": []
+  },
+  "status": 200
+ },
+ "/repos/hafiz-own/Youtube-Video-query-solver/commits?per_page=1": {
+  "body": [
+   {
+    "commit": {
+     "committer": {
+      "date": "2026-09-01T08:07:26Z"
+     }
+    }
+   }
+  ],
+  "headers": {
+   "Link": "<https://api.github.com/repositories/1102707352/commits?per_page=1&page=2>; rel=\"next\", <https://api.github.com/repositories/1102707352/commits?per_page=1&page=12>; rel=\"last\""
+  },
+  "status": 200
+ },
+ "/repos/hafiz-own/Youtube-Video-query-solver/languages": {
+  "body": {
+   "Python": 8672
+  },
+  "status": 200
+ },
+ "/repos/hafiz-own/Youtube-Video-query-solver/readme": {
+  "body": {
+   "content": "IyBZb3VUdWJlIFZpZGVvIFF1ZXJ5IFNvbHZlcgoKQXNrIHF1ZXN0aW9ucyBh\nYm91dCBhbnkgWW91VHViZSB2aWRlbyBhbmQgZ2V0IGFuc3dlcnMgZ3JvdW5k\nZWQgaW4gaXRzIHRyYW5zY3JpcHQgdXNpbmcgUkFHIChMYW5nQ2hhaW4gKyBG\nQUlTUyArIEdlbWluaSArIFN0cmVhbWxpdCkuCgojIyBMaXZlIERlbW8KClto\ndHRwczovL3lvdXR1YmUtdmlkZW8tcXVlcnktc29sdmVyLWp5c2hidG01Mngy\nOTh0amdhcnp4MnUuc3RyZWFtbGl0LmFwcC8KXShodHRwczovL3lvdXR1YmUt\ndmlkZW8tcXVlcnktc29sdmVyLWp5c2hidG01MngyOTh0amdhcnp4MnUuc3Ry\nZWFtbGl0LmFwcC8pCgojIyBGZWF0dXJlcwoKLSBFeHRyYWN0cyB2aWRlbyB0\ncmFuc2NyaXB0IGFuZCBidWlsZHMgYSBzZW1hbnRpYyB2ZWN0b3IgaW5kZXgK\nLSBBbnN3ZXJzIG9ubHkgZnJvbSByZXRyaWV2ZWQgdmlkZW8gY29udGV4dAot\nIEZhc3QgcmVwZWF0ZWQgcnVucyB2aWEgY2FjaGluZyBmb3IgdHJhbnNjcmlw\ndCBhbmQgZW1iZWRkaW5ncwotIE1vZGVybiBTdHJlYW1saXQgVUkgd2l0aCBs\naWdodCBhbmQgZGFyayBtb2RlIHRvZ2dsZQoKIyMgVGVjaCBTdGFjawoKLSBT\ndHJlYW1saXQgKFVJKQotIExhbmdDaGFpbiAoUkFHIG9yY2hlc3RyYXRpb24p\nCi0gRkFJU1MgKHZlY3RvciBzdG9yZSkKLSBHZW1pbmkgKGBnZW1pbmktMi41\nLWZsYXNoYCkgZm9yIGdlbmVyYXRpb24KLSBIdWdnaW5nIEZhY2UgZW5kcG9p\nbnQgZW1iZWRkaW5ncyAoYGFsbC1NaW5pTE0tTDYtdjJgKQoKIyMgUmVxdWly\nZW1lbnRzCgotIFB5dGhvbiAzLjEyIChyZWNvbW1lbmRlZCkKLSBHb29nbGUg\nR2VtaW5pIEFQSSBrZXkKLSBIdWdnaW5nIEZhY2UgdG9rZW4KCiMjIFdoeSBQ\neXRob24gMy4xMgoKYHN0cmVhbWxpdGAgZGVwZW5kcyBvbiBgcHlhcnJvd2Au\nIE9uIFB5dGhvbiAzLjE0LCBgcHlhcnJvd2AgbWF5IGF0dGVtcHQgYSBzb3Vy\nY2UgYnVpbGQgYW5kIGZhaWwgd2l0aG91dCBzeXN0ZW0gdG9vbHMgKGZvciBl\neGFtcGxlIGBjbWFrZWApLiBQeXRob24gMy4xMiB1c2VzIHByZWJ1aWx0IHdo\nZWVscyBhbmQgaW5zdGFsbHMgY2xlYW5seS4KCiMjIFNldHVwCgojIyMgMSkg\nQ3JlYXRlIHZpcnR1YWwgZW52aXJvbm1lbnQKCmBgYGJhc2gKfi8ucHllbnYv\ndmVyc2lvbnMvMy4xMi4xMi9iaW4vcHl0aG9uIC1tIHZlbnYgLnZlbnYKLiAu\ndmVudi9iaW4vYWN0aXZhdGUKYGBgCgojIyMgMikgSW5zdGFsbCBkZXBlbmRl\nbmNpZXMKCmBgYGJhc2gKcGlwIGluc3RhbGwgLS11cGdyYWRlIHBpcCBzZXR1\ncHRvb2xzIHdoZWVsCnBpcCBpbnN0YWxsIC1yIHJlcXVpcmVtZW50cy50eHQK\nYGBgCgojIyMgMykgQ29uZmlndXJlIGVudmlyb25tZW50IHZhcmlhYmxlcwoK\nQ3JlYXRlIGEgYC5lbnZgIGZpbGUgaW4gdGhlIHByb2plY3Qgcm9vdDoKCmBg\nYGVudgpHT09HTEVfQVBJX0tFWT15b3VyX2dvb2dsZV9hcGlfa2V5CkhVR0dJ\nTkdGQUNFSFVCX0FQSV9UT0tFTj15b3VyX2h1Z2dpbmdmYWNlX3Rva2VuCmBg\nYAoKIyMgUnVuIExvY2FsbHkKCmBgYGJhc2gKLnZlbnYvYmluL3N0cmVhbWxp\ndCBydW4geXRfY2hhdGJvdF9zdHJlYW1saXQucHkKYGBgCgpPcGVuIHRoZSBV\nUkwgcHJpbnRlZCBieSBTdHJlYW1saXQgKHVzdWFsbHkgaHR0cDovL2xvY2Fs\naG9zdDo4NTAxKS4KCiMjIEhvdyB0byBVc2UKCjEuIFBhc3RlIGEgWW91VHVi\nZSBVUkwuCjIuIENsaWNrICoqUHJvY2VzcyBWaWRlbyoqLgozLiBBc2sgcXVl\nc3Rpb25zIGluIHRoZSBzZWNvbmQgc2VjdGlvbi4KNC4gVG9nZ2xlIGRhcmsg\nbW9kZSBmcm9tIHRoZSB0b3AtcmlnaHQgY29udHJvbC4KCiMjIFByb2plY3Qg\nU3RydWN0dXJlCgotIGB5dF9jaGF0Ym90X3N0cmVhbWxpdC5weWAg4oCUIGFw\ncCBjb2RlIGFuZCBVSQotIGByZXF1aXJlbWVudHMudHh0YCDigJQgUHl0aG9u\nIGRlcGVuZGVuY2llcwotIGAuZ2l0aWdub3JlYCDigJQgaWdub3JlZCBsb2Nh\nbC9ydW50aW1lIGZpbGVzCgojIyBUcm91Ymxlc2hvb3RpbmcKCi0gKipJbXBv\ncnQgZXJyb3JzIGluIGVkaXRvcioqOiBTZWxlY3QgYC52ZW52L2Jpbi9weXRo\nb25gIGFzIHRoZSBpbnRlcnByZXRlciBhbmQgcmVsb2FkIFZTIENvZGUuCi0g\nKipgcHlhcnJvd2AgaW5zdGFsbCBmYWlsdXJlKio6IFVzZSBQeXRob24gMy4x\nMiwgdGhlbiByZWNyZWF0ZSBgLnZlbnZgLgotICoqTm8gdHJhbnNjcmlwdCBm\nb3VuZCoqOiBTb21lIHZpZGVvcyBkbyBub3QgcHJvdmlkZSBFbmdsaXNoIHRy\nYW5zY3JpcHRzLgotICoqRW1wdHkgYW5zd2VycyoqOiBFbnN1cmUgQVBJIGtl\neXMgYXJlIHNldCBhbmQgdmFsaWQgaW4gYC5lbnZgLgo=\n",
+   "encoding": "base64",
+   "path": "README.md"
+  },
+  "status": 200
+ },
+ "/repos/hafiz-own/Youtube-Video-query-solver/releases?per_page=5": {
+  "body": [],
+  "status": 200
+ },
+ "/repositories/1102707352/commits?page=12&per_page=1": {
+  "body": [
+   {
+    "commit": {
+     "committer": {
+      "date": "2025-11-23T23:36:41Z"
+     }
+    }
+   }
+  ],
+  "headers": {
+   "Link": "<https://api.github.com/repositories/1102707352/commits?per_page=1&page=13>; rel=\"next\", <https://api.github.com/repositories/1102707352/commits?per_page=1&page=12>; rel=\"last\", <https://api.github.com/repositories/1102707352/commits?per_page=1&page=1>; rel=\"first\", <https://api.github.com/repositories/1102707352/commits?per_page=1&page=11>; rel=\"prev\""
+  },
+  "status": 200
+ }
+}

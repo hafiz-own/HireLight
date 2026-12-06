@@ -1,0 +1,133 @@
+{
+ "/user/repos?affiliation=owner&per_page=100": {
+  "body": [
+   {
+    "archived": false,
+    "fork": false,
+    "full_name": "hafiz-own/Dots_and_Boxes",
+    "language": "Python",
+    "name": "Dots_and_Boxes",
+    "private": false,
+    "pushed_at": "2025-07-16T08:04:32Z"
+   },
+   {
+    "archived": false,
+    "fork": false,
+    "full_name": "hafiz-own/space_invaders",
+    "language": "C++",
+    "name": "space_invaders",
+    "private": false,
+    "pushed_at": "2026-03-24T11:33:58Z"
+   },
+   {
+    "archived": false,
+    "fork": false,
+    "full_name": "hafiz-own/story_scene",
+    "language": "Python",
+    "name": "story_scene",
+    "private": false,
+    "pushed_at": "2026-03-24T11:02:05Z"
+   },
+   {
+    "archived": false,
+    "fork": false,
+    "full_name": "hafiz-own/Dots_and_boxes_CLI",
+    "language": "Python",
+    "name": "Dots_and_boxes_CLI",
+    "private": false,
+    "pushed_at": "2025-07-11T08:41:16Z"
+   },
+   {
+    "archived": false,
+    "fork": false,
+    "full_name": "hafiz-own/Coding-Agent",
+    "language": "Python",
+    "name": "Coding-Agent",
+    "private": false,
+    "pushed_at": "2026-11-23T00:39:25Z"
+   },
+   {
+    "archived": false,
+    "fork": false,
+    "full_name": "hafiz-own/feeder-24",
+    "language": "Python",
+    "name": "feeder-24",
+    "private": false,
+    "pushed_at": "2026-12-04T20:45:00Z"
+   },
+   {
+    "archived": false,
+    "fork": false,
+    "full_name": "hafiz-own/calculator-mcp-server",
+    "language": "Python",
+    "name": "calculator-mcp-server",
+    "private": false,
+    "pushed_at": "2026-12-04T20:45:01Z"
+   },
+   {
+    "archived": false,
+    "fork": false,
+    "full_name": "hafiz-own/carouself",
+    "language": "TypeScript",
+    "name": "carouself",
+    "private": false,
+    "pushed_at": "2026-07-20T10:41:49Z"
+   },
+   {
+    "archived": false,
+    "fork": false,
+    "full_name": "hafiz-own/Vision-Voice",
+    "language": "JavaScript",
+    "name": "Vision-Voice",
+    "private": false,
+    "pushed_at": "2026-01-13T21:37:56Z"
+   },
+   {
+    "archived": false,
+    "fork": false,
+    "full_name": "hafiz-own/Youtube-Video-query-solver",
+    "language": "Python",
+    "name": "Youtube-Video-query-solver",
+    "private": false,
+    "pushed_at": "2026-09-01T08:07:30Z"
+   },
+   {
+    "archived": false,
+    "fork": false,
+    "full_name": "hafiz-own/Calculator",
+    "language": "JavaScript",
+    "name": "Calculator",
+    "private": false,
+    "pushed_at": "2024-09-03T18:49:21Z"
+   },
+   {
+    "archived": false,
+    "fork": false,
+    "full_name": "hafiz-own/neetcode-submissions-etgrd7oc",
+    "language": "C++",
+    "name": "neetcode-submissions-etgrd7oc",
+    "private": false,
+    "pushed_at": "2026-04-16T22:53:04Z"
+   },
+   {
+    "archived": false,
+    "fork": false,
+    "full_name": "hafiz-own/ccna_resources",
+    "language": null,
+    "name": "ccna_resources",
+    "private": false,
+    "pushed_at": "2026-08-30T17:11:04Z"
+   },
+   {
+    "archived": false,
+    "fork": true,
+    "full_name": "hafiz-own/dotfiles",
+    "language": null,
+    "name": "dotfiles",
+    "private": false,
+    "pushed_at": "2026-01-16T21:42:04Z"
+   }
+  ],
+  "status": 200
+ }
+}

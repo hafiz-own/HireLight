@@ -2,7 +2,7 @@
 
 import pytest
 
-from rizzume.doctor import run_checks
+from hirelight.doctor import run_checks
 
 
 @pytest.mark.live

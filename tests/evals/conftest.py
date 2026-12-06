@@ -7,8 +7,8 @@ from typing import Any
 import pytest
 from langchain.messages import AIMessage
 
-from rizzume.evals import EvalSpec, Threshold, llm_judge
-from rizzume.testing import FakeChatModel, tool_call
+from hirelight.evals import EvalSpec, Threshold, llm_judge
+from hirelight.testing import FakeChatModel, tool_call
 
 TOY_DATASET = Path(__file__).parent / "toy" / "dataset.jsonl"
 
@@ -72,7 +72,7 @@ def model_env(isolated: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     """Isolated run with model settings present but no pinned model; reports go to tmp."""
     monkeypatch.setenv("LLM_MODEL", "fake-model")
     monkeypatch.setenv("LLM_API_KEY", "test-secret-key")
-    monkeypatch.setenv("RIZZUME_DATA_DIR", str(isolated / "data"))
+    monkeypatch.setenv("HIRELIGHT_DATA_DIR", str(isolated / "data"))
     monkeypatch.delenv("LANGSMITH_API_KEY", raising=False)
     monkeypatch.setenv("LANGSMITH_TRACING", "false")
     return isolated

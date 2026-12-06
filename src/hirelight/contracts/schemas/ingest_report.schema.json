@@ -1,0 +1,247 @@
+{
+  "$defs": {
+    "DocumentResult": {
+      "additionalProperties": false,
+      "description": "The outcome of reading one document.",
+      "properties": {
+        "contact": {
+          "default": "none",
+          "enum": [
+            "saved",
+            "unchanged",
+            "differs",
+            "none"
+          ],
+          "title": "Contact",
+          "type": "string"
+        },
+        "contact_differs": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Contact Differs",
+          "type": "array"
+        },
+        "document_id": {
+          "title": "Document Id",
+          "type": "string"
+        },
+        "document_type": {
+          "anyOf": [
+            {
+              "enum": [
+                "cv",
+                "certificate",
+                "transcript",
+                "project_doc",
+                "notes",
+                "other",
+                "github"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Document Type"
+        },
+        "facts_proposed": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Facts Proposed",
+          "type": "array"
+        },
+        "facts_unchanged": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Facts Unchanged",
+          "type": "array"
+        },
+        "ignored": {
+          "items": {
+            "$ref": "#/$defs/IgnoredItem"
+          },
+          "title": "Ignored",
+          "type": "array"
+        },
+        "input_tokens": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Input Tokens",
+          "type": "integer"
+        },
+        "memory_suggestions": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Memory Suggestions",
+          "type": "array"
+        },
+        "model_calls": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Model Calls",
+          "type": "integer"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "output_tokens": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Output Tokens",
+          "type": "integer"
+        },
+        "questions": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Questions",
+          "type": "array"
+        },
+        "reason": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Reason"
+        },
+        "status": {
+          "enum": [
+            "complete",
+            "incomplete",
+            "skipped"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "tool_calls": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Tool Calls",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "document_id",
+        "name",
+        "status"
+      ],
+      "title": "DocumentResult",
+      "type": "object"
+    },
+    "IgnoredItem": {
+      "additionalProperties": false,
+      "description": "Something in a document the vault chose not to remember, and why.",
+      "properties": {
+        "item": {
+          "title": "Item",
+          "type": "string"
+        },
+        "reason": {
+          "title": "Reason",
+          "type": "string"
+        }
+      },
+      "required": [
+        "item",
+        "reason"
+      ],
+      "title": "IgnoredItem",
+      "type": "object"
+    },
+    "SkippedFile": {
+      "additionalProperties": false,
+      "description": "A file the connector could not turn into a document.",
+      "properties": {
+        "reason": {
+          "title": "Reason",
+          "type": "string"
+        },
+        "uri": {
+          "title": "Uri",
+          "type": "string"
+        }
+      },
+      "required": [
+        "uri",
+        "reason"
+      ],
+      "title": "SkippedFile",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "Everything one `vault ingest` call did, for the CLI and later the Orchestrator UI.",
+  "properties": {
+    "documents": {
+      "items": {
+        "$ref": "#/$defs/DocumentResult"
+      },
+      "title": "Documents",
+      "type": "array"
+    },
+    "finished_at": {
+      "anyOf": [
+        {
+          "format": "date-time",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Finished At"
+    },
+    "schema_version": {
+      "const": 5,
+      "default": 5,
+      "title": "Schema Version",
+      "type": "integer"
+    },
+    "skipped_files": {
+      "items": {
+        "$ref": "#/$defs/SkippedFile"
+      },
+      "title": "Skipped Files",
+      "type": "array"
+    },
+    "started_at": {
+      "format": "date-time",
+      "title": "Started At",
+      "type": "string"
+    },
+    "target": {
+      "title": "Target",
+      "type": "string"
+    },
+    "tokens": {
+      "additionalProperties": {
+        "type": "integer"
+      },
+      "title": "Tokens",
+      "type": "object"
+    },
+    "user_id": {
+      "default": "default",
+      "title": "User Id",
+      "type": "string"
+    }
+  },
+  "required": [
+    "target"
+  ],
+  "title": "IngestReport",
+  "type": "object"
+}

@@ -2,7 +2,7 @@
 
 ## Context
 
-V-001 is the first Profile vault spec: `specs/vault/V-001-cv-ingest/spec.md` (D42 shape, D43 interview). The user gives the CV as `.tex`, PDF or both. A deep agent reads it and stores `proposed` facts with evidence that code has checked, saves the contact from the header, stores questions, and returns an `IngestReport`. It is judged by `rizzume vault eval` against the 57-fact gold list (recall >= 0.9, precision >= 0.95).
+V-001 is the first Profile vault spec: `specs/vault/V-001-cv-ingest/spec.md` (D42 shape, D43 interview). The user gives the CV as `.tex`, PDF or both. A deep agent reads it and stores `proposed` facts with evidence that code has checked, saves the contact from the header, stores questions, and returns an `IngestReport`. It is judged by `hirelight vault eval` against the 57-fact gold list (recall >= 0.9, precision >= 0.95).
 
 **Shape:** a deep agent (`create_deep_agent`), as D42 decided. Around it, `api.py` is plain Python, because connectors, dedupe by sha256, storage and the report need no LLM decision.
 
@@ -32,7 +32,7 @@ V-001 is the first Profile vault spec: `specs/vault/V-001-cv-ingest/spec.md` (D4
 
 - **A. New tool `classify_document(document_type: "cv" | "other", reason)`, which must be called first.** `propose_fact` refuses with "classify the document first" until it has been called. This sets `Evidence.source_type` deterministically when the fact is proposed, with no structured-output call; free OmniRoute models are unreliable with `json_schema`.
 - **B. The vault CLI test is named `tests/components/vault/test_vault_cli.py`.** `tests/test_cli.py` already exists, and `tests/` has no `__init__.py` files, so two files with the same name would collide in pytest's default import mode.
-- **C. Eval data lives inside the component:** `src/rizzume/components/vault/evals/{dataset.jsonl,cv_gold.json}`, next to its code (CLAUDE.md section 8). Dataset paths are relative to the repo root, where `rizzume vault eval` is run.
+- **C. Eval data lives inside the component:** `src/hirelight/components/vault/evals/{dataset.jsonl,cv_gold.json}`, next to its code (CLAUDE.md section 8). Dataset paths are relative to the repo root, where `hirelight vault eval` is run.
 - **D. The eval adds a hard per-case gate, `case_passes`:** 1 when that case has recall >= 0.9, precision >= 0.95 and questions <= 1. The harness compares means for normal thresholds, and the spec says *all three* cases must pass.
 - **E. "Own thread" means a fresh state per document,** as in decision 5.
 
@@ -40,19 +40,19 @@ V-001 is the first Profile vault spec: `specs/vault/V-001-cv-ingest/spec.md` (D4
 
 ### New: contract
 
-- `src/rizzume/contracts/vault.py`: three models.
+- `src/hirelight/contracts/vault.py`: three models.
   - `IngestReport` v1: `schema_version`, `user_id`, `target`, `started_at`, `finished_at`, `documents: list[DocumentResult]`, `skipped_files: list[SkippedFile]`, `tokens: dict[str, int]`.
   - `DocumentResult`: `document_id`, `name`, `document_type: Literal["cv", "other"] | None`, `status: Literal["complete", "incomplete", "skipped"]`, `reason`, `facts_proposed`, `facts_unchanged`, `questions`, `ignored: list[IgnoredItem]`, `contact: Literal["saved", "unchanged", "differs", "none"]`, `contact_differs: list[str]`.
   - `SkippedFile`: `uri`, `reason`.
-- `contracts/__init__.py`: export the models and add `"ingest_report": IngestReport` to `CONTRACTS`. Regenerate schemas with `uv run python -m rizzume.contracts.export` and add `fixtures/contracts/ingest_report.json` (one complete CV document and one skipped file). The existing tests in `tests/contracts/` then cover it, since they iterate over `CONTRACTS`.
+- `contracts/__init__.py`: export the models and add `"ingest_report": IngestReport` to `CONTRACTS`. Regenerate schemas with `uv run python -m hirelight.contracts.export` and add `fixtures/contracts/ingest_report.json` (one complete CV document and one skipped file). The existing tests in `tests/contracts/` then cover it, since they iterate over `CONTRACTS`.
 
 ### Changed: Foundation (small)
 
-- `src/rizzume/storage/profile.py`: add `put_contact(store, contact, user_id)`, which writes `contact` and `meta.updated_at` and is listed under "Writes: only the Profile vault". Also add `get_contact(store, user_id) -> Contact | None`, which is `None` when no contact is stored; the vault needs to know whether one exists without catching an exception.
-- `src/rizzume/config.py`: add `VaultSettings(max_model_calls: int = 40, max_tool_calls: int = 150)`, with `vault: VaultSettings = VaultSettings()` on `AppSettings`.
-- `rizzume.toml`: add a `[vault]` section with the two defaults and a comment.
+- `src/hirelight/storage/profile.py`: add `put_contact(store, contact, user_id)`, which writes `contact` and `meta.updated_at` and is listed under "Writes: only the Profile vault". Also add `get_contact(store, user_id) -> Contact | None`, which is `None` when no contact is stored; the vault needs to know whether one exists without catching an exception.
+- `src/hirelight/config.py`: add `VaultSettings(max_model_calls: int = 40, max_tool_calls: int = 150)`, with `vault: VaultSettings = VaultSettings()` on `AppSettings`.
+- `hirelight.toml`: add a `[vault]` section with the two defaults and a comment.
 
-### New: component `src/rizzume/components/vault/`
+### New: component `src/hirelight/components/vault/`
 
 - `__init__.py` (empty) and `manifest.py`: `MANIFEST = ComponentManifest(name="vault", ..., requires_contracts=["fact", "source_document", "vault_question", "ingest_report"], connectors=["files"], cli=".cli:app", api=".api:ingest", subagent=".agent:as_subagent")`.
 - `text.py`: pure functions.
@@ -63,7 +63,7 @@ V-001 is the first Profile vault spec: `specs/vault/V-001-cv-ingest/spec.md` (D4
 - `tools.py`: `VaultRun` (dataclass) and six `@tool` functions using `ToolRuntime[VaultRun]`: `classify_document`, `propose_fact`, `find_facts`, `ask_question`, `ignore_item`, `propose_contact`.
   - Each tool returns a short string, either the new id or `Error: ...`, and never raises.
   - The docstrings are the model's instructions, so they are precise.
-  - Storage goes only through `rizzume.storage.profile` (`put_fact`, `put_question`, `put_contact`, `put_preferences`).
+  - Storage goes only through `hirelight.storage.profile` (`put_fact`, `put_question`, `put_contact`, `put_preferences`).
   - The duplicate check and `find_facts` read every user fact with `store.search((user_id, "facts"), limit=MAX_ITEMS)`, reusing the constant in `storage/profile.py`.
 - `agent.py`:
   - `SYSTEM_PROMPT`, with the generic reading rules: classify first, quote exactly, call `find_facts` before proposing, use `existing_fact_id` for facts that already exist, ask only when something is truly ambiguous, and ignore the rest with a reason.
@@ -121,7 +121,7 @@ V-001 is the first Profile vault spec: `specs/vault/V-001-cv-ingest/spec.md` (D4
   - `as_subagent()` is named `vault`;
   - `build_agent(get_chat_model("main", llm_settings()))` (no network) also has no `task`, which checks the real `openai:` key.
 - `test_api.py`: the spec's `api` checks (source file written and recorded, `ProfileReader.facts()` empty, `contact()` set, sha256 skip, `force`, failure midway, folder continues, empty text skipped).
-- `test_vault_cli.py`: `ingest` prints the table and exits 0, or 1 when a document is incomplete; `show` indents bullets and shows the contact; `--help` lists `ingest`, `show` and `eval`. The CLI tests run through `isolated` with `RIZZUME_DATA_DIR` and a monkeypatched model factory.
+- `test_vault_cli.py`: `ingest` prints the table and exits 0, or 1 when a document is incomplete; `show` indents bullets and shows the contact; `--help` lists `ingest`, `show` and `eval`. The CLI tests run through `isolated` with `HIRELIGHT_DATA_DIR` and a monkeypatched model factory.
 - `test_eval_matcher.py`: the gold list against itself scores 1.0; a copy with dashes and whitespace changed still matches; a missing fact lowers recall and an extra fact lowers precision; a bullet under the wrong parent does not match; the gate evaluators count planted cases.
 - `tests/storage/`: `put_contact` and `get_contact` round trip.
 - `tests/test_config.py`: `[vault]` defaults and overrides.
@@ -129,8 +129,8 @@ V-001 is the first Profile vault spec: `specs/vault/V-001-cv-ingest/spec.md` (D4
 ## Verification
 
 1. `uv run pytest`, `uv run ruff check .`, `uv run ruff format --check .` and `uv run pre-commit run --all-files`: all offline, with output shown to bitbyte.
-2. `uv run rizzume vault eval`, live on the pinned `LLM_EVAL_MODEL` through OmniRoute (localhost:20128; the key is read from `.env` and never printed). All gates must pass, and the table with tokens is shown. If header matching causes misses, stop and report (spec, matcher cascade risk).
-3. Manual run: `RIZZUME_DATA_DIR=<scratch> uv run rizzume vault ingest fixtures/master/`, then `vault show`. That should show about 57 proposed facts and the contact. Running `vault ingest` again should skip both files with no model call.
+2. `uv run hirelight vault eval`, live on the pinned `LLM_EVAL_MODEL` through OmniRoute (localhost:20128; the key is read from `.env` and never printed). All gates must pass, and the table with tokens is shown. If header matching causes misses, stop and report (spec, matcher cascade risk).
+3. Manual run: `HIRELIGHT_DATA_DIR=<scratch> uv run hirelight vault ingest fixtures/master/`, then `vault show`. That should show about 57 proposed facts and the contact. Running `vault ingest` again should skip both files with no model call.
 
 ## Deviations found while implementing
 

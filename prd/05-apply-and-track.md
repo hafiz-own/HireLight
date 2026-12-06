@@ -17,26 +17,26 @@ Get applications out the door safely and keep a record of everything: send email
 2. **Email:** builds the message (from the Writer's pack, or a minimal default), creates an `ApprovalRequest` showing recipient, subject, body and attachments, and sends through Gmail **only on approve**. Edit lets the user change it first; reject records why.
 3. **Everything else:** a handoff pack (tailored PDF, cover letter, answers, apply link, checklist) and "Applied?" follow-up.
 4. **Track:** one record per job and application with status (`new`, `shortlisted`, `tailored`, `ready`, `sent`, `handed_off`, `applied`, `interview`, `rejected`, `offer`, `withdrawn`), dates, channel, file paths and notes.
-5. **Replies:** reads replies to threads Rizzume sent (Gmail read scope limited to those threads by query), classifies them (interview, rejection, offer, other) and proposes a status change for the user to confirm.
+5. **Replies:** reads replies to threads HireLight sent (Gmail read scope limited to those threads by query), classifies them (interview, rejection, offer, other) and proposes a status change for the user to confirm.
 6. **Reminders:** deadlines for shortlisted jobs and follow-up nudges (for example 7 days after sending).
 
 ## 3. Standalone interface
 
 ```bash
-uv run rizzume apply connect gmail                   # OAuth, scopes: send + read
-uv run rizzume apply send --job <job_id> [--dry-run] # shows the approval prompt
-uv run rizzume apply handoff --job <job_id>          # builds the pack folder
-uv run rizzume apply status [--state sent]
-uv run rizzume apply set <job_id> interview
-uv run rizzume apply replies                         # check replies, propose status changes
-uv run rizzume apply export tracker.csv
+uv run hirelight apply connect gmail                   # OAuth, scopes: send + read
+uv run hirelight apply send --job <job_id> [--dry-run] # shows the approval prompt
+uv run hirelight apply handoff --job <job_id>          # builds the pack folder
+uv run hirelight apply status [--state sent]
+uv run hirelight apply set <job_id> interview
+uv run hirelight apply replies                         # check replies, propose status changes
+uv run hirelight apply export tracker.csv
 ```
 
 Python API: `prepare(job, pack) -> ApprovalRequest`, `execute(approval_id, decision)`, `handoff(job, pack) -> Path`, `tracker()`, `check_replies() -> list[StatusProposal]`.
 
 ## 4. Design notes
 
-- Gmail API with OAuth (app in Testing mode, the user as test user). Scopes: `gmail.send` and `gmail.readonly` (reply checks query only Rizzume's own threads).
+- Gmail API with OAuth (app in Testing mode, the user as test user). Scopes: `gmail.send` and `gmail.readonly` (reply checks query only HireLight's own threads).
 - Approval is enforced in code, not only by the agent: `execute()` refuses without an approve decision for that exact `ApprovalRequest` (hash of recipient, subject, body and attachments). When the Orchestrator wraps this as a tool, `interrupt_on` adds the agent-level pause on top.
 - Daily send cap (default 5) and one send per job.
 - Dry-run mode writes the `.eml` to `data/outbox/` so the whole flow is testable without Gmail.
@@ -48,7 +48,7 @@ Python API: `prepare(job, pack) -> ApprovalRequest`, `execute(approval_id, decis
 - AT-2 Must enforce the daily cap and never send the same job twice.
 - AT-3 Must build handoff packs for non-email channels.
 - AT-4 Must track every job and application with status history.
-- AT-5 Must read replies only from Rizzume's own threads and propose, not apply, status changes.
+- AT-5 Must read replies only from HireLight's own threads and propose, not apply, status changes.
 - AT-6 Must support dry-run with no Gmail.
 - AT-7 Should remind about deadlines and follow-ups.
 - AT-8 Should export the tracker to CSV.
@@ -65,7 +65,7 @@ Python API: `prepare(job, pack) -> ApprovalRequest`, `execute(approval_id, decis
 | `A-006-reminders` | Deadline and follow-up reminders | Due reminders listed on the right dates |
 | `A-007-eval` | Reply-classifier eval | Thresholds below |
 
-`Application` is added to `src/rizzume/contracts/` at version 1 by `A-001-tracker`; `ApprovalRequest` comes from Foundation `F-007` (D31).
+`Application` is added to `src/hirelight/contracts/` at version 1 by `A-001-tracker`; `ApprovalRequest` comes from Foundation `F-007` (D31).
 
 ## 7. Judgment criteria and thresholds
 

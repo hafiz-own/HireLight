@@ -1,14 +1,19 @@
 {
-  "schema_version": 1,
+  "schema_version": 2,
   "id": "q_exp03dates",
+  "kind": "ambiguity",
   "question": "Which months did you teach at Al-Hadi Group of Schools and Academies? The CV says only 2024 - 2025.",
   "context": "CV line 151 gives years without months, while the other roles give months, so this entry cannot be dated or ordered precisely.",
   "related_fact_ids": [
     "fact_exp03"
   ],
+  "field": null,
+  "options": [],
   "source_document_id": "doc_resume01",
   "status": "open",
   "answer": null,
+  "chosen_option": null,
+  "dismiss_reason": null,
   "created_at": "2026-12-04T00:00:00Z",
   "answered_at": null
 }

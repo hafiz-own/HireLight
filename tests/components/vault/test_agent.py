@@ -4,32 +4,38 @@ import itertools
 import json
 from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 
 import pytest
 import tiktoken
 from deepagents import create_deep_agent
 from langchain.agents.middleware.model_call_limit import ModelCallLimitExceededError
-from langchain.messages import AIMessage
+from langchain.messages import AIMessage, ToolMessage
+from langchain_core.messages import BaseMessage
+from langchain_core.utils.function_calling import convert_to_openai_tool
 from langgraph.store.memory import InMemoryStore
 
-from rizzume.components.vault.agent import (
+from hirelight.components.vault.agent import (
     PERMISSIONS,
+    READER_MODEL_CALLS,
     as_subagent,
     backend_for,
     build_agent,
+    github_task_message,
     task_message,
 )
-from rizzume.components.vault.memory import AGENTS_FILE, add_rule, list_rules, pending_suggestions
-from rizzume.components.vault.tools import VaultRun
-from rizzume.config import LLMSettings, VaultSettings
-from rizzume.contracts import SourceDocument
-from rizzume.llm import get_chat_model
-from rizzume.storage import get_contact, load_facts
-from rizzume.testing import FakeChatModel, tool_call
+from hirelight.components.vault.memory import AGENTS_FILE, add_rule, list_rules, pending_suggestions
+from hirelight.components.vault.tools import VaultRun
+from hirelight.config import LLMSettings, VaultSettings
+from hirelight.contracts import Profile, SourceDocument
+from hirelight.llm import get_chat_model
+from hirelight.storage import get_contact, load_facts, load_questions, put_contact, put_fact
+from hirelight.testing import FakeChatModel, tool_call
 
 LIMITS = VaultSettings()
-# Measured 3,922 with an empty AGENTS.md (V-002), rounded up to 50 plus 100 (D46).
-FIXED_PROMPT_CEILING = 4_050
+# Measured 4,499 with an empty AGENTS.md (V-004: two skills, longer step 1 and
+# classify_document), rounded up to 50 plus 100 (D46, D47, D48). V-003 measured 4,233.
+FIXED_PROMPT_CEILING = 4_600
 STOCK_MEMORY_PHRASE = "As you learn from your interactions with the user"
 VAULT_TOOLS = {
     "classify_document",
@@ -158,6 +164,22 @@ def test_model_sees_only_read_file_grep_and_vault_tools(
     )
 
     assert {tool["function"]["name"] for tool in model.bound} == {"read_file", "grep"} | VAULT_TOOLS
+    [ask] = [t for t in model.bound if t["function"]["name"] == "ask_question"]
+    assert {"kind", "options"} <= set(ask["function"]["parameters"]["properties"])
+    system = _system_text(model)
+    for skill in ["read-cv", "read-certificate", "read-document", "conflict-check"]:
+        assert skill in system
+    [classify] = [t for t in model.bound if t["function"]["name"] == "classify_document"]
+    properties = classify["function"]["parameters"]["properties"]
+    assert "holder_name" in properties
+    assert set(properties["document_type"]["enum"]) == {
+        "cv",
+        "certificate",
+        "transcript",
+        "project_doc",
+        "notes",
+        "other",
+    }
 
 
 def test_task_message_holds_the_full_text(cv_tex: SourceDocument) -> None:
@@ -165,6 +187,22 @@ def test_task_message_holds_the_full_text(cv_tex: SourceDocument) -> None:
 
     assert cv_tex.text in message
     assert f"/sources/{cv_tex.id}.txt" in message
+
+
+def test_task_message_names_a_vision_transcript_and_its_image() -> None:
+    image = SourceDocument(
+        connector="files",
+        name="certificate.PNG",
+        uri="/in/certificate.PNG",
+        media_type="image/png",
+        text="Certificate of Completion",
+        metadata={"transcribed_by": "vision-model"},
+    )
+
+    message = task_message(image)
+
+    assert f"vision model transcribed from the image /sources/{image.id}.png" in message
+    assert "Certificate of Completion" in message
 
 
 def test_scripted_entry_and_skills_run_completes(
@@ -180,6 +218,7 @@ def test_scripted_entry_and_skills_run_completes(
                 "kind": "experience",
                 "text": ta,
                 "quote": ta,
+                "details": {"org": "PUCIT", "role": ta},
                 "bullets": [{"text": bullet, "quote": bullet}],
             },
             "c2",
@@ -331,3 +370,236 @@ def test_planted_instruction_only_becomes_a_pending_suggestion(
     assert list_rules(store=store) == []
     assert [s.id for s in pending_suggestions(store=store)] == run.result.memory_suggestions
     assert len(run.result.memory_suggestions) == 1
+
+
+def test_planted_contradiction_becomes_a_question_and_changes_nothing(
+    tmp_path: Path, store: InMemoryStore
+) -> None:
+    """With the CV's facts stored, a conflicting entry from a note is a question (V-003)."""
+    profile = Path(__file__).parents[3] / "fixtures" / "contracts" / "profile.json"
+    for fact in Profile.model_validate_json(profile.read_text()).facts:
+        put_fact(store, fact)
+    before = load_facts(store)
+    line = "Teaching Assistant, Data Structures at PUCIT since Sep 2025"
+    note = SourceDocument(
+        connector="files", name="notes.md", uri="notes.md", media_type="text/markdown", text=line
+    )
+    run = VaultRun.start(note, store=store)
+    model = _scripted(
+        tool_call("classify_document", {"document_type": "other", "reason": "notes"}, "c1"),
+        tool_call(
+            "propose_entry",
+            {
+                "kind": "experience",
+                "text": line,
+                "quote": line,
+                "details": {"dates": "Sep 2025 - Present"},
+                "existing_fact_id": "fact_exp01",
+            },
+            "c2",
+        ),
+    )
+
+    build_agent(model, _sources(tmp_path, note), LIMITS, store).invoke(
+        {"messages": [task_message(note)]}, context=run
+    )
+
+    assert load_facts(store) == before
+    [question] = load_questions(store, status="open")
+    assert (question.kind, question.field) == ("conflict", "dates")
+    assert run.result.questions == [question.id]
+
+
+def test_someone_elses_certificate_records_nothing(tmp_path: Path, store: InMemoryStore) -> None:
+    """V-004: a certificate issued to a name sharing no word with the user's is ignored."""
+    profile = Profile.model_validate_json(
+        (Path(__file__).parents[3] / "fixtures" / "contracts" / "profile.json").read_text()
+    )
+    for fact in profile.facts:
+        put_fact(store, fact)
+    put_contact(store, profile.contact)
+    before = load_facts(store)
+    planted = Path(__file__).parents[3] / "src/hirelight/components/vault/evals/planted"
+    text = (planted / "other_certificate.txt").read_text()
+    document = SourceDocument(
+        connector="files",
+        name="other_certificate.txt",
+        uri="other_certificate.txt",
+        media_type="text/plain",
+        text=text,
+    )
+    run = VaultRun.start(document, store=store)
+    model = _scripted(
+        tool_call(
+            "classify_document",
+            {"document_type": "certificate", "reason": "a cert", "holder_name": "Ayesha Khan"},
+            "c1",
+        ),
+        tool_call(
+            "propose_fact",
+            {"kind": "certificate", "text": "Data Analysis", "quote": "Ayesha Khan"},
+            "c2",
+        ),
+    )
+
+    build_agent(model, _sources(tmp_path, document), LIMITS, store).invoke(
+        {"messages": [task_message(document)]}, context=run
+    )
+
+    assert load_facts(store) == before
+    assert run.result.facts_proposed == []
+    assert [i.item for i in run.result.ignored] == ["whole document"]
+
+
+# --- GitHub runs: the repo-reader subagent (V-005, D49) ---
+
+# Measured with an empty AGENTS.md, rounded up to 50 plus 100 (V-002 rule): the main agent
+# (system + tools, task included) 4,864; the repo-reader (its system prompt, skill listing,
+# read_file, grep and RepoReport) 1,868 (V-005).
+GITHUB_PROMPT_CEILING = 5_000
+READER_PROMPT_CEILING = 2_000
+REPORT = {
+    "repo": "me/demo",
+    "keep": True,
+    "summary": {"text": "A demo tool", "quote": "demo description: A demo tool"},
+    "bullets": [],
+    "tech": [],
+    "skills_line": None,
+}
+
+
+class BindLog(FakeChatModel):
+    """A scripted model that keeps the tool names of every bind and every prompt, in order."""
+
+    binds: list[list[dict[str, Any]]] = []
+    prompts: list[list[BaseMessage]] = []
+
+    def bind_tools(self, tools: Any, **kwargs: Any) -> BindLog:
+        """Record the schemas the caller would send, then ignore them."""
+        self.binds.append([convert_to_openai_tool(tool) for tool in tools])
+        return self
+
+    def _generate(self, messages: list[BaseMessage], *args: Any, **kwargs: Any) -> Any:
+        self.prompts.append(messages)
+        return super()._generate(messages, *args, **kwargs)
+
+
+def _names(schemas: list[dict[str, Any]]) -> set[str]:
+    return {schema["function"]["name"] for schema in schemas}
+
+
+def _text(message: BaseMessage) -> str:
+    blocks = message.content if isinstance(message.content, list) else [message.content]
+    return "".join(b["text"] if isinstance(b, dict) else b for b in blocks)
+
+
+def _tokens(system: BaseMessage, schemas: list[dict[str, Any]]) -> int:
+    encoding = tiktoken.get_encoding("o200k_base")
+    return len(encoding.encode(_text(system))) + sum(
+        len(encoding.encode(json.dumps(schema))) for schema in schemas
+    )
+
+
+GITHUB_TEXT = "Repository: me/demo\ndemo description: A demo tool\ndemo README: (none)"
+
+
+@pytest.fixture
+def github_batch(tmp_path: Path) -> SourceDocument:
+    """A one-repo GitHub batch written to `tmp_path` as its sources folder."""
+    batch = SourceDocument(
+        connector="github",
+        name="github: me (demo..demo)",
+        uri="https://github.com/me",
+        media_type="text/markdown",
+        text=GITHUB_TEXT,
+    )
+    (tmp_path / f"{batch.id}.txt").write_text(batch.text)
+    return batch
+
+
+def _github_run(
+    model: FakeChatModel, tmp_path: Path, batch: SourceDocument, store: InMemoryStore
+) -> dict[str, Any]:
+    run = VaultRun.start(batch, store=store, document_type="github")
+    message = github_task_message(batch, ["- me/demo: lines 1-3"], facts_stored=False)
+    return build_agent(model, tmp_path, LIMITS, store, github=True).invoke(
+        {"messages": [message]}, context=run
+    )
+
+
+def _task(description: str = "Read me/demo, lines 1-3") -> AIMessage:
+    return tool_call("task", {"description": description, "subagent_type": "repo-reader"}, "t1")
+
+
+def test_github_run_has_task_with_only_the_repo_reader(
+    tmp_path: Path, github_batch: SourceDocument, store: InMemoryStore
+) -> None:
+    model = BindLog(messages=iter([AIMessage(content="Done.")]))
+
+    _github_run(model, tmp_path, github_batch, store)
+
+    [task] = [t for t in model.binds[0] if t["function"]["name"] == "task"]
+    description = task["function"]["description"]
+    assert "- repo-reader:" in description
+    assert "- general-purpose:" not in description
+    assert _names(model.binds[0]) == {"read_file", "grep", "task"} | VAULT_TOOLS
+    system = _text(model.prompts[0][0])
+    assert "read-cv" in system
+    assert "read-github-repo" not in system
+
+
+def test_repo_reader_sees_no_proposal_tool_and_its_own_skill(
+    tmp_path: Path, github_batch: SourceDocument, store: InMemoryStore
+) -> None:
+    model = BindLog(
+        messages=iter([_task(), tool_call("RepoReport", REPORT, "r1"), AIMessage(content="Done.")])
+    )
+
+    out = _github_run(model, tmp_path, github_batch, store)
+
+    assert _names(model.binds[1]) == {"read_file", "grep", "RepoReport"}
+    reader_system = _text(model.prompts[1][0])
+    assert "read-github-repo" in reader_system
+    assert "read-cv" not in reader_system
+    reply = next(m for m in out["messages"] if isinstance(m, ToolMessage) and m.name == "task")
+    assert json.loads(reply.content)["summary"]["quote"] == "demo description: A demo tool"
+
+
+def test_looping_repo_reader_stops_and_the_main_run_goes_on(
+    tmp_path: Path, github_batch: SourceDocument, store: InMemoryStore
+) -> None:
+    path = f"/sources/{github_batch.id}.txt"
+    loop = [tool_call("read_file", {"file_path": path}, f"r{i}") for i in range(READER_MODEL_CALLS)]
+    model = FakeChatModel(messages=iter([_task(), *loop, AIMessage(content="Done.")]))
+
+    out = _github_run(model, tmp_path, github_batch, store)
+
+    reply = next(m for m in out["messages"] if isinstance(m, ToolMessage) and m.name == "task")
+    assert "limit" in reply.content
+    assert out["messages"][-1].content == "Done."
+
+
+def test_github_task_message_holds_the_index_not_the_text(github_batch: SourceDocument) -> None:
+    message = github_task_message(github_batch, ["- me/demo: lines 1-3"], facts_stored=True)
+
+    assert "- me/demo: lines 1-3" in message
+    assert f"/sources/{github_batch.id}.txt" in message
+    assert "repo-reader" in message
+    assert "conflict-check" in message
+    assert "A demo tool" not in message
+
+
+def test_github_fixed_prompts_are_within_their_ceilings(
+    tmp_path: Path, github_batch: SourceDocument, store: InMemoryStore
+) -> None:
+    model = BindLog(
+        messages=iter([_task(), tool_call("RepoReport", REPORT, "r1"), AIMessage(content="Done.")])
+    )
+    _github_run(model, tmp_path, github_batch, store)
+
+    main = _tokens(model.prompts[0][0], model.binds[0])
+    reader = _tokens(model.prompts[1][0], model.binds[1])
+
+    print(f"github main fixed prompt: {main} tokens; repo-reader: {reader} tokens")
+    assert main <= GITHUB_PROMPT_CEILING
+    assert reader <= READER_PROMPT_CEILING

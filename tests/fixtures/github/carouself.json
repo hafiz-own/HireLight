@@ -1,0 +1,68 @@
+{
+ "/repos/hafiz-own/carouself": {
+  "body": {
+   "archived": false,
+   "default_branch": "main",
+   "description": null,
+   "fork": false,
+   "full_name": "hafiz-own/carouself",
+   "homepage": "https://carouself.tech",
+   "html_url": "https://github.com/hafiz-own/carouself",
+   "name": "carouself",
+   "private": false,
+   "pushed_at": "2026-07-20T10:41:49Z",
+   "topics": []
+  },
+  "status": 200
+ },
+ "/repos/hafiz-own/carouself/commits?per_page=1": {
+  "body": [
+   {
+    "commit": {
+     "committer": {
+      "date": "2026-07-20T10:41:44Z"
+     }
+    }
+   }
+  ],
+  "headers": {
+   "Link": "<https://api.github.com/repositories/1305104711/commits?per_page=1&page=2>; rel=\"next\", <https://api.github.com/repositories/1305104711/commits?per_page=1&page=26>; rel=\"last\""
+  },
+  "status": 200
+ },
+ "/repos/hafiz-own/carouself/languages": {
+  "body": {
+   "CSS": 6747,
+   "JavaScript": 2919,
+   "TypeScript": 234463
+  },
+  "status": 200
+ },
+ "/repos/hafiz-own/carouself/readme": {
+  "body": {
+   "content": "IyBjYXJvdXNlbGYKCmNhcm91c2VsZiBpcyBhIHByZW1pdW0sIHplcm8ta25v\nd2xlZGdlLCBlbmQtdG8tZW5kIGVuY3J5cHRlZCBkaWdpdGFsIGpvdXJuYWxp\nbmcgYXBwbGljYXRpb24uIERlc2lnbmVkIGZvciBkZXZlbG9wZXJzIGFuZCBw\ncml2YWN5IGFkdm9jYXRlcywgaXQgY29tYmluZXMgYSBkaXN0cmFjdGlvbi1m\ncmVlICJoYWNrZXItY2hpYyIgYWVzdGhldGljIHdpdGggdW5jb21wcm9taXNp\nbmcgc2VjdXJpdHkgZ3VhcmFudGVlcy4gWW91ciBwcml2YXRlIGVudHJpZXMg\ncmVtYWluIG1hdGhlbWF0aWNhbGx5IGluYWNjZXNzaWJsZSB0byBldmVyeW9u\nZSBidXQgeW91LgoKIyMgRmVhdHVyZXMKCi0gKipaZXJvLUtub3dsZWRnZSBB\ncmNoaXRlY3R1cmUqKjogVGhlIHNlcnZlciBpbmZyYXN0cnVjdHVyZSBpcyB0\ncmVhdGVkIGFzIGVudGlyZWx5IHVudHJ1c3RlZC4gQWxsIGVuY3J5cHRpb24g\nYW5kIGRlY3J5cHRpb24gcHJvY2Vzc2VzIG9jY3VyIHN0cmljdGx5IG9uIHRo\nZSBjbGllbnQgc2lkZSB1c2luZyB0aGUgaW5kdXN0cnktc3RhbmRhcmQgTGli\nc29kaXVtIGxpYnJhcnkuCi0gKipEaXN0cmFjdGlvbi1GcmVlIEludGVyZmFj\nZSoqOiBBIG1pbmltYWxpc3QsIHR5cG9ncmFwaHktZHJpdmVuIFVJIHV0aWxp\nemluZyBHZWlzdCBhbmQgR2Vpc3QgTW9uby4gRmVhdHVyZXMgc2VhbWxlc3Mg\nZGFyay9saWdodCBtb2RlcywgZHluYW1pYyBtaWNyby1hbmltYXRpb25zLCBh\nbmQgYW4gaW50dWl0aXZlIHNpZGViYXIuCi0gKipKb3VybmFsIERhc2hib2Fy\nZCoqOiBUcmFjayB5b3VyIHdyaXRpbmcgaGFiaXQgd2l0aCBzdGF0aXN0aWNz\nIGxpa2UgVG90YWwgV29yZHMsIEVudHJ5IENvdW50LCBhbmQgQ3VycmVudCBT\ndHJlYWssIGFsb25nc2lkZSBhbiBpbnRlcmFjdGl2ZSBtZW1vcnkgY2Fyb3Vz\nZWwgb2YgeW91ciByZWNlbnQgZW50cmllcy4KLSAqKlJpY2ggVGV4dCBFZGl0\naW5nKio6IEEgcm9idXN0LCBtYXJrZG93bi1jb21wYXRpYmxlIHJpY2ggdGV4\ndCBlZGl0b3IgcG93ZXJlZCBieSBUaXB0YXAsIGVuZ2luZWVyZWQgdG8gc2Fm\nZWx5IGVuY3J5cHQgSFRNTCBvdXRwdXQgYmVmb3JlIGl0IGV2ZXIgbGVhdmVz\nIHlvdXIgZGV2aWNlLgotICoqSW5saW5lIEVtb2ppcyoqOiBBIGxpZ2h0bmlu\nZy1mYXN0LCBTbGFjay1zdHlsZSBpbmxpbmUgZW1vamkgcGlja2VyIG5hdGl2\nZWx5IGludGVncmF0ZWQgaW50byB0aGUgZWRpdG9yLiBUeXBlIGA6YCB0byBp\nbnN0YW50bHkgZXhwcmVzcyB5b3Vyc2VsZiB3aXRob3V0IHRvdWNoaW5nIHRo\nZSBtb3VzZS4KCiMjIEFyY2hpdGVjdHVyZSAmIFNlY3VyaXR5IEltcGxlbWVu\ndGF0aW9uCgotICoqS2V5IERlcml2YXRpb24qKjogVXBvbiBhdXRoZW50aWNh\ndGlvbiwgdGhlIGNsaWVudCB1dGlsaXplcyBhIFdlYldvcmtlciBydW5uaW5n\nIEFyZ29uMmlkIHRvIGRlcml2ZSB0d28gZGlzdGluY3QgY3J5cHRvZ3JhcGhp\nYyBrZXlzIGZyb20geW91ciBNYXN0ZXIgUGFzc3dvcmQuIFRoZSBmaXJzdCBp\ncyBhbiBhdXRoZW50aWNhdGlvbiBoYXNoLiBUaGUgc2Vjb25kIGlzIGFuIGVu\nY3J5cHRpb24ga2V5IHJldGFpbmVkIHNvbGVseSBpbiB0aGUgY2xpZW50J3Mg\ndm9sYXRpbGUgbWVtb3J5LgotICoqRGF0YSBFbmNyeXB0aW9uKio6IEVudHJp\nZXMgYW5kIG1ldGFkYXRhIGFyZSBzZXJpYWxpemVkIGFuZCBlbmNyeXB0ZWQg\ndXNpbmcgdGhlIFhDaGFDaGEyMC1Qb2x5MTMwNSBhdXRoZW50aWNhdGVkIGVu\nY3J5cHRpb24gYWxnb3JpdGhtLiAKLSAqKkNpcGhlcnRleHQgU3RvcmFnZSoq\nOiBUaGUgc2VydmVyIHJlY2VpdmVzIGFuZCBzdG9yZXMgb25seSB0aGUgcmVz\ndWx0aW5nIGNpcGhlcnRleHQgYW5kIGNyeXB0b2dyYXBoaWMgbm9uY2UuIEl0\nIG5ldmVyIHNlZXMgdGhlIHBsYWludGV4dCBvciB0aGUgZW5jcnlwdGlvbiBr\nZXkuCgojIyMgQXBwbGljYXRpb24gU3RhY2sKLSAqKkZyYW1ld29yayoqOiBO\nZXh0LmpzIDE0IChBcHAgUm91dGVyKQotICoqUlBDIExheWVyKio6IHRSUEMg\nZm9yIHN0cm9uZ2x5LXR5cGVkIGNsaWVudC9zZXJ2ZXIgY29tbXVuaWNhdGlv\nbgotICoqRGF0YWJhc2UgT1JNKio6IERyaXp6bGUgT1JNCi0gKipTdHlsaW5n\nKio6IFRhaWx3aW5kIENTUyAmIEZyYW1lciBNb3Rpb24KCi0tLQoKIyMgU2Vs\nZi1Ib3N0aW5nIEd1aWRlCgpjYXJvdXNlbGYgaXMgZW50aXJlbHkgb3Blbi1z\nb3VyY2UgYW5kIGRlc2lnbmVkIHRvIGJlIGVhc2lseSBzZWxmLWhvc3RlZC4g\nQnkgc2VsZi1ob3N0aW5nLCB5b3UgcmV0YWluIGFic29sdXRlIHBoeXNpY2Fs\nIGFuZCBjcnlwdG9ncmFwaGljIGNvbnRyb2wgb3ZlciB5b3VyIGRhdGEgZW52\naXJvbm1lbnQuCgojIyMgUHJlcmVxdWlzaXRlcwotIE5vZGUuanMgKFZlcnNp\nb24gMTggb3IgaGlnaGVyKQotIG5wbSwgeWFybiwgb3IgcG5wbQotIEEgUG9z\ndGdyZVNRTCBkYXRhYmFzZSAoZS5nLiwgbG9jYWwgUG9zdGdyZXMsIE5lb24s\nIFN1cGFiYXNlKQotIEEgV2ViM0Zvcm1zIEFjY2VzcyBLZXkgKE9wdGlvbmFs\nLCBmb3IgY29udGFjdCBmb3JtIGZ1bmN0aW9uYWxpdHkgb24gdGhlIGxhbmRp\nbmcgcGFnZSkKCiMjIyBJbnN0YWxsYXRpb24gU3RlcHMKCjEuICoqQ2xvbmUg\ndGhlIFJlcG9zaXRvcnkqKgogICBgYGBiYXNoCiAgIGdpdCBjbG9uZSBodHRw\nczovL2dpdGh1Yi5jb20vaGFmaXotb3duL2Nhcm91c2VsZi5naXQKICAgY2Qg\nY2Fyb3VzZWxmCiAgIGBgYAoKMi4gKipJbnN0YWxsIERlcGVuZGVuY2llcyoq\nCiAgIGBgYGJhc2gKICAgbnBtIGluc3RhbGwKICAgYGBgCgozLiAqKkNvbmZp\nZ3VyZSBFbnZpcm9ubWVudCBWYXJpYWJsZXMqKgogICBgYGBiYXNoCiAgIGNw\nIC5lbnYuZXhhbXBsZSAuZW52CiAgIGBgYAogICBPcGVuIHRoZSBgLmVudmAg\nZmlsZSBhbmQgY29uZmlndXJlIHRoZSBmb2xsb3dpbmcgdmFyaWFibGVzOgog\nICAtIGBEQVRBQkFTRV9VUkxgOiBUaGUgY29ubmVjdGlvbiBzdHJpbmcgdG8g\neW91ciBQb3N0Z3JlU1FMIGRhdGFiYXNlLgogICAtIGBKV1RfU0VDUkVUYDog\nQSBoaWdobHkgc2VjdXJlLCByYW5kb21seSBnZW5lcmF0ZWQgc3RyaW5nIHVz\nZWQgZm9yIHNpZ25pbmcgYXV0aGVudGljYXRpb24gdG9rZW5zLiBHZW5lcmF0\nZSBvbmUgdXNpbmcgYG9wZW5zc2wgcmFuZCAtYmFzZTY0IDMyYC4KICAgLSBg\nTkVYVF9QVUJMSUNfV0VCM0ZPUk1TX0tFWWA6IChPcHRpb25hbCkgWW91ciBX\nZWIzRm9ybXMgYWNjZXNzIGtleS4KCjQuICoqSW5pdGlhbGl6ZSB0aGUgRGF0\nYWJhc2UqKgogICBQdXNoIHRoZSBEcml6emxlIHNjaGVtYSB0byB5b3VyIGRh\ndGFiYXNlIHRvIGNvbnN0cnVjdCB0aGUgcmVxdWlyZWQgdGFibGVzLgogICBg\nYGBiYXNoCiAgIG5wbSBydW4gZGI6cHVzaAogICBgYGAKCjUuICoqU3RhcnQg\ndGhlIEFwcGxpY2F0aW9uKioKICAgRm9yIGxvY2FsIHVzYWdlIGFuZCB0ZXN0\naW5nLCBydW4gdGhlIGRldmVsb3BtZW50IHNlcnZlcjoKICAgYGBgYmFzaAog\nICBucG0gcnVuIGRldgogICBgYGAKICAgRm9yIHByb2R1Y3Rpb24gZGVwbG95\nbWVudHMsIGJ1aWxkIHRoZSBhcHBsaWNhdGlvbiBhbmQgc3RhcnQgdGhlIG9w\ndGltaXplZCBzZXJ2ZXI6CiAgIGBgYGJhc2gKICAgbnBtIHJ1biBidWlsZAog\nICBucG0gc3RhcnQKICAgYGBgCgojIyMgUHJvZHVjdGlvbiBDb25zaWRlcmF0\naW9ucwpXaGVuIGRlcGxveWluZyB0byBhIHByb2R1Y3Rpb24gZW52aXJvbm1l\nbnQsIGVuc3VyZSB0aGF0IHlvdXIgYXBwbGljYXRpb24gaXMgc2VydmVkIGV4\nY2x1c2l2ZWx5IG92ZXIgSFRUUFMuIE1vZGVybiBicm93c2VycyByZXN0cmlj\ndCB0aGUgdXNhZ2Ugb2YgY3J5cHRvZ3JhcGhpYyBXZWIgQVBJcyAoc3VjaCBh\ncyB0aG9zZSB1dGlsaXplZCBieSBMaWJzb2RpdW0ncyBXZWJXb3JrZXJzKSB0\nbyBzZWN1cmUgY29udGV4dHMuIFdpdGhvdXQgSFRUUFMsIHRoZSB6ZXJvLWtu\nb3dsZWRnZSBlbmNyeXB0aW9uIGxheWVyIHdpbGwgZmFpbCB0byBpbml0aWFs\naXplIHNlY3VyZWx5LiAKCkFkZGl0aW9uYWxseSwgZW5zdXJlIHlvdXIgYEpX\nVF9TRUNSRVRgIGlzIHN0b3JlZCBzYWZlbHkgd2l0aGluIHlvdXIgZGVwbG95\nbWVudCBlbnZpcm9ubWVudCdzIHNlY3JldCBtYW5hZ2VtZW50IHN5c3RlbS4K\n",
+   "encoding": "base64",
+   "path": "README.md"
+  },
+  "status": 200
+ },
+ "/repos/hafiz-own/carouself/releases?per_page=5": {
+  "body": [],
+  "status": 200
+ },
+ "/repositories/1305104711/commits?page=26&per_page=1": {
+  "body": [
+   {
+    "commit": {
+     "committer": {
+      "date": "2026-07-18T17:35:48Z"
+     }
+    }
+   }
+  ],
+  "headers": {
+   "Link": "<https://api.github.com/repositories/1305104711/commits?per_page=1&page=27>; rel=\"next\", <https://api.github.com/repositories/1305104711/commits?per_page=1&page=26>; rel=\"last\", <https://api.github.com/repositories/1305104711/commits?per_page=1&page=1>; rel=\"first\", <https://api.github.com/repositories/1305104711/commits?per_page=1&page=25>; rel=\"prev\""
+  },
+  "status": 200
+ }
+}

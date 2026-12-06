@@ -7,10 +7,13 @@ from pathlib import Path
 from langchain.messages import AIMessage
 from langgraph.store.memory import InMemoryStore
 
-from rizzume.components.vault.api import SOURCES, ingest, sources_dir
-from rizzume.config import AppSettings
-from rizzume.storage import ProfileReader, load_facts
-from rizzume.testing import tool_call
+from hirelight.components.vault import api
+from hirelight.components.vault.api import SCANNED_PDF, SOURCES, ingest, sources_dir
+from hirelight.config import AppSettings
+from hirelight.connectors import FetchResult
+from hirelight.contracts import SourceDocument
+from hirelight.storage import ProfileReader, load_facts
+from hirelight.testing import tool_call
 
 CLASSIFY = tool_call("classify_document", {"document_type": "cv", "reason": "a resume"}, "c1")
 KOTLIN = tool_call("propose_fact", {"kind": "skill", "text": "Kotlin", "quote": "Kotlin"}, "c2")
@@ -165,3 +168,69 @@ def test_failed_run_still_reports_its_calls_and_tokens(
     assert result.status == "incomplete"
     assert (result.model_calls, result.tool_calls) == (2, 1)  # the failing call counts too
     assert (result.input_tokens, result.output_tokens) == (100, 10)
+
+
+def test_second_document_is_told_to_check_conflicts(
+    cv_dir: Path, recording_model: Callable, store: InMemoryStore, tmp_path: Path
+) -> None:
+    """The first message names conflict-check only once facts are stored (V-003)."""
+    first = recording_model(CLASSIFY, KOTLIN)
+    _ingest(cv_dir / "resume.tex", first, store, tmp_path)
+    second = recording_model(CLASSIFY)
+    _ingest(cv_dir / "resume.pdf", second, store, tmp_path)
+
+    assert "conflict-check" not in first.prompts[0][-1].content
+    assert "conflict-check" in second.prompts[0][-1].content
+
+
+def _fetch_returns(monkeypatch, document: SourceDocument) -> None:
+    """Make the files connector return `document`, as a scanned PDF would come back."""
+
+    class Connector:
+        def fetch(self, target: str) -> FetchResult:
+            return FetchResult(documents=[document])
+
+    monkeypatch.setattr(api, "get_connector", lambda *args: Connector())
+
+
+def test_scanned_pdf_is_skipped_with_a_reason(
+    scripted: Callable, store: InMemoryStore, tmp_path: Path, monkeypatch
+) -> None:
+    scan = SourceDocument(
+        connector="files",
+        name="scan.pdf",
+        uri="scan.pdf",
+        media_type="application/pdf",
+        text="\f",
+        metadata={"needs_ocr": "true", "empty_pages": "1,2", "sha256": "a"},
+    )
+    _fetch_returns(monkeypatch, scan)
+    model, script = scripted()
+
+    [result] = _ingest(tmp_path, model, store, tmp_path / "data").documents
+
+    assert (result.status, result.reason) == ("skipped", SCANNED_PDF)
+    assert script.calls == 0
+
+
+def test_partly_scanned_pdf_runs_and_reports_the_empty_pages(
+    scripted: Callable, store: InMemoryStore, tmp_path: Path, monkeypatch
+) -> None:
+    partly = SourceDocument(
+        connector="files",
+        name="mixed.pdf",
+        uri="mixed.pdf",
+        media_type="application/pdf",
+        text="Some text on page one\f\f",
+        metadata={"needs_ocr": "true", "empty_pages": "2,3", "sha256": "b"},
+    )
+    _fetch_returns(monkeypatch, partly)
+    classify = tool_call("classify_document", {"document_type": "other", "reason": "mixed"})
+    model, _ = scripted(classify, DONE)
+
+    [result] = _ingest(tmp_path, model, store, tmp_path / "data").documents
+
+    assert result.status == "complete"
+    assert [(i.item, i.reason) for i in result.ignored] == [
+        ("pages 2, 3", "no text layer (scanned); not read")
+    ]

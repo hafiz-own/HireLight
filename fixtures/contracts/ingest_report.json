@@ -1,5 +1,5 @@
 {
-  "schema_version": 3,
+  "schema_version": 5,
   "user_id": "default",
   "target": "fixtures/master",
   "started_at": "2026-12-04T00:00:00Z",

@@ -10,5 +10,5 @@
 - [x] 7. `manifest.py`, `cli.py` + `test_vault_cli.py`.
 - [x] 8. `cv_gold.json`, `matcher.py` + `test_eval_matcher.py`; `dataset.jsonl`, `spec.py`.
 - [x] 9. pytest, ruff check, ruff format --check, pre-commit.
-- [x] 10. Live `rizzume vault eval` on the pinned model: run 5 passes all thresholds and gates (runs 1-4 in notes/2026-12-04_v001_live_eval); manual ingest + show.
+- [x] 10. Live `hirelight vault eval` on the pinned model: run 5 passes all thresholds and gates (runs 1-4 in notes/2026-12-04_v001_live_eval); manual ingest + show.
 - [x] 11. PRD 4.1 tool list, D43 addendum; commits; fast-forward `main`.

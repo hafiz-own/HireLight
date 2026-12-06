@@ -1,12 +1,12 @@
-"""Tests for `rizzume delete-my-data`."""
+"""Tests for `hirelight delete-my-data`."""
 
 from pathlib import Path
 
 import pytest
 from typer.testing import CliRunner
 
-from rizzume.cli import build_app
-from rizzume.privacy import unsafe_reason
+from hirelight.cli import build_app
+from hirelight.privacy import unsafe_reason
 
 runner = CliRunner()
 
@@ -16,10 +16,10 @@ def data_dir(isolated: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     """A data folder with a file, a subfolder and a sibling file that must survive."""
     path = isolated / "data"
     (path / "outputs").mkdir(parents=True)
-    (path / "rizzume.db").write_text("db")
+    (path / "hirelight.db").write_text("db")
     (path / "outputs" / "cv.tex").write_text("cv")
     (isolated / "sibling.txt").write_text("keep me")
-    monkeypatch.setenv("RIZZUME_DATA_DIR", str(path))
+    monkeypatch.setenv("HIRELIGHT_DATA_DIR", str(path))
     return path
 
 
@@ -43,11 +43,11 @@ def test_wrong_phrase_deletes_nothing(data_dir: Path) -> None:
 
     assert result.exit_code == 1
     assert "Nothing was deleted" in result.output
-    assert (data_dir / "rizzume.db").exists()
+    assert (data_dir / "hirelight.db").exists()
 
 
 def test_missing_folder_nothing_to_delete(isolated: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("RIZZUME_DATA_DIR", str(isolated / "absent"))
+    monkeypatch.setenv("HIRELIGHT_DATA_DIR", str(isolated / "absent"))
 
     result = runner.invoke(build_app(), ["delete-my-data"])
 
@@ -85,7 +85,7 @@ def test_refuses_unsafe_folders(
         (folder / "pyproject.toml").write_text("")
     keep = folder / "keep.txt"
     keep.write_text("keep")
-    monkeypatch.setenv("RIZZUME_DATA_DIR", str(folder))
+    monkeypatch.setenv("HIRELIGHT_DATA_DIR", str(folder))
 
     result = runner.invoke(build_app(), ["delete-my-data", "--yes"])
 
@@ -106,7 +106,7 @@ def test_mentions_langsmith(data_dir: Path) -> None:
 
 
 def test_works_with_broken_config(data_dir: Path) -> None:
-    (data_dir.parent / "rizzume.toml").write_text("[tex\n")
+    (data_dir.parent / "hirelight.toml").write_text("[tex\n")
 
     result = runner.invoke(build_app(), ["delete-my-data", "--yes"])
 

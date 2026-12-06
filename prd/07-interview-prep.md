@@ -21,9 +21,9 @@ Help the user prepare for an interview on a shortlisted job: what to expect, wha
 ## 3. Standalone interface
 
 ```bash
-uv run rizzume prep brief --job <job_id>
-uv run rizzume prep questions --job <job_id>
-uv run rizzume prep mock --job <job_id> [--rounds 5]
+uv run hirelight prep brief --job <job_id>
+uv run hirelight prep questions --job <job_id>
+uv run hirelight prep mock --job <job_id> [--rounds 5]
 ```
 
 ## 4. Functional requirements

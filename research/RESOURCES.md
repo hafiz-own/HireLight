@@ -1,4 +1,4 @@
-# Rizzume: resources register
+# HireLight: resources register
 
 One place for every source, site, API, tool, project and reference found while researching and planning, with what we decided. Updated 24 Nov 2026.
 
@@ -114,6 +114,10 @@ One place for every source, site, API, tool, project and reference found while r
 | OmniRoute (local, `http://localhost:20128/v1`, OpenAI-compatible) | One endpoint for all chat models; model chosen by name (e.g. `cx/gpt-5.6-luna`) | Core (F-002, D30) | notes/2026-12-04_omniroute_langchain_models |
 | `init_chat_model(model_provider="openai", base_url=...)` -> `ChatOpenAI` (langchain-openai 1.8.6) | How `llm.py` reaches OmniRoute; router-specific fields such as `reasoning_content` are dropped | Core, limit accepted (D30) | notes/2026-12-04_omniroute_langchain_models |
 | `init_embeddings("ollama:...")` -> `OllamaEmbeddings` (langchain-ollama 1.2.0) | Embeddings role in `llm.py` | Core (F-002) | notes/2026-12-04_omniroute_langchain_models |
+| nomic-embed-text v1.5 model card (huggingface.co/nomic-ai/nomic-embed-text-v1.5) | Task prefixes `search_document: ` / `search_query: ` are required; Ollama does not add them | Core (V-007, D51): `llm.py` adds them | notes/2026-12-06_v007_reader_and_search |
+| Ollama `nomic-embed-text` cosine on the vault gold lists (measured 6 Dec) | Second matching pass of the vault eval | Use for bullets only, cosine >= 0.82 (V-008, D52); entries, skills and certificates have near-twins at 0.85 to 0.96 | notes/2026-12-06_v008_eval_interview |
+| Second sample CV `fixtures/master/Abdullah-Zulfiqar-resume.pdf` (a classmate's, with consent) | Vault eval: generalisation to another person and layout | Use, committed (V-008, D52) | notes/2026-12-06_v008_eval_interview |
+| langgraph-checkpoint-sqlite 3.1.3 `SqliteStore` (index key `text_fields`, queries via `embed_documents`, no `$in`) | The vault store with semantic search | Core (V-007, D51); `open_store` fixed to `text_fields` | notes/2026-12-06_v007_reader_and_search section 5 |
 | `get_usage_metadata_callback` (langchain-core 1.9.0) | Token totals per run and component | Core (F-002) | notes/2026-12-04_omniroute_langchain_models |
 | `langchain-openrouter`, `langchain-litellm` | Dedicated router integrations | Not used (not our router) | notes/2026-12-04_omniroute_langchain_models |
 | `langgraph.store.sqlite.SqliteStore` + sqlite-vec (langgraph-checkpoint-sqlite 3.1.3) | Profile, facts, questions; semantic search over confirmed facts | Core (F-004, D34) | notes/2026-12-04_langgraph_sqlite_store |
@@ -140,6 +144,20 @@ One place for every source, site, API, tool, project and reference found while r
 | docs.langchain.com, deepagents long-term memory (read-only org memory via permissions) | Pattern for read-only memory written by application code | Read (V-002); matches D42 | notes/2026-12-04_v002_api_check |
 | `ModelCallLimitMiddleware`, `ToolCallLimitMiddleware` (langchain 1.5.2) | Stop runaway vault runs | Core (D42) | notes/2026-12-04_vault_agent_shape |
 | `PIIMiddleware` (langchain 1.5.2) | Mask PII inside agent runs | Not used in the vault: the CV must reach the model with contact details; logs use `mask_pii` | notes/2026-12-04_vault_agent_shape |
+| deepagents `read_file` multimodal blocks (images as `{"type": "image", "base64", "mime_type"}`; deepagents 0.7.44) | Let the vault agent look at an image in `/sources/` | Not used (V-004, D48): quotes could not be checked in code, the image is resent every turn, and a rejected image is silently replaced by "Unsupported content"; code transcribes instead | notes/2026-12-04_v004_api_check |
+| LangChain standard image content block in `HumanMessage(content_blocks=[...])` | One vision call that transcribes an image to text | Use (V-004, D48), live-checked through OmniRoute with `cx/gpt-5.6-luna` (704 tokens for a small PNG) | notes/2026-12-04_v004_api_check |
+| pypdfium2 | Render scanned PDF pages (`needs_ocr`) to images for transcription | Deferred (V-004, D48): new dependency; scanned PDFs are skipped with a reason | notes/2026-12-04_v004_api_check |
+| `deepagents[video]` extra, audio and video blocks | Read video or audio files | Not used (V-004): no user file type needs them | notes/2026-12-04_v004_api_check |
+| GitHub REST API (`/user`, `/user/repos`, `/repos/{o}/{r}`, `/languages`, `/readme`, `/commits` with the `Link` header, `/releases`) | GitHub connector reads repos (V-005) | Use (D49); live-checked 4 Dec with GET calls on a public repo; 5,000 requests per hour authenticated | notes/2026-12-05_v005_github_access |
+| GitHub REST `/stats/contributors` | Commit share per contributor | Not used (D49): answers 202 while computing, and bitbyte dropped the contribution share | notes/2026-12-05_v005_github_access |
+| GitHub GraphQL `pinnedItems` | Pinned repos (vault PRD section 4) | Deferred (D49): REST has no pinned endpoint as far as checked; unverified | notes/2026-12-05_v005_github_access |
+| Fine-grained personal access token (Metadata + Contents read-only) | GitHub auth that GitHub itself keeps read-only | Use (D49): `GITHUB_TOKEN` in `.env`, preferred | notes/2026-12-05_v005_github_access |
+| `gh auth token` (GitHub CLI, OAuth app token) | Zero-setup GitHub auth | Fallback only (D49): broad `repo` scope, so reads go through a GET-only client and doctor warns | notes/2026-12-05_v005_github_access |
+| GitHub App user access token, device flow | "Login with GitHub" that is read-only and repo-scoped | Deferred to the Orchestrator (D49): app registration plus device-flow and refresh code; tokens expire after 8 hours | notes/2026-12-05_v005_github_access |
+| github/github-mcp-server (`--read-only`, remote `/readonly`, `--toolsets`) | Agent reads GitHub through MCP (`MCPAdapter`, PV-6) | Deferred (D49): tool schemas on every call (estimated 1K-5K tokens), agent-fetched text breaks the quote check, fake server needed in tests, extra process | notes/2026-12-05_v005_github_access |
+| PyGithub | GitHub SDK | Not used (D49): a whole SDK for about seven GET endpoints | notes/2026-12-05_v005_github_access |
+| deepagents `SubAgent` dict (`tools`, `skills`, `middleware`, `response_format`; deepagents 0.7.44) | The vault's `repo-reader` subagent | Use (D42, D49); `tools=[]` must be explicit (tools are inherited otherwise); parent permissions and harness profile reach it; own call limits needed | notes/2026-12-05_v005_api_check |
+| httpx (0.29, today a transitive dependency) | HTTP client for the GitHub connector; `MockTransport` replays saved responses in tests | Used (D49): a direct dependency since V-005 (`httpx>=0.29.0`) | notes/2026-12-05_v005_github_access |
 
 ## 7b. Proxies (24 Nov)
 

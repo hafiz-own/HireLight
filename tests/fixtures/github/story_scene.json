@@ -1,0 +1,81 @@
+{
+ "/repos/hafiz-own/story_scene": {
+  "body": {
+   "archived": false,
+   "default_branch": "main",
+   "description": "An orchestration of AI langchain gemini and Frontend skills to convert a user given story to proper cinematic story.",
+   "fork": false,
+   "full_name": "hafiz-own/story_scene",
+   "homepage": null,
+   "html_url": "https://github.com/hafiz-own/story_scene",
+   "name": "story_scene",
+   "private": false,
+   "pushed_at": "2026-03-24T11:02:05Z",
+   "topics": []
+  },
+  "status": 200
+ },
+ "/repos/hafiz-own/story_scene/commits?per_page=1": {
+  "body": [
+   {
+    "commit": {
+     "committer": {
+      "date": "2026-03-24T11:00:37Z"
+     }
+    }
+   }
+  ],
+  "headers": {
+   "Link": "<https://api.github.com/repositories/1190499002/commits?per_page=1&page=2>; rel=\"next\", <https://api.github.com/repositories/1190499002/commits?per_page=1&page=4>; rel=\"last\""
+  },
+  "status": 200
+ },
+ "/repos/hafiz-own/story_scene/languages": {
+  "body": {
+   "Assembly": 3086,
+   "Batchfile": 216,
+   "C": 1173973,
+   "C++": 380847,
+   "CSS": 48887,
+   "Cython": 1486099,
+   "Fortran": 33225,
+   "Go Template": 356,
+   "HTML": 22666,
+   "JavaScript": 159426,
+   "Meson": 2531,
+   "PowerShell": 8786,
+   "Python": 57193676,
+   "Roff": 7889,
+   "Shell": 4211,
+   "XSLT": 165545
+  },
+  "status": 200
+ },
+ "/repos/hafiz-own/story_scene/readme": {
+  "body": {
+   "content": "IyBTdG9yeS10by1TY2VuZSBHZW5lcmF0b3IKCkEgTGFuZ0NoYWluLWJhc2Vk\nIEFJIGFnZW50IHRoYXQgY29udmVydHMgc3RvcnkgcHJvbXB0cyBpbnRvIHZp\nc3VhbCBzY2VuZXMgd2l0aCBpbWFnZSBnZW5lcmF0aW9uLgoKIyMgRmVhdHVy\nZXMKCi0gKipVc2VyIEF1dGhlbnRpY2F0aW9uKio6IExvZ2luL1NpZ251cCBz\neXN0ZW0KLSAqKlN0b3J5IEdlbmVyYXRpb24qKjogQ29udmVydCB0ZXh0IHBy\nb21wdHMgaW50byBjaW5lbWF0aWMgc2NlbmVzCi0gKipJbWFnZSBHZW5lcmF0\naW9uKio6IEdlbmVyYXRlIGltYWdlcyBmb3IgZWFjaCBzY2VuZSB1c2luZyBS\nZXBsaWNhdGUKLSAqKkFnZW50IE1lbW9yeSoqOiBDb252ZXJzYXRpb24gYW5k\nIGxvbmctdGVybSBtZW1vcnkKLSAqKkFuYWx5dGljcyoqOiBTdW1tYXJpemF0\naW9uLCBDbGFzc2lmaWNhdGlvbiwgUGF0dGVybiBEZXRlY3Rpb24KLSAqKkRh\ndGFiYXNlKio6IFNRTGl0ZSBkYXRhYmFzZSBmb3Igc3RvcmluZyBzdG9yaWVz\nLCBzY2VuZXMsIGFuZCBtZXRhZGF0YQotICoqQmVhdXRpZnVsIFVJKio6IE1v\nZGVybiwgY2luZW1hdGljIGRlc2lnbgoKIyMgUHJvamVjdCBTdHJ1Y3R1cmUK\nCmBgYApwcm9qZWN0LwrilJzilIDilIAgc3JjLwrilIIgICDilJzilIDilIAg\nYXBpLnB5ICAgICAgICAgICAgICAjIEZhc3RBUEkgc2VydmVyCuKUgiAgIOKU\nnOKUgOKUgCBzY2VuZV9nZW5lcmF0b3IucHkgICMgU2NlbmUgZ2VuZXJhdGlv\nbiBsb2dpYwrilIIgICDilJzilIDilIAgaW1hZ2VfZ2VuZXJhdG9yLnB5ICAj\nIEltYWdlIGdlbmVyYXRpb24gbG9naWMK4pSCICAg4pSc4pSA4pSAIGFuYWx5\ndGljcy5weSAgICAgICAgIyBBbmFseXRpY3MgZmVhdHVyZXMK4pSCICAg4pSc\n4pSA4pSAIG1lbW9yeS5weSAgICAgICAgICAgIyBBZ2VudCBtZW1vcnkK4pSC\nICAg4pSc4pSA4pSAIGRhdGFiYXNlLnB5ICAgICAgICAgIyBEYXRhYmFzZSBv\ncGVyYXRpb25zCuKUgiAgIOKUlOKUgOKUgCBtb2RlbHMucHkgICAgICAgICAg\nICMgUHlkYW50aWMgbW9kZWxzCuKUnOKUgOKUgCB1aS8K4pSCICAg4pSc4pSA\n4pSAIGluZGV4Lmh0bWwK4pSCICAg4pSc4pSA4pSAIGpzL2FwcC5qcwrilIIg\nICDilJTilIDilIAgc3R5bGVzLwrilJzilIDilIAgZGF0YS8K4pSCICAg4pSU\n4pSA4pSAIHN0b3J5X3RlbXBsYXRlcy5qc29uCuKUnOKUgOKUgCBkYXRhYmFz\nZS8K4pSCICAg4pSc4pSA4pSAIHNjaGVtYS5zcWwK4pSCICAg4pSU4pSA4pSA\nIHN0b3J5X3NjZW5lcy5kYgrilJTilIDilIAgcmVxdWlyZW1lbnRzLnR4dApg\nYGAKCiMjIFNldHVwCgoxLiAqKkluc3RhbGwgRGVwZW5kZW5jaWVzKioKICAg\nYGBgYmFzaAogICBwaXAgaW5zdGFsbCAtciByZXF1aXJlbWVudHMudHh0CiAg\nIGBgYAoKMi4gKipTZXQgRW52aXJvbm1lbnQgVmFyaWFibGVzKioKICAgQ3Jl\nYXRlIGEgYC5lbnZgIGZpbGU6CiAgIGBgYAogICBHT09HTEVfQVBJX0tFWT15\nb3VyX2dlbWluaV9hcGlfa2V5CiAgIFJFUExJQ0FURV9BUElfVE9LRU49eW91\ncl9yZXBsaWNhdGVfdG9rZW4KICAgREFUQUJBU0VfVVJMPXNxbGl0ZTovLy8u\nL2RhdGFiYXNlL3N0b3J5X3NjZW5lcy5kYgogICBgYGAKCjMuICoqSW5pdGlh\nbGl6ZSBEYXRhYmFzZSoqCiAgIGBgYGJhc2gKICAgcHl0aG9uIC1jICJmcm9t\nIHNyYy5kYXRhYmFzZSBpbXBvcnQgaW5pdF9kYjsgaW5pdF9kYigpIgogICBg\nYGAKCjQuICoqUnVuIEJhY2tlbmQgU2VydmVyKioKICAgYGBgYmFzaAogICB1\ndmljb3JuIHNyYy5hcGk6YXBwIC0tcmVsb2FkCiAgIGBgYAoKNS4gKipPcGVu\nIEZyb250ZW5kKioKICAgT3BlbiBgdWkvaW5kZXguaHRtbGAgaW4gYSBicm93\nc2VyLCBvciBzZXJ2ZSBpdCB3aXRoIGEgbG9jYWwgc2VydmVyOgogICBgYGBi\nYXNoCiAgICMgVXNpbmcgUHl0aG9uCiAgIGNkIHVpCiAgIHB5dGhvbiAtbSBo\ndHRwLnNlcnZlciA4MDgwCiAgIGBgYAoKIyMgQVBJIEVuZHBvaW50cwoKIyMj\nIEF1dGhlbnRpY2F0aW9uCi0gYFBPU1QgL2FwaS9hdXRoL3JlZ2lzdGVyYCAt\nIFJlZ2lzdGVyIG5ldyB1c2VyCi0gYFBPU1QgL2FwaS9hdXRoL2xvZ2luYCAt\nIExvZ2luIHVzZXIKCiMjIyBTdG9yaWVzCi0gYFBPU1QgL2FwaS9nZW5lcmF0\nZS1zY2VuZXNgIC0gR2VuZXJhdGUgc2NlbmVzIGZyb20gcHJvbXB0Ci0gYFBP\nU1QgL2FwaS9nZW5lcmF0ZS1pbWFnZXMve3N0b3J5X2lkfWAgLSBHZW5lcmF0\nZSBpbWFnZXMgZm9yIHNjZW5lcwotIGBHRVQgL2FwaS9oaXN0b3J5YCAtIEdl\ndCB1c2VyJ3Mgc3RvcnkgaGlzdG9yeQotIGBHRVQgL2FwaS9zdG9yeS97c3Rv\ncnlfaWR9YCAtIEdldCBzdG9yeSBkZXRhaWxzCgojIyMgUXVlcmllcwotIGBQ\nT1NUIC9hcGkvc2VhcmNoYCAtIFNlYXJjaCBzdG9yaWVzCi0gYFBPU1QgL2Fw\naS9maWx0ZXJgIC0gRmlsdGVyIHN0b3JpZXMKLSBgUE9TVCAvYXBpL2NhdGVn\nb3JpemVgIC0gQ2F0ZWdvcml6ZSBzdG9yeQoKIyMgVXNhZ2UKCjEuICoqU2ln\nbiBVcC9Mb2dpbioqOiBDcmVhdGUgYW4gYWNjb3VudCBvciBsb2dpbgoyLiAq\nKkVudGVyIFByb21wdCoqOiBUeXBlIHlvdXIgc3RvcnkgZGVzY3JpcHRpb24K\nMy4gKipTZWxlY3QgU3R5bGUqKjogQ2hvb3NlIHZpc3VhbCBzdHlsZSAoQ2lu\nZW1hdGljLCBBbmltZSwgZXRjLikKNC4gKipHZW5lcmF0ZSoqOiBDbGljayBz\nZW5kIHRvIGdlbmVyYXRlIHNjZW5lcwo1LiAqKlZpZXcgU2NlbmVzKio6IEJy\nb3dzZSB0aHJvdWdoIGdlbmVyYXRlZCBzY2VuZXMKNi4gKipHZW5lcmF0ZSBJ\nbWFnZXMqKjogQ2xpY2sgIkdlbmVyYXRlIEltYWdlcyIgdG8gY3JlYXRlIHZp\nc3VhbHMKCiMjIFJlcXVpcmVtZW50cyBNZXQKCuKchSAqKkRhdGEgU291cmNl\nKio6IFVzZXIgaW5wdXQgKyBzdG9yeSB0ZW1wbGF0ZXMgZGF0YXNldCAgCuKc\nhSAqKjMgUXVlcnkgVHlwZXMqKjogU2VhcmNoLCBGaWx0ZXIsIENhdGVnb3Jp\nemUgIArinIUgKipBZ2VudCBNZW1vcnkqKjogQ29udmVyc2F0aW9uICsgTG9u\nZy10ZXJtIG1lbW9yeSAgCuKchSAqKlN1bW1hcml6YXRpb24qKjogU3Rvcnkg\nYW5kIHNjZW5lIHN1bW1hcmllcyAgCuKchSAqKkNsYXNzaWZpY2F0aW9uKio6\nIEdlbnJlLCBTdHlsZSwgU2NlbmUgdHlwZSAgCuKchSAqKlBhdHRlcm4gRGV0\nZWN0aW9uKio6IE5hcnJhdGl2ZSBwYXR0ZXJucywgY29uc2lzdGVuY3kgIAri\nnIUgKipEYXRhYmFzZSoqOiBTUUxpdGUgd2l0aCA3IHRhYmxlcyAgCuKchSAq\nKlB5ZGFudGljIE1vZGVscyoqOiBTdG9yeUlucHV0LCBTY2VuZU91dHB1dCwg\nU3RvcnlSZXNwb25zZSAgCuKchSAqKlVJKio6IEJlYXV0aWZ1bCB3ZWIgaW50\nZXJmYWNlICAKCiMjIFRlY2hub2xvZ2llcwoKLSAqKkJhY2tlbmQqKjogRmFz\ndEFQSSwgUHl0aG9uCi0gKipBSSoqOiBMYW5nQ2hhaW4sIEdvb2dsZSBHZW1p\nbmkKLSAqKkltYWdlcyoqOiBSZXBsaWNhdGUgKEltYWdlbi00KQotICoqRGF0\nYWJhc2UqKjogU1FMaXRlCi0gKipGcm9udGVuZCoqOiBIVE1MLCBDU1MsIEph\ndmFTY3JpcHQKLSAqKlZhbGlkYXRpb24qKjogUHlkYW50aWMKCiMjIExpY2Vu\nc2UKCk1JVAoKIyBzdG9yeV9zY2VuZQo=\n",
+   "encoding": "base64",
+   "path": "README.md"
+  },
+  "status": 200
+ },
+ "/repos/hafiz-own/story_scene/releases?per_page=5": {
+  "body": [],
+  "status": 200
+ },
+ "/repositories/1190499002/commits?page=4&per_page=1": {
+  "body": [
+   {
+    "commit": {
+     "committer": {
+      "date": "2026-03-24T10:44:43Z"
+     }
+    }
+   }
+  ],
+  "headers": {
+   "Link": "<https://api.github.com/repositories/1190499002/commits?per_page=1&page=5>; rel=\"next\", <https://api.github.com/repositories/1190499002/commits?per_page=1&page=4>; rel=\"last\", <https://api.github.com/repositories/1190499002/commits?per_page=1&page=1>; rel=\"first\", <https://api.github.com/repositories/1190499002/commits?per_page=1&page=3>; rel=\"prev\""
+  },
+  "status": 200
+ }
+}

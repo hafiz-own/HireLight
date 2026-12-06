@@ -1,0 +1,66 @@
+{
+ "/repos/hafiz-own/calculator-mcp-server": {
+  "body": {
+   "archived": false,
+   "default_branch": "main",
+   "description": null,
+   "fork": false,
+   "full_name": "hafiz-own/calculator-mcp-server",
+   "homepage": null,
+   "html_url": "https://github.com/hafiz-own/calculator-mcp-server",
+   "name": "calculator-mcp-server",
+   "private": false,
+   "pushed_at": "2026-12-04T20:45:01Z",
+   "topics": []
+  },
+  "status": 200
+ },
+ "/repos/hafiz-own/calculator-mcp-server/commits?per_page=1": {
+  "body": [
+   {
+    "commit": {
+     "committer": {
+      "date": "2026-12-04T20:45:01Z"
+     }
+    }
+   }
+  ],
+  "headers": {
+   "Link": "<https://api.github.com/repositories/1459359899/commits?per_page=1&page=2>; rel=\"next\", <https://api.github.com/repositories/1459359899/commits?per_page=1&page=3>; rel=\"last\""
+  },
+  "status": 200
+ },
+ "/repos/hafiz-own/calculator-mcp-server/languages": {
+  "body": {
+   "Python": 2882
+  },
+  "status": 200
+ },
+ "/repos/hafiz-own/calculator-mcp-server/readme": {
+  "body": {
+   "content": "IyBjYWxjdWxhdG9yLW1jcC1zZXJ2ZXIKCkFuIE1DUCBzZXJ2ZXIgYnVpbHQg\nd2l0aCBGYXN0TUNQIHRoYXQgZ2l2ZXMgQUkgYXNzaXN0YW50cyBjYWxjdWxh\ndG9yIHRvb2xzOiBhZGQsIHN1YnRyYWN0LCBtdWx0aXBseSwgZGl2aWRlLCBw\nb3dlciwgc3F1YXJlIHJvb3QsIHBlcmNlbnRhZ2UsIHBlcmNlbnRhZ2UgY2hh\nbmdlLCBhdmVyYWdlLCBtZWRpYW4sIG1pbi9tYXggYW5kIGZhY3RvcmlhbC4g\nSW52YWxpZCBpbnB1dCAoZGl2aXNpb24gYnkgemVybywgYSBuZWdhdGl2ZSBz\ncXVhcmUgcm9vdCwgYW4gZW1wdHkgbGlzdCkgcmV0dXJucyBhIGNsZWFyIGVy\ncm9yLgoKIyMgUnVuCgpgYGBiYXNoCnBpcCBpbnN0YWxsIC1yIHJlcXVpcmVt\nZW50cy50eHQKcHl0aG9uIG1haW4ucHkgICAgICAgICAgIyBvcjogZmFzdG1j\ncCBydW4gbWFpbi5weQpgYGAK\n",
+   "encoding": "base64",
+   "path": "README.md"
+  },
+  "status": 200
+ },
+ "/repos/hafiz-own/calculator-mcp-server/releases?per_page=5": {
+  "body": [],
+  "status": 200
+ },
+ "/repositories/1459359899/commits?page=3&per_page=1": {
+  "body": [
+   {
+    "commit": {
+     "committer": {
+      "date": "2026-11-16T00:04:47Z"
+     }
+    }
+   }
+  ],
+  "headers": {
+   "Link": "<https://api.github.com/repositories/1459359899/commits?per_page=1&page=4>; rel=\"next\", <https://api.github.com/repositories/1459359899/commits?per_page=1&page=3>; rel=\"last\", <https://api.github.com/repositories/1459359899/commits?per_page=1&page=1>; rel=\"first\", <https://api.github.com/repositories/1459359899/commits?per_page=1&page=2>; rel=\"prev\""
+  },
+  "status": 200
+ }
+}

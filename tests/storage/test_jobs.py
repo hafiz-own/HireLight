@@ -5,8 +5,8 @@ from pathlib import Path
 
 import pytest
 
-from rizzume.contracts import JobPosting, JobRequirements
-from rizzume.storage import JobStore, connect
+from hirelight.contracts import JobPosting, JobRequirements
+from hirelight.storage import JobStore, connect
 
 
 def make_job(job_id: str, first_seen: str, url: str | None = None) -> JobPosting:
@@ -23,7 +23,7 @@ def make_job(job_id: str, first_seen: str, url: str | None = None) -> JobPosting
 
 @pytest.fixture
 def jobs(tmp_path: Path) -> JobStore:
-    return JobStore(connect(tmp_path / "rizzume.db"))
+    return JobStore(connect(tmp_path / "hirelight.db"))
 
 
 def test_job_round_trip(jobs: JobStore) -> None:
@@ -66,7 +66,7 @@ def test_requirements_need_a_stored_job(jobs: JobStore) -> None:
 
 
 def test_data_survives_reopen(tmp_path: Path) -> None:
-    db_path = tmp_path / "rizzume.db"
+    db_path = tmp_path / "hirelight.db"
     job = make_job("job_a", "2026-12-01T00:00:00Z")
     JobStore(connect(db_path)).save_job(job)
 

@@ -15,9 +15,9 @@ Components can exchange profiles, facts, source documents, vault questions and j
 
 ## User stories
 
-- As a component author, I import `from rizzume.contracts import Fact, Profile, JobPosting` and never define my own copy.
+- As a component author, I import `from hirelight.contracts import Fact, Profile, JobPosting` and never define my own copy.
 - As the Tailor (built before the vault is finished), I load `fixtures/contracts/profile.json` and get bitbyte's real, confirmed facts.
-- As a reviewer, I can see every contract's shape in `src/rizzume/contracts/schemas/*.schema.json`.
+- As a reviewer, I can see every contract's shape in `src/hirelight/contracts/schemas/*.schema.json`.
 - As the builder, a test tells me when a fixture or schema no longer matches its model.
 
 ## Conventions (all contracts)
@@ -147,8 +147,8 @@ Validation: `status == "answered"` requires `answer` and `answered_at`; `open` r
 
 ## Package layout
 
-- `src/rizzume/contracts/__init__.py`: re-exports every model and `CONTRACTS: dict[str, type[ContractModel]]`, mapping a fixture or schema name (`profile`, `fact`, ...) to its model.
-- `src/rizzume/contracts/schemas/<name>.schema.json`: one per entry in `CONTRACTS`, written by `uv run python -m rizzume.contracts.export` (pretty-printed, stable key order).
+- `src/hirelight/contracts/__init__.py`: re-exports every model and `CONTRACTS: dict[str, type[ContractModel]]`, mapping a fixture or schema name (`profile`, `fact`, ...) to its model.
+- `src/hirelight/contracts/schemas/<name>.schema.json`: one per entry in `CONTRACTS`, written by `uv run python -m hirelight.contracts.export` (pretty-printed, stable key order).
 - `fixtures/contracts/<name>.json`: one valid instance per entry in `CONTRACTS`.
 
 ## Fixtures (bitbyte's real data, D32)
@@ -185,7 +185,7 @@ FD-1 (every fixture validates); "schemas regenerate identically". Contracts are 
 - [x] `uv run pytest tests/contracts/test_schemas.py`: freshly generated schemas equal the committed files, and every entry in `CONTRACTS` has a schema.
 - [x] `uv run pytest tests/contracts/test_models.py`, covering each edge case above plus: `new_id` format; defaults (`status="proposed"`, `daily_send_cap=10`, `salary_floor_pkr_monthly=None`); a `Profile` round-trips through `model_dump_json` / `model_validate_json` unchanged.
 - [x] `uv run pytest tests/contracts/test_fixtures.py::test_profile_facts_all_confirmed_with_cv_evidence`: every fact in `profile.json` is confirmed and has CV evidence with a line number.
-- [x] `uv run python -m rizzume.contracts.export` followed by `git status --porcelain src/rizzume/contracts/schemas` shows no change.
+- [x] `uv run python -m hirelight.contracts.export` followed by `git status --porcelain src/hirelight/contracts/schemas` shows no change.
 - [x] `uv run pytest`, `uv run ruff check .`, `uv run ruff format --check .`, `uv run pre-commit run --all-files` pass.
 
 ## Open questions

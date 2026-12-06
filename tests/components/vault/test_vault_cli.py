@@ -1,22 +1,38 @@
-"""`rizzume vault ...`: ingest, show, review, script commands, rules, prefs, contact."""
+"""`hirelight vault ...`: ingest, show, review, script commands, rules, prefs, contact."""
 
+import json
 from collections.abc import Callable
+from datetime import timedelta
 from pathlib import Path
 
 import pytest
 from langchain.messages import AIMessage
+from langchain_core.embeddings import Embeddings
 from langgraph.store.sqlite import SqliteStore
 from typer.testing import CliRunner
 
-from rizzume import approvals
-from rizzume.cli import build_app
-from rizzume.components.vault import api, cli, memory
-from rizzume.components.vault.store import resolve_store
-from rizzume.contracts import Contact, Evidence, Fact, MemorySuggestion
-from rizzume.storage import get_contact, load_facts, put_contact, put_fact
-from rizzume.testing import tool_call
+from hirelight import approvals
+from hirelight.cli import build_app
+from hirelight.components.vault import api, cli, memory, questions, review
+from hirelight.components.vault import store as vault_store
+from hirelight.components.vault.conflicts import keep_option
+from hirelight.components.vault.store import resolve_store
+from hirelight.contracts import (
+    Contact,
+    Evidence,
+    Fact,
+    IngestReport,
+    MemorySuggestion,
+    QuestionOption,
+    SkippedFile,
+    VaultQuestion,
+    utc_now,
+)
+from hirelight.storage import get_contact, load_facts, put_contact, put_fact, put_question
+from hirelight.testing import tool_call
 
 runner = CliRunner()
+GITHUB_FIXTURES = Path(__file__).parents[2] / "fixtures" / "github"
 
 SCRIPT = [
     tool_call("classify_document", {"document_type": "cv", "reason": "a resume"}, "c1"),
@@ -32,7 +48,7 @@ SCRIPT = [
 @pytest.fixture
 def use_model(isolated: Path, monkeypatch: pytest.MonkeyPatch) -> Callable[..., None]:
     """Make `ingest` use a scripted model, with data in a temporary folder."""
-    monkeypatch.setenv("RIZZUME_DATA_DIR", str(isolated / "data"))
+    monkeypatch.setenv("HIRELIGHT_DATA_DIR", str(isolated / "data"))
 
     def install(model) -> None:
         monkeypatch.setattr(api, "get_chat_model", lambda role: model)
@@ -128,7 +144,7 @@ def test_show_with_an_empty_vault(isolated: Path, use_model: Callable) -> None:
 @pytest.fixture
 def vault(isolated: Path, monkeypatch: pytest.MonkeyPatch) -> SqliteStore:
     """The store the CLI uses (temporary data folder), with a terminal attached."""
-    monkeypatch.setenv("RIZZUME_DATA_DIR", str(isolated / "data"))
+    monkeypatch.setenv("HIRELIGHT_DATA_DIR", str(isolated / "data"))
     monkeypatch.setattr(cli, "_is_interactive", lambda: True)
     return resolve_store(None)
 
@@ -407,3 +423,666 @@ def test_contact_needs_a_name_then_changes_fields_and_links(vault: SqliteStore) 
     stored = get_contact(vault)
     assert (stored.name, stored.city, stored.links) == ("Hafiz", "Lahore", {"site": "h.dev"})
     assert '"city": "Lahore"' in result.output
+
+
+# --- V-003: questions ---
+
+OLD_TA = "TA at PUCIT, Jan 2026 - Present"
+NEW_TA = "TA at PUCIT, Sep 2025 - Present"
+
+
+def _entry(store: SqliteStore) -> Fact:
+    return _put(
+        store,
+        "fact_e",
+        OLD_TA,
+        kind="experience",
+        status="confirmed",
+        details={"dates": "Jan 2026 - Present"},
+    )
+
+
+def _conflict(store: SqliteStore, entry: Fact, minutes: int = 0) -> VaultQuestion:
+    question = VaultQuestion(
+        id="q_dates",
+        kind="conflict",
+        question="Which dates?",
+        context="notes.md, line 2",
+        related_fact_ids=[entry.id],
+        field="dates",
+        options=[
+            keep_option(entry),
+            QuestionOption(
+                label=f"{NEW_TA} (notes.md, line 2)",
+                fact_id=entry.id,
+                text=NEW_TA,
+                details={"dates": "Sep 2025 - Present"},
+                evidence=Evidence(source_type="file", source_ref="notes.md", quote="Sep 2025"),
+            ),
+        ],
+        created_at=utc_now() + timedelta(minutes=minutes),
+    )
+    put_question(store, question)
+    return question
+
+
+def _ambiguity(store: SqliteStore, minutes: int = 0) -> VaultQuestion:
+    question = VaultQuestion(
+        id="q_team",
+        question="Was it a team role?",
+        context="notes.md",
+        related_fact_ids=["fact_e"],
+        created_at=utc_now() + timedelta(minutes=minutes),
+    )
+    put_question(store, question)
+    return question
+
+
+def _fact(store: SqliteStore, fact_id: str) -> Fact:
+    return next(f for f in load_facts(store) if f.id == fact_id)
+
+
+def test_questions_pick_the_new_value(vault: SqliteStore) -> None:
+    _conflict(vault, _entry(vault))
+
+    result = _vault("questions", input="2\n\n")
+
+    assert result.exit_code == 0, result.output
+    assert "1. " + OLD_TA in result.output and "2. " + NEW_TA in result.output
+    assert _fact(vault, "fact_e").text == NEW_TA
+    assert "answered 1, dismissed 0, left 0, rules saved 0" in result.output
+
+
+def test_questions_type_and_edit_the_fact(
+    vault: SqliteStore, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _entry(vault)
+    _ambiguity(vault)
+    forms: list[str] = []
+
+    def editor(text: str) -> str:
+        forms.append(text)
+        return "TA at PUCIT, team of three\ndates: Jan 2026 - Present\n# your answer: x\n"
+
+    monkeypatch.setattr(approvals, "edit_text", editor)
+
+    result = _vault("questions", input="t\nTeam of three TAs\ne\n\n")
+
+    assert result.exit_code == 0, result.output
+    assert "# your answer: Team of three TAs" in forms[0]
+    fact = _fact(vault, "fact_e")
+    assert (fact.text, fact.original_text) == ("TA at PUCIT, team of three", OLD_TA)
+
+
+def test_questions_type_and_add_a_new_fact(vault: SqliteStore) -> None:
+    _entry(vault)
+    _ambiguity(vault)
+
+    result = _vault("questions", input="t\nRan weekly lab quizzes\na\n\n\n\n")
+
+    assert result.exit_code == 0, result.output
+    [new] = [f for f in load_facts(vault) if f.id != "fact_e"]
+    assert (new.text, new.part_of, new.status) == ("Ran weekly lab quizzes", "fact_e", "confirmed")
+
+
+def test_questions_keep_an_answer_only(vault: SqliteStore) -> None:
+    entry = _entry(vault)
+    _ambiguity(vault)
+
+    result = _vault("questions", input="t\nNot sure\nk\n\n")
+
+    assert result.exit_code == 0, result.output
+    assert load_facts(vault) == [entry]
+    assert "answered 1" in result.output
+
+
+def test_questions_dismiss_and_save_the_reason_as_a_rule(vault: SqliteStore) -> None:
+    _entry(vault)
+    _ambiguity(vault)
+
+    result = _vault("questions", input="d\nDo not ask about team size.\ny\n")
+
+    assert memory.list_rules(store=vault) == ["Do not ask about team size."]
+    assert "dismissed 1, left 0, rules saved 1" in result.output
+    assert (
+        "<!-- questions" in vault.get(("default", "memories"), memory.AGENTS_FILE).value["content"]
+    )
+
+
+def test_questions_refused_rule_does_not_stop_the_walk(vault: SqliteStore) -> None:
+    entry = _entry(vault)
+    _ambiguity(vault)
+    _conflict(vault, entry, minutes=1)
+
+    result = _vault("questions", input="d\nMail me at a@b.com\ny\n1\n\n")
+
+    assert "Not saved:" in result.output
+    assert "answered 1, dismissed 1, left 0, rules saved 0" in result.output
+
+
+def test_questions_skip_and_quit(vault: SqliteStore) -> None:
+    entry = _entry(vault)
+    _ambiguity(vault)
+    _conflict(vault, entry, minutes=1)
+
+    result = _vault("questions", input="s\nq\n")
+
+    assert "answered 0, dismissed 0, left 2, rules saved 0" in result.output
+
+
+def test_questions_stale_refuses_the_new_value(vault: SqliteStore) -> None:
+    _conflict(vault, _entry(vault))
+    review.edit("fact_e", review.FactEdit(text="TA at PUCIT since 2025"), store=vault)
+
+    result = _vault("questions", input="2\n1\n\n")
+
+    assert "(fact changed since asked)" in result.output
+    assert "Not saved: the fact changed since this was asked" in result.output
+    assert _fact(vault, "fact_e").text == "TA at PUCIT since 2025"
+    assert "answered 1" in result.output
+
+
+def test_questions_needs_a_terminal_but_list_does_not(
+    vault: SqliteStore, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _conflict(vault, _entry(vault))
+    monkeypatch.setattr(cli, "_is_interactive", lambda: False)
+
+    walked = _vault("questions")
+    listed = _vault("questions", "--list")
+
+    assert walked.exit_code == 1 and "Not a terminal" in walked.output
+    assert listed.exit_code == 0
+    assert "q_dates | conflict | dates | fact_e" in listed.output
+    assert "2. " + NEW_TA in listed.output
+    assert questions.open_count(store=vault) == 1
+
+
+def test_list_with_nothing_open(vault: SqliteStore) -> None:
+    assert "No open questions." in _vault("questions", "--list").output
+
+
+def test_answer_and_dismiss_scripts(vault: SqliteStore) -> None:
+    entry = _entry(vault)
+    _conflict(vault, entry)
+    _ambiguity(vault)
+
+    picked = _vault("answer", "q_dates", "--option", "2")
+    dismissed = _vault("dismiss", "q_team", "--reason", "not relevant")
+
+    assert picked.exit_code == 0, picked.output
+    assert (
+        "q_dates: answered" in picked.output
+        and f"fact_e | confirmed | - | {NEW_TA}" in picked.output
+    )
+    assert dismissed.exit_code == 0 and "q_team: dismissed" in dismissed.output
+    assert questions.open_count(store=vault) == 0
+
+
+@pytest.mark.parametrize(
+    "args",
+    [
+        ["answer", "q_team", "--option", "1", "--text", "x"],
+        ["answer", "q_team"],
+        ["answer", "q_nope", "--text", "x"],
+        ["answer", "q_team", "--option", "1"],
+        ["dismiss", "q_nope"],
+    ],
+)
+def test_answer_and_dismiss_refusals_exit_1(vault: SqliteStore, args: list[str]) -> None:
+    _entry(vault)
+    _ambiguity(vault)
+
+    result = _vault(*args)
+
+    assert result.exit_code == 1
+    assert questions.open_count(store=vault) == 1
+
+
+def test_answer_text_changes_no_fact(vault: SqliteStore) -> None:
+    entry = _entry(vault)
+    _ambiguity(vault)
+
+    result = _vault("answer", "q_team", "--text", "Team of three")
+
+    assert result.exit_code == 0 and "q_team: answered" in result.output
+    assert load_facts(vault) == [entry]
+
+
+def test_review_and_show_point_at_open_questions(vault: SqliteStore) -> None:
+    _entry(vault)
+    _ambiguity(vault)
+
+    reviewed = _vault("review")
+    shown = _vault("show")
+
+    assert "1 open questions (see vault questions)" in reviewed.output
+    assert "1 open questions (see vault questions)" in shown.output
+
+
+# --- GitHub (V-005, D49) ---
+
+DONE = AIMessage(content="Done.")
+OWNER = "hafiz-own"
+SECRET = {
+    "name": "secret-repo",
+    "full_name": f"{OWNER}/secret-repo",
+    "private": True,
+    "fork": False,
+    "archived": False,
+    "language": "Go",
+    "pushed_at": "2026-01-01T00:00:00Z",
+}
+
+
+@pytest.fixture
+def use_github(
+    use_model: Callable,
+    github_replay: Callable,
+    scripted: Callable,
+    monkeypatch: pytest.MonkeyPatch,
+) -> Callable[..., tuple[object, object]]:
+    """Return `install(*replies)`: the CLI gets a replayed connector (plus one private repo)
+    and a scripted model; returns the transport and the script."""
+
+    def install(*replies: object) -> tuple[object, object]:
+        saved = json.loads((GITHUB_FIXTURES / "user_repos.json").read_text())
+        [(key, entry)] = saved.items()
+        connector, transport = github_replay({key: entry | {"body": [*entry["body"], SECRET]}})
+        monkeypatch.setattr(cli, "get_connector", lambda name, settings=None: connector)
+        model, script = scripted(*replies)
+        use_model(model)
+        return transport, script
+
+    return install
+
+
+def _contents_fetched(transport) -> bool:
+    return any("/repos/" in url for _, url in transport.requests)
+
+
+def test_connect_github_prints_login_and_source(use_github: Callable) -> None:
+    transport, script = use_github()
+
+    result = runner.invoke(build_app(), ["vault", "connect", "github"], input="q\n")
+
+    assert result.exit_code == 0, result.output
+    assert f"GitHub login: {OWNER}" in result.output
+    assert "token from .env" in result.output
+    assert "Cancelled: nothing saved." in result.output
+    assert script.calls == 0
+    assert not _contents_fetched(transport)
+    assert api.load_ticks(resolve_store(None), "default") is None
+
+
+def test_connect_github_yes_saves_the_starting_ticks_and_reads_nothing(
+    use_github: Callable,
+) -> None:
+    transport, script = use_github(DONE, DONE)
+
+    result = runner.invoke(build_app(), ["vault", "connect", "github", "--yes"])
+
+    assert result.exit_code == 0, result.output
+    assert 'Saved 13 repos. Run "vault ingest github" to read them.' in result.output
+    assert "[x]" not in result.output
+    assert len(api.load_ticks(resolve_store(None), "default")["ticked"]) == 13
+    assert script.calls == 0 and not _contents_fetched(transport)
+
+    ingested = runner.invoke(build_app(), ["vault", "ingest", "github", "--yes"])
+    assert ingested.exit_code == 0, ingested.output
+    assert script.calls == 2  # the 13 saved repos, in two batches
+
+
+def test_connect_github_checklist_flips_and_saves(use_github: Callable) -> None:
+    transport, script = use_github()
+
+    result = runner.invoke(build_app(), ["vault", "connect", "github"], input="3\n\n")
+
+    assert result.exit_code == 0, result.output
+    assert "Saved 12 repos." in result.output
+    saved = api.load_ticks(resolve_store(None), "default")
+    assert f"{OWNER}/carouself" not in saved["ticked"]
+    assert script.calls == 0 and not _contents_fetched(transport)
+
+
+def test_connect_github_with_no_repos_saves_nothing(
+    use_model: Callable, github_replay: Callable, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    [(key, entry)] = json.loads((GITHUB_FIXTURES / "user_repos.json").read_text()).items()
+    connector, _ = github_replay({key: entry | {"body": []}})
+    monkeypatch.setattr(cli, "get_connector", lambda name, settings=None: connector)
+
+    result = runner.invoke(build_app(), ["vault", "connect", "github", "--yes"])
+
+    assert result.exit_code == 0, result.output
+    assert f"No repos found for {OWNER}." in result.output
+    assert api.load_ticks(resolve_store(None), "default") is None
+
+
+def test_checklist_first_time_ticks_and_q_cancels(use_github: Callable) -> None:
+    transport, script = use_github()
+
+    result = runner.invoke(build_app(), ["vault", "ingest", "github"], input="q\n")
+
+    assert result.exit_code == 0, result.output
+    lines = result.output.splitlines()
+    assert any(line.strip().startswith("1. [x] Calculator") for line in lines)
+    assert any("skipped: fork  dotfiles" in line for line in lines)
+    secret = next(line for line in lines if "secret-repo" in line)
+    assert "[ ]" in secret and secret.endswith("private")
+    assert "13 repos ticked, 0 probably unchanged (skipped), about" in result.output
+    assert not _contents_fetched(transport)
+    assert script.calls == 0
+    assert api.load_ticks(resolve_store(None), "default") is None
+
+
+def test_checklist_flips_accepts_saves_and_starts_from_saved(use_github: Callable) -> None:
+    # 3 carouself and 5 Coding-Agent are unticked; 6 is the fork dotfiles.
+    transport, script = use_github(DONE, DONE)
+
+    result = runner.invoke(build_app(), ["vault", "ingest", "github"], input="3 5-6\n\n")
+
+    assert result.exit_code == 0, result.output
+    assert "6. dotfiles is a fork; forks are not read" in result.output
+    saved = api.load_ticks(resolve_store(None), "default")
+    assert f"{OWNER}/carouself" not in saved["ticked"]
+    assert f"{OWNER}/Coding-Agent" not in saved["ticked"]
+    assert f"{OWNER}/secret-repo" not in saved["ticked"]
+    assert len(saved["ticked"]) == 11
+    assert script.calls == 2  # 11 repos: two batches
+
+    again = runner.invoke(build_app(), ["vault", "ingest", "github"], input="q\n")
+    assert any(line.strip().startswith("3. [ ] carouself") for line in again.output.splitlines())
+    assert "11 repos ticked, 11 probably unchanged (skipped), about 0 tokens" in again.output
+
+
+def test_bad_flip_line_asks_again(use_github: Callable) -> None:
+    use_github()
+
+    result = runner.invoke(build_app(), ["vault", "ingest", "github"], input="99\nq\n")
+
+    assert "out of range" in result.output
+    assert result.exit_code == 0
+
+
+def test_yes_uses_saved_ticks_without_a_prompt(use_github: Callable) -> None:
+    use_github(DONE)
+    [entry] = json.loads((GITHUB_FIXTURES / "user_repos.json").read_text()).values()
+    seen = [repo["full_name"] for repo in [*entry["body"], SECRET]]
+    api.save_ticks(resolve_store(None), "default", OWNER, [f"{OWNER}/Calculator"], seen)
+
+    result = runner.invoke(build_app(), ["vault", "ingest", "github", "--yes"])
+
+    assert result.exit_code == 0, result.output
+    assert f"github: {OWNER} (Calculator..Calculator)" in result.output
+    assert "[x]" not in result.output
+
+
+def test_repos_option_skips_the_checklist_and_saves_nothing(use_github: Callable) -> None:
+    use_github(DONE)
+
+    result = runner.invoke(
+        build_app(), ["vault", "ingest", "github", "--repos", "Calculator,carouself"]
+    )
+
+    assert result.exit_code == 0, result.output
+    assert f"github: {OWNER} (Calculator..carouself)" in result.output
+    assert api.load_ticks(resolve_store(None), "default") is None
+
+
+def test_github_word_routes_to_github_and_dot_slash_to_files(
+    isolated: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    calls: list[str] = []
+    monkeypatch.setattr(cli, "_ingest_github", lambda *a: calls.append("github"))
+    monkeypatch.setattr(cli, "ingest", lambda path, force: calls.append(f"files {path}") or None)
+    monkeypatch.setattr(cli, "_finish", lambda report: None)
+
+    runner.invoke(build_app(), ["vault", "ingest", "github"])
+    runner.invoke(build_app(), ["vault", "ingest", "./github"])
+
+    assert calls == ["github", "files ./github"]
+
+
+def test_yes_with_a_file_path_is_an_error(isolated: Path) -> None:
+    result = runner.invoke(build_app(), ["vault", "ingest", "./notes.md", "--yes"])
+
+    assert result.exit_code == 1
+    assert "--yes and --repos are for github only" in result.output
+
+
+# --- sync and the daily check (V-006, D50) ---
+
+TIP_REPORT = IngestReport(
+    target="sync", skipped_files=[SkippedFile(uri="github", reason=api.GITHUB_TIP)]
+)
+
+
+@pytest.mark.parametrize(
+    ("args", "source"),
+    [([], None), (["--source", "github"], "github"), (["--source", "files"], "files")],
+)
+def test_sync_passes_the_source_and_prints_the_github_tip(
+    vault: SqliteStore, monkeypatch: pytest.MonkeyPatch, args: list[str], source: str | None
+) -> None:
+    seen = []
+    monkeypatch.setattr(cli, "sync", lambda s: seen.append(s) or TIP_REPORT)
+
+    result = _vault("sync", *args)
+
+    assert result.exit_code == 0, result.output
+    assert seen == [source]
+    assert "Nothing new." in result.output
+    assert 'skipped: github: not used: run "vault connect github" once' in result.output
+
+
+def test_sync_refuses_an_unknown_source(vault: SqliteStore) -> None:
+    result = _vault("sync", "--source", "drive")
+
+    assert result.exit_code == 1
+    assert "--source must be github or files." in result.output
+
+
+def test_a_busy_vault_exits_1_with_one_line(
+    vault: SqliteStore, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def busy(source: str | None) -> IngestReport:
+        raise api.VaultBusy("another vault run is in progress")
+
+    monkeypatch.setattr(cli, "sync", busy)
+
+    result = _vault("sync")
+
+    assert result.exit_code == 1
+    assert "another vault run is in progress" in result.output
+
+
+def test_daily_is_off_by_default(vault: SqliteStore) -> None:
+    result = _vault("daily")
+
+    assert result.exit_code == 0
+    assert "Daily check is off: set [vault.daily] enabled = true" in result.output
+
+
+def test_daily_last_prints_the_saved_report(vault: SqliteStore) -> None:
+    assert "No daily check has run yet" in _vault("daily", "--last").output
+    vault.put(("default", "daily"), "last", TIP_REPORT.model_dump(mode="json"))
+
+    output = _vault("daily", "--last").output
+
+    assert output.startswith("Daily check ")
+    assert "skipped: github: not used" in output
+
+
+@pytest.mark.parametrize("command", ["show", "review"])
+def test_show_and_review_print_the_daily_line_first(vault: SqliteStore, command: str) -> None:
+    vault.put(("default", "daily"), "last", TIP_REPORT.model_dump(mode="json"))
+
+    result = _vault(command)
+
+    assert result.output.startswith("Daily check ")
+
+
+# --- V-007: search, reindex, the not-searchable line, filed proposals in review ---
+
+
+class _DownEmbeddings(Embeddings):
+    """Ollama is not running."""
+
+    def embed_documents(self, texts: list[str]) -> list[list[float]]:
+        raise ConnectionError("ollama not running")
+
+    def embed_query(self, text: str) -> list[float]:
+        raise ConnectionError("ollama not running")
+
+
+@pytest.fixture
+def ollama_down(vault: SqliteStore, monkeypatch: pytest.MonkeyPatch) -> None:
+    """From now on, every store the CLI opens cannot embed."""
+    monkeypatch.setattr(vault_store, "get_embeddings", lambda settings=None: _DownEmbeddings())
+
+
+@pytest.fixture
+def game(vault: SqliteStore) -> SqliteStore:
+    """A confirmed C++ game entry with one confirmed bullet, embedded."""
+    _put(vault, "fact_g", "Space Invaders", status="confirmed", details={"name": "Space Invaders"})
+    _put(vault, "fact_g1", "Built a C++ game loop", part_of="fact_g", status="confirmed")
+    return vault
+
+
+def test_search_prints_ranked_hits_with_scores(game: SqliteStore) -> None:
+    result = _vault("search", "C++ game developer", "--limit", "2")
+
+    assert result.exit_code == 0, result.output
+    lines = result.output.splitlines()
+    assert lines[0].startswith("1  ") and "project  fact_g1  Built a C++ game loop" in lines[0]
+    assert lines[0].endswith("(in Space Invaders)")
+    assert float(lines[0].split()[1]) >= float(lines[1].split()[1])
+
+
+def test_search_with_no_confirmed_facts(vault: SqliteStore) -> None:
+    _put(vault, "fact_p", "C++ game", status="proposed")
+
+    result = _vault("search", "C++ game")
+
+    assert result.exit_code == 0
+    assert "No confirmed facts match." in result.output
+
+
+def test_search_unavailable_exits_1_with_the_fix(game: SqliteStore, ollama_down: None) -> None:
+    result = _vault("search", "C++ game")
+
+    assert result.exit_code == 1
+    assert "embeddings model unreachable" in result.output
+    assert 'run "vault reindex"' in result.output
+
+
+def test_reindex_prints_counts_and_fails_when_ollama_is_down(
+    game: SqliteStore,
+    ollama_down: None,
+    monkeypatch: pytest.MonkeyPatch,
+    embeddings: Embeddings,
+) -> None:
+    result = _vault("reindex", "--all")
+
+    assert result.exit_code == 1
+    assert "embedded 0, already up to date 0, failed 2" in result.output
+
+    monkeypatch.setattr(vault_store, "get_embeddings", lambda settings=None: embeddings)
+    result = _vault("reindex")
+    assert result.exit_code == 0, result.output
+    assert "embedded 2, already up to date 0, failed 0" in result.output
+
+
+def test_show_and_review_warn_about_unsearchable_facts(
+    vault: SqliteStore, ollama_down: None
+) -> None:
+    _put(vault, "fact_e", "Entry")
+
+    reviewed = _vault("review", input="c\n")
+    shown = _vault("show")
+
+    line = '1 fact is not searchable yet: start Ollama, then run "vault reindex"'
+    assert line in reviewed.output
+    assert shown.output.splitlines()[0] == line
+
+
+def test_review_shows_where_a_filed_fact_came_from(vault: SqliteStore, isolated: Path) -> None:
+    api.file_proposal(
+        "tailor", "skill", "Docker", "I also know Docker", store=vault, data_dir=isolated / "data"
+    )
+
+    result = _vault("review", input="s\n")
+
+    assert "| from tailor" in result.output
+
+
+# --- export and import (V-009, D53) ---
+
+
+@pytest.fixture
+def vault_data(isolated: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """Data in a temporary folder; returns the folder export files go in."""
+    monkeypatch.setenv("HIRELIGHT_DATA_DIR", str(isolated / "data"))
+    return isolated
+
+
+def test_export_prints_its_summary_and_refuses_an_existing_file(vault_data: Path, profile) -> None:
+    store = resolve_store(None)
+    put_contact(store, profile.contact)
+    for fact in profile.facts[:3]:
+        put_fact(store, fact)
+    target = vault_data / "out" / "backup.json"
+
+    result = runner.invoke(build_app(), ["vault", "export", str(target)])
+
+    assert result.exit_code == 0, result.output
+    assert f"Exported 3 facts (3 confirmed, 0 proposed, 0 rejected) to {target}" in result.output
+    assert "keep it out of git" in result.output
+    assert len(json.loads(target.read_text())["facts"]) == 3
+    again = runner.invoke(build_app(), ["vault", "export", str(target)])
+    assert again.exit_code == 1 and "exists" in again.stderr
+    forced = runner.invoke(build_app(), ["vault", "export", str(target), "--force"])
+    assert forced.exit_code == 0, forced.output
+
+
+def test_export_with_an_empty_vault_is_one_line(vault_data: Path) -> None:
+    result = runner.invoke(build_app(), ["vault", "export", str(vault_data / "b.json")])
+
+    assert result.exit_code == 1
+    assert "Nothing to export" in result.stderr
+
+
+def test_import_prints_its_summary_and_the_review_hint(
+    vault_data: Path, profile_path: Path
+) -> None:
+    result = runner.invoke(build_app(), ["vault", "import", str(profile_path)])
+
+    assert result.exit_code == 0, result.output
+    assert (
+        "Imported from profile.json: 57 proposed, 0 evidence added, 0 questions, "
+        "0 rejected skipped; contact saved; preferences set"
+    ) in result.output
+    assert 'run "vault review"' in result.output
+    assert len(load_facts(resolve_store(None))) == 57
+
+
+def test_import_of_a_bad_file_is_one_line(vault_data: Path) -> None:
+    bad = vault_data / "bad.json"
+    bad.write_text("{}")
+
+    result = runner.invoke(build_app(), ["vault", "import", str(bad)])
+
+    assert result.exit_code == 1
+    assert "not a profile export" in result.stderr
+
+
+def test_ingest_without_keys_is_one_line(vault_data: Path) -> None:
+    note = vault_data / "note.md"
+    note.write_text("I know Rust.")
+
+    result = runner.invoke(build_app(), ["vault", "ingest", str(note)])
+
+    assert result.exit_code == 1
+    assert isinstance(result.exception, SystemExit)
+    assert "missing in .env: LLM_API_KEY, LLM_MODEL" in result.stderr

@@ -11,8 +11,8 @@ from langchain_core.tracers.langchain import LangChainTracer
 from langsmith import run_trees
 from langsmith.utils import get_env_var, tracing_is_enabled
 
-from rizzume.config import ConfigError, LangSmithSettings
-from rizzume.log import apply_langsmith_settings, configure_tracing, mask_pii, setup_logging
+from hirelight.config import ConfigError, LangSmithSettings
+from hirelight.log import apply_langsmith_settings, configure_tracing, mask_pii, setup_logging
 
 PROFILE_FIXTURE = Path(__file__).parent.parent / "fixtures" / "contracts" / "profile.json"
 
@@ -44,7 +44,7 @@ def test_leaves_years_and_versions() -> None:
 
 def test_masks_message_args_and_exception(capsys: pytest.CaptureFixture[str]) -> None:
     setup_logging()
-    logger = logging.getLogger("rizzume.anything")
+    logger = logging.getLogger("hirelight.anything")
 
     logger.info("contact %s or %s", "ali@example.com", "+92 300 1234567")
     try:
@@ -64,7 +64,7 @@ def test_setup_logging_is_idempotent() -> None:
     setup_logging()
     setup_logging()
 
-    assert [h.get_name() for h in logging.getLogger().handlers].count("rizzume") == 1
+    assert [h.get_name() for h in logging.getLogger().handlers].count("hirelight") == 1
 
 
 def test_masks_fixture_contact() -> None:
@@ -119,7 +119,7 @@ def test_apply_langsmith_exports_dotenv(isolated: Path) -> None:
     (isolated / ".env").write_text("LANGSMITH_TRACING=true\nLANGSMITH_API_KEY=ls-key\n")
     assert apply_langsmith_settings() is True
     assert os.environ["LANGSMITH_API_KEY"] == "ls-key"
-    assert os.environ["LANGSMITH_PROJECT"] == "rizzume"
+    assert os.environ["LANGSMITH_PROJECT"] == "hirelight"
     assert tracing_is_enabled()
     assert run_trees.get_cached_client()._anonymizer is not None
 

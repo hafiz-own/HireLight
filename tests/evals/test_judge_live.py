@@ -2,7 +2,7 @@
 
 import pytest
 
-from rizzume.evals import llm_judge
+from hirelight.evals import llm_judge
 
 
 @pytest.mark.live

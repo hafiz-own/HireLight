@@ -14,21 +14,21 @@ The shared core that every component stands on, so components can be built and t
 ## 2. Scope
 
 - Repo skeleton: uv project, `pyproject.toml`, ruff, pytest, pre-commit, `.env.example`, `.gitignore` (`data/`, `.env`, tokens).
-- `src/rizzume/llm.py`: the only place models are created (OmniRoute through `init_chat_model`), named roles (`main`, `cheap`, `judge`), embeddings, model pinning for evals.
-- `src/rizzume/contracts/`: every shared Pydantic model from main PRD section 7.1, with `schema_version`; JSON Schema export; fixtures.
-- `src/rizzume/storage/`: LangGraph store setup (SQLite locally), SQLite tables (jobs, applications, approvals), `data/` paths, `ProfileReader` interface with two implementations (live store, fixture file).
-- `src/rizzume/config.py`: settings from `rizzume.toml` + `.env` (pydantic-settings): enabled components, connectors, models, preferences overrides.
-- `src/rizzume/connectors/base.py`: connector plugin interface and registry; the file-upload connector as the first built-in.
-- `src/rizzume/approvals.py`: `ApprovalRequest` model and a CLI approval prompt (the Orchestrator UI reuses the same model later).
-- `src/rizzume/cli.py`: `uv run rizzume <component> <command>`, with each component registering its own subcommands (Typer).
-- `src/rizzume/registry.py`: component manifest (name, description, version, enabled, required contracts, connectors used, CLI app, Python API entry, subagent factory). The Orchestrator reads this later.
+- `src/hirelight/llm.py`: the only place models are created (OmniRoute through `init_chat_model`), named roles (`main`, `cheap`, `judge`), embeddings, model pinning for evals.
+- `src/hirelight/contracts/`: every shared Pydantic model from main PRD section 7.1, with `schema_version`; JSON Schema export; fixtures.
+- `src/hirelight/storage/`: LangGraph store setup (SQLite locally), SQLite tables (jobs, applications, approvals), `data/` paths, `ProfileReader` interface with two implementations (live store, fixture file).
+- `src/hirelight/config.py`: settings from `hirelight.toml` + `.env` (pydantic-settings): enabled components, connectors, models, preferences overrides.
+- `src/hirelight/connectors/base.py`: connector plugin interface and registry; the file-upload connector as the first built-in.
+- `src/hirelight/approvals.py`: `ApprovalRequest` model and a CLI approval prompt (the Orchestrator UI reuses the same model later).
+- `src/hirelight/cli.py`: `uv run hirelight <component> <command>`, with each component registering its own subcommands (Typer).
+- `src/hirelight/registry.py`: component manifest (name, description, version, enabled, required contracts, connectors used, CLI app, Python API entry, subagent factory). The Orchestrator reads this later.
 - Eval harness: helpers to create or update a LangSmith dataset, run evaluators, pin the model, and print a pass/fail table against thresholds.
 - Test helpers: fake chat model, fixture loaders, temporary data dir.
 - Logging with PII masking (CNIC, phone, email patterns).
 
 ## 3. Component contract (what every later component must provide)
 
-Each component lives in `src/rizzume/components/<name>/` and exposes:
+Each component lives in `src/hirelight/components/<name>/` and exposes:
 
 1. `manifest.py`: its `ComponentManifest`.
 2. `api.py`: plain Python functions (the component's public API) that take and return shared contracts.
@@ -45,8 +45,8 @@ Each component lives in `src/rizzume/components/<name>/` and exposes:
 - FD-4 Must load secrets only from `.env`; never log them.
 - FD-5 Must mask PII in logs.
 - FD-6 Must discover components from the registry and show only enabled ones in the CLI.
-- FD-7 Must provide `rizzume doctor`: checks Python, uv, `.env` keys present, OmniRoute reachable, Ollama reachable, TeX engine present, store writable.
-- FD-8 Must provide `rizzume delete-my-data` (asks for confirmation).
+- FD-7 Must provide `hirelight doctor`: checks Python, uv, `.env` keys present, OmniRoute reachable, Ollama reachable, TeX engine present, store writable.
+- FD-8 Must provide `hirelight delete-my-data` (asks for confirmation).
 
 ## 5. Specs (one SDD cycle each)
 
@@ -56,7 +56,7 @@ Each component lives in `src/rizzume/components/<name>/` and exposes:
 | `F-002-llm` | `llm.py` with roles, OmniRoute config, pinning, embeddings | Unit test with env vars builds each role; live test (marked) gets a reply |
 | `F-003-contracts` | The contracts whose fields are settled (`Evidence`, `Fact`, `Preferences`, `Profile`, `SourceDocument`, `VaultQuestion`, `JobPosting`, `JobRequirements`) + JSON Schema export + fixtures on bitbyte's real profile (D31, D32) | FD-1 test passes; schemas regenerate identically |
 | `F-004-storage` | Store, `jobs` and `job_requirements` tables, `ProfileReader` (store + file), checkpointer (D34; `applications` and `approvals` tables come with A-001 and F-007) | Round-trip tests for profile, facts, questions, jobs |
-| `F-005-config-registry-cli` | Settings, component manifest registry, CLI root, `doctor`, `delete-my-data` | `uv run rizzume --help` lists enabled components; `doctor` reports each check |
+| `F-005-config-registry-cli` | Settings, component manifest registry, CLI root, `doctor`, `delete-my-data` | `uv run hirelight --help` lists enabled components; `doctor` reports each check |
 | `F-006-connectors-base` | Connector interface, registry, file-upload connector | A PDF, a .tex and a .docx fixture become `SourceDocument`s |
 | `F-007-approvals` | `ApprovalRequest` and CLI approve / edit / reject prompt | Test: an action with no approval decision never runs |
 | `F-008-eval-harness` | Dataset + evaluator + threshold helpers | A toy eval runs with a fake model and prints pass/fail |
@@ -64,7 +64,7 @@ Each component lives in `src/rizzume/components/<name>/` and exposes:
 
 ### Contracts added later (D31)
 
-Each is added to `src/rizzume/contracts/` at `schema_version` 1, with schema and fixture, by the spec that first needs it. That spec's interview settles the fields.
+Each is added to `src/hirelight/contracts/` at `schema_version` 1, with schema and fixture, by the spec that first needs it. That spec's interview settles the fields.
 
 | Contract | Added by |
 |---|---|

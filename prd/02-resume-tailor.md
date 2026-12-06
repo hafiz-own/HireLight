@@ -29,11 +29,11 @@ Optional: the user's notes for this job ("stress backend", "mention my FYP").
 ## 3. Standalone interface
 
 ```bash
-uv run rizzume tailor run --jd job.txt            # or --url <link> or --job <job_id>
-uv run rizzume tailor run --jd job.txt --notes "stress backend"
-uv run rizzume tailor show <run_id>               # change list, gaps, scores, paths
-uv run rizzume tailor master import cv.tex        # register the master Jake's template
-uv run rizzume tailor eval                        # run the component eval
+uv run hirelight tailor run --jd job.txt            # or --url <link> or --job <job_id>
+uv run hirelight tailor run --jd job.txt --notes "stress backend"
+uv run hirelight tailor show <run_id>               # change list, gaps, scores, paths
+uv run hirelight tailor master import cv.tex        # register the master Jake's template
+uv run hirelight tailor eval                        # run the component eval
 ```
 
 Python API: `tailor(job: JobInput, notes: str | None = None) -> TailorResult`, `import_master(tex_path) -> MasterResume`.
@@ -76,7 +76,7 @@ Python API: `tailor(job: JobInput, notes: str | None = None) -> TailorResult`, `
 | `T-008-eval` | Eval dataset (JDs with traps) + evaluators | Thresholds below met with the pinned model |
 | `T-009-master-update` (proposed, D33; order to be decided at the Tailor's cycle) | Help the user bring the master resume up to date: find what the vault knows that the master `.tex` is missing (new roles, projects, skills, certificates) and propose additions for approval | Every proposed addition cites confirmed facts; nothing changes in the master without approval |
 
-`ResumeDocument` and `TailorResult` are added to `src/rizzume/contracts/` at version 1 by `T-001` (D31).
+`ResumeDocument` and `TailorResult` are added to `src/hirelight/contracts/` at version 1 by `T-001` (D31).
 
 ## 7. Judgment criteria and thresholds
 

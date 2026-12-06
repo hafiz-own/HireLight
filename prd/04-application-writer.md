@@ -22,11 +22,11 @@ Write everything an application needs besides the resume: cover letter, applicat
 ## 3. Standalone interface
 
 ```bash
-uv run rizzume writer run --job <job_id>           # or --jd job.txt
-uv run rizzume writer run --job <job_id> --only cover-letter
-uv run rizzume writer answer --question "Why do you want to join us?" --job <job_id>
-uv run rizzume writer show <pack_id>
-uv run rizzume writer eval
+uv run hirelight writer run --job <job_id>           # or --jd job.txt
+uv run hirelight writer run --job <job_id> --only cover-letter
+uv run hirelight writer answer --question "Why do you want to join us?" --job <job_id>
+uv run hirelight writer show <pack_id>
+uv run hirelight writer eval
 ```
 
 Python API: `write_pack(job, resume: TailorResult | None = None, parts=None) -> ApplicationPack`, `answer(question, job) -> Answer`.
@@ -57,7 +57,7 @@ Python API: `write_pack(job, resume: TailorResult | None = None, parts=None) -> 
 | `W-004-company-context` | Optional company research with sources | Sources listed; works offline with search disabled |
 | `W-005-eval` | Eval dataset + judges | Thresholds below |
 
-`ApplicationPack` is added to `src/rizzume/contracts/` at version 1 by `W-001` or the first Writer spec that needs it (D31).
+`ApplicationPack` is added to `src/hirelight/contracts/` at version 1 by `W-001` or the first Writer spec that needs it (D31).
 
 ## 7. Judgment criteria and thresholds
 

@@ -1,6 +1,6 @@
-# Building Rizzume with Claude Code: a step-by-step guide
+# Building HireLight with Claude Code: a step-by-step guide
 
-For bitbyte. How to build Rizzume one component at a time, understand every step, and keep the core decisions in your hands. Written 3 Dec 2026.
+For bitbyte. How to build HireLight one component at a time, understand every step, and keep the core decisions in your hands. Written 3 Dec 2026.
 
 ## 1. Models
 
@@ -20,7 +20,7 @@ Switch back afterwards. If your plan's usage limits allow it, Opus for everythin
 
 ## 2. One-time setup
 
-1. You create the private GitHub repo `rizzume` and run `git init` in `LABS/Lab10/rizzume` (this folder is the repo root).
+1. You create the private GitHub repo `hirelight` and run `git init` in `LABS/Lab10/hirelight` (this folder is the repo root).
 2. Open Claude Code in that folder. **Do not run `/init`**: `CLAUDE.md` already exists and `/init` would rewrite it.
 3. Add the LangChain docs MCP server so Claude checks current APIs instead of memory (see the LangChain docs site for the MCP URL; `claude mcp add ...`).
 4. Start in the default permission mode (Claude asks before edits and commands) for the Foundation, so you see everything it does. Once you trust the rhythm, accept edits automatically but keep commands on ask.
@@ -127,7 +127,7 @@ used, anything students could learn from it. Do not start the next spec.
 ### Step 8. Close the component (after its last spec)
 
 ```
-Run the component eval (uv run rizzume <component> eval) with the pinned model and show
+Run the component eval (uv run hirelight <component> eval) with the pinned model and show
 the results against the thresholds in its PRD. If anything fails, propose fixes as new
 specs; do not patch silently.
 ```

@@ -1,4 +1,4 @@
-"""Tests for `rizzume doctor`, with HTTP, PATH lookups and subprocesses faked."""
+"""Tests for `hirelight doctor`, with HTTP, PATH lookups and subprocesses faked."""
 
 import json
 import subprocess
@@ -9,8 +9,11 @@ from urllib.error import URLError
 import pytest
 from typer.testing import CliRunner
 
-from rizzume import doctor
-from rizzume.cli import build_app
+from hirelight import doctor
+from hirelight.cli import build_app
+from hirelight.connectors import github
+from hirelight.contracts import Evidence, Fact
+from hirelight.storage import connect, open_store, put_fact
 
 runner = CliRunner()
 API_KEY = "sk-very-distinctive-test-key-123"
@@ -38,7 +41,8 @@ def services(isolated: Path, monkeypatch: pytest.MonkeyPatch) -> dict[str, objec
     """A healthy machine; tests change entries to break one service.
 
     Keys: `omniroute` and `ollama` (a body dict, an HTTP status int, or `None` for
-    unreachable) and `binaries` (names found on PATH).
+    unreachable), `binaries` (names found on PATH) and `gh_token` (what `gh auth token`
+    prints, or `None`; the real `gh` is never run).
     """
     monkeypatch.setenv("LLM_MODEL", "base-model")
     monkeypatch.setenv("LLM_API_KEY", API_KEY)
@@ -48,6 +52,7 @@ def services(isolated: Path, monkeypatch: pytest.MonkeyPatch) -> dict[str, objec
         "binaries": {"uv", "tectonic", "pdflatex"},
         "langsmith": None,
         "langsmith_requests": [],
+        "gh_token": None,
     }
 
     def fake_urlopen(request, timeout: float) -> FakeResponse:
@@ -71,6 +76,7 @@ def services(isolated: Path, monkeypatch: pytest.MonkeyPatch) -> dict[str, objec
     monkeypatch.setattr(doctor, "urlopen", fake_urlopen)
     monkeypatch.setattr(doctor.shutil, "which", fake_which)
     monkeypatch.setattr(doctor.subprocess, "run", fake_run)
+    monkeypatch.setattr(github, "_gh_token", lambda: state["gh_token"])
     return state
 
 
@@ -87,7 +93,7 @@ def test_all_checks_ok(services: dict[str, object]) -> None:
     code, lines = _run()
 
     assert code == 0
-    assert len(lines) == 8
+    assert len(lines) == 10
     names = [
         "Python",
         "uv",
@@ -97,9 +103,12 @@ def test_all_checks_ok(services: dict[str, object]) -> None:
         "LangSmith",
         "TeX engine",
         "Data folder",
+        "Search index",
+        "GitHub",
     ]
     assert [line.split("]", 1)[1].split(":")[0].strip() for line in lines] == names
     assert all(line.startswith("[ok]") for line in lines)
+    assert "vision model: base-model" in _line(lines, ".env keys")
 
 
 def test_omniroute_unreachable_fails(services: dict[str, object]) -> None:
@@ -159,7 +168,7 @@ def test_tex_missing_warns(services: dict[str, object]) -> None:
 
 
 def test_texlive_checks_pdflatex(isolated: Path, services: dict[str, object]) -> None:
-    (isolated / "rizzume.toml").write_text('[tex]\nengine = "texlive"\n')
+    (isolated / "hirelight.toml").write_text('[tex]\nengine = "texlive"\n')
     services["binaries"] = {"uv", "tectonic"}
 
     _, lines = _run()
@@ -185,7 +194,7 @@ def test_data_dir_not_writable_fails(
 ) -> None:
     blocker = isolated / "a_file"
     blocker.write_text("")
-    monkeypatch.setenv("RIZZUME_DATA_DIR", str(blocker / "data"))
+    monkeypatch.setenv("HIRELIGHT_DATA_DIR", str(blocker / "data"))
 
     code, lines = _run()
 
@@ -210,14 +219,14 @@ def test_api_key_never_printed(
 
 
 def test_invalid_toml_reported_not_blocking(isolated: Path, services: dict[str, object]) -> None:
-    (isolated / "rizzume.toml").write_text('[tex]\nengine = "miktex"\n')
+    (isolated / "hirelight.toml").write_text('[tex]\nengine = "miktex"\n')
 
     code, lines = _run()
 
     assert code == 1
-    assert len(lines) == 8
+    assert len(lines) == 10
     assert _line(lines, "TeX engine").startswith("[fail]")
-    assert "rizzume.toml invalid" in _line(lines, "TeX engine")
+    assert "hirelight.toml invalid" in _line(lines, "TeX engine")
 
 
 def test_invalid_env_value_reported(
@@ -228,7 +237,7 @@ def test_invalid_env_value_reported(
     code, lines = _run()
 
     assert code == 1
-    assert len(lines) == 8
+    assert len(lines) == 10
     assert "invalid LLM_TIMEOUT" in _line(lines, ".env keys")
     assert _line(lines, "Ollama").startswith("[warn]")
 
@@ -246,7 +255,7 @@ LANGSMITH_KEY = "lsv2-distinctive-langsmith-key"
             f"LANGSMITH_TRACING=true\nLANGSMITH_API_KEY={LANGSMITH_KEY}",
             {},
             "ok",
-            "project rizzume",
+            "project hirelight",
             True,
         ),
         (
@@ -288,3 +297,75 @@ def test_langsmith_rows(
     assert detail in line
     assert LANGSMITH_KEY not in result.output
     assert bool(services["langsmith_requests"]) is contacted
+
+
+GITHUB_TOKEN = "github_pat_distinctive_test_token"
+
+
+@pytest.mark.parametrize(
+    ("dotenv", "gh_token", "status", "detail"),
+    [
+        (f"GITHUB_TOKEN={GITHUB_TOKEN}", GITHUB_TOKEN + "_gh", "ok", "token from .env"),
+        ("", GITHUB_TOKEN, "warn", "gh login (can write to your repos"),
+        ("GITHUB_TOKEN=changeme", None, "ok", "no token (optional)"),
+    ],
+    ids=["dotenv", "gh", "none"],
+)
+def test_github_rows(
+    isolated: Path,
+    services: dict[str, object],
+    dotenv: str,
+    gh_token: str | None,
+    status: str,
+    detail: str,
+) -> None:
+    (isolated / ".env").write_text(dotenv + "\n")
+    services["gh_token"] = gh_token
+
+    result = runner.invoke(build_app(), ["doctor"])
+    line = _line(result.output.splitlines(), "GitHub")
+
+    assert line.startswith(f"[{status}]")
+    assert detail in line
+    assert GITHUB_TOKEN not in result.output
+
+
+# --- V-007: the search index ---
+
+
+@pytest.fixture
+def data_dir(isolated: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    monkeypatch.setenv("HIRELIGHT_DATA_DIR", str(isolated / "data"))
+    return isolated / "data"
+
+
+def _facts(store: object, *statuses: str) -> None:
+    evidence = [Evidence(source_type="cv", source_ref="cv.tex", quote="x")]
+    for n, status in enumerate(statuses):
+        put_fact(
+            store,
+            Fact(id=f"fact_{n}", kind="skill", text=f"S{n}", evidence=evidence, status=status),
+        )
+
+
+def test_search_index_ok_without_a_database(data_dir: Path) -> None:
+    result = doctor.check_search_index()
+
+    assert (result.status, result.detail) == ("ok", "no database yet")
+    assert not (data_dir / "hirelight.db").exists()  # doctor creates nothing
+
+
+def test_search_index_warns_with_the_count(data_dir: Path) -> None:
+    _facts(open_store(connect(data_dir / "hirelight.db")), "confirmed", "confirmed", "proposed")
+
+    result = doctor.check_search_index()
+
+    assert result.status == "warn"
+    assert result.detail == "2 facts not searchable"
+    assert result.fix == "uv run hirelight vault reindex"
+
+
+def test_search_index_ok_when_every_fact_is_embedded(data_dir: Path, embeddings) -> None:
+    _facts(open_store(connect(data_dir / "hirelight.db"), embeddings, dims=768), "confirmed")
+
+    assert doctor.check_search_index().status == "ok"

@@ -1,4 +1,4 @@
-# Rizzume: open questions before finalizing the PRD and CLAUDE.md
+# HireLight: open questions before finalizing the PRD and CLAUDE.md
 
 Asked 3 Dec 2026. Each question has my **default** in brackets. Reply "defaults OK except 4, 12, 25" or answer by number. Nothing in the PRD or CLAUDE.md changes until you answer.
 
@@ -12,9 +12,9 @@ Asked 3 Dec 2026. Each question has my **default** in brackets. Reply "defaults 
 3. Who is the final product for: only you (single user, no login), or any student (accounts, login)? [Single user for v1, built so multi-user can come later]
 4. Where does it run: your laptop only, or deployed online? Scraping works best from a home connection. [Laptop first; deployment in Lab 11 is optional]
 5. What should the Lab 10 demo on Monday 7 Dec show, given we now build step by step? [Profile vault + Resume tailor, plus the component map and the orchestrator plan]
-6. Own git repo? Private or public? [Own private repo, `rizzume`]
+6. Own git repo? Private or public? [Own private repo, `hirelight`]
 7. Will students get this repo or build parts of it? This decides how simple the code must stay. [Yes, shown in class; code readable by a third-year student]
-8. Keep the name Rizzume? [Yes]
+8. Keep the name HireLight? [Yes]
 
 ## C. Components and building order
 

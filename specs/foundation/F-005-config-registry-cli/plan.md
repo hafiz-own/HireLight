@@ -5,7 +5,7 @@
 Spec `specs/foundation/F-005-config-registry-cli/spec.md` (approved by asking for the plan, 4 Dec 2026; D35). Foundation still lacks four pieces:
 
 - a way for components to plug into the product (registry + CLI);
-- `rizzume.toml` settings, holding the component toggles and the TeX engine;
+- `hirelight.toml` settings, holding the component toggles and the TeX engine;
 - `doctor` (FD-7) and `delete-my-data` (FD-8);
 - PII-masked logging (FD-5).
 
@@ -33,7 +33,7 @@ A TOML syntax error raises `tomllib.TOMLDecodeError` and a bad engine raises a p
 
 The help listing showed the manifest description, `IMPORTED` was printed only when the command ran, and `dummy hello` exited 0, both through `CliRunner` and in a real process.
 
-**Typer quirk.** `typer.main.get_command(sub_app)` returns a plain command, not a group, when the sub-app has only one command, which would break `rizzume dummy hello`. The fix is to wrap it: `w = typer.Typer(); w.add_typer(sub, name=name, help=desc); typer.main.get_command(w).commands[name]` gives a proper group. Verified.
+**Typer quirk.** `typer.main.get_command(sub_app)` returns a plain command, not a group, when the sub-app has only one command, which would break `hirelight dummy hello`. The fix is to wrap it: `w = typer.Typer(); w.add_typer(sub, name=name, help=desc); typer.main.get_command(w).commands[name]` gives a proper group. Verified.
 
 **Test runner.** `CliRunner` has no `mix_stderr`. `result.output` holds stdout and stderr together, and `result.stderr` holds stderr alone. Unknown commands exit 2.
 
@@ -41,16 +41,16 @@ The help listing showed the manifest description, `IMPORTED` was printed only wh
 
 | File | Change |
 |---|---|
-| `src/rizzume/config.py` | Add `ComponentSettings`, `TexSettings`, `AppSettings` (`load`), `ConfigError`; docstring updated |
-| `src/rizzume/registry.py` | New: `ComponentManifest`, `EntryPointError`, `RESERVED_NAMES`, `load_entry`, `discover`, `enabled_components` |
-| `src/rizzume/components/__init__.py` | New, docstring only |
-| `src/rizzume/cli.py` | `ComponentGroup` (lazy), `build_app`, `doctor` and `delete-my-data` commands, `setup_logging()` in the callback |
-| `src/rizzume/doctor.py` | New: `CheckResult`, seven check functions, `run_checks`, `format_result` |
-| `src/rizzume/privacy.py` | New: `unsafe_reason(path)`, `delete_contents(path)` (the logic behind `delete-my-data`) |
-| `src/rizzume/log.py` | New: `mask_pii`, `PIIMaskingFilter`, `setup_logging` |
-| `rizzume.toml` | New, committed: comment header and `[tex] engine = "tectonic"` |
-| `.env.example` | Add commented `# RIZZUME_CONFIG=rizzume.toml` |
-| `tests/conftest.py` | Add fixtures `isolated` (chdir to `tmp_path`, clear model and data env vars, point `RIZZUME_CONFIG` at `tmp_path/rizzume.toml`) and `make_component` (factory) |
+| `src/hirelight/config.py` | Add `ComponentSettings`, `TexSettings`, `AppSettings` (`load`), `ConfigError`; docstring updated |
+| `src/hirelight/registry.py` | New: `ComponentManifest`, `EntryPointError`, `RESERVED_NAMES`, `load_entry`, `discover`, `enabled_components` |
+| `src/hirelight/components/__init__.py` | New, docstring only |
+| `src/hirelight/cli.py` | `ComponentGroup` (lazy), `build_app`, `doctor` and `delete-my-data` commands, `setup_logging()` in the callback |
+| `src/hirelight/doctor.py` | New: `CheckResult`, seven check functions, `run_checks`, `format_result` |
+| `src/hirelight/privacy.py` | New: `unsafe_reason(path)`, `delete_contents(path)` (the logic behind `delete-my-data`) |
+| `src/hirelight/log.py` | New: `mask_pii`, `PIIMaskingFilter`, `setup_logging` |
+| `hirelight.toml` | New, committed: comment header and `[tex] engine = "tectonic"` |
+| `.env.example` | Add commented `# HIRELIGHT_CONFIG=hirelight.toml` |
+| `tests/conftest.py` | Add fixtures `isolated` (chdir to `tmp_path`, clear model and data env vars, point `HIRELIGHT_CONFIG` at `tmp_path/hirelight.toml`) and `make_component` (factory) |
 | `tests/test_registry.py`, `test_doctor.py`, `test_doctor_live.py`, `test_delete_my_data.py`, `test_log.py` | New |
 | `tests/test_config.py`, `tests/test_cli.py` | Add `AppSettings` tests; CLI help test also checks `doctor` and `delete-my-data` |
 
@@ -60,7 +60,7 @@ The help listing showed the manifest description, `IMPORTED` was printed only wh
 
 ```python
 class ConfigError(ValueError):
-    """Raised when `rizzume.toml` cannot be parsed or has an invalid value."""
+    """Raised when `hirelight.toml` cannot be parsed or has an invalid value."""
 
 
 class ComponentSettings(BaseModel):
@@ -76,7 +76,7 @@ class TexSettings(BaseModel):
 
 
 class AppSettings(BaseSettings):
-    """Product settings from `rizzume.toml` only; secrets and machine values stay in `.env`."""
+    """Product settings from `hirelight.toml` only; secrets and machine values stay in `.env`."""
 
     model_config = SettingsConfigDict(extra="forbid")
 
@@ -90,10 +90,10 @@ class AppSettings(BaseSettings):
 
     @classmethod
     def load(cls, path: Path | None = None) -> "AppSettings":
-        """Read `path`, else `$RIZZUME_CONFIG`, else `./rizzume.toml`. Missing file: defaults."""
+        """Read `path`, else `$HIRELIGHT_CONFIG`, else `./hirelight.toml`. Missing file: defaults."""
 ```
 
-- `load` resolves the path with `Path(os.environ.get("RIZZUME_CONFIG", "rizzume.toml"))`.
+- `load` resolves the path with `Path(os.environ.get("HIRELIGHT_CONFIG", "hirelight.toml"))`.
 - It catches `TOMLDecodeError` and `ValidationError` and raises `ConfigError(f"{path}: {reason}")`. For a validation error, the reason is the `loc: msg` pairs joined with `; `, so it fits on one line.
 - `settings_customise_sources` keeps the full typed signature in the real code. It is shortened above.
 
@@ -109,8 +109,8 @@ class AppSettings(BaseSettings):
   - splits on `:` (exactly one, both parts non-empty), then `importlib.import_module`, then `getattr`;
   - malformed paths, `ImportError` and `AttributeError` all become `EntryPointError(f"cannot load '{path}': {reason}")`.
 - `discover()`:
-  - for each folder in `rizzume.components.__path__`, takes the subfolders that have both `__init__.py` and `manifest.py`, sorted;
-  - calls `_load_manifest(name)`, which imports `rizzume.components.<name>.manifest` and checks four things: `MANIFEST` exists, it is a `ComponentManifest`, `name` matches the folder, and the name is not reserved;
+  - for each folder in `hirelight.components.__path__`, takes the subfolders that have both `__init__.py` and `manifest.py`, sorted;
+  - calls `_load_manifest(name)`, which imports `hirelight.components.<name>.manifest` and checks four things: `MANIFEST` exists, it is a `ComponentManifest`, `name` matches the folder, and the name is not reserved;
   - catches `Exception` around the import (manifest code is arbitrary) and logs a warning naming the folder and the reason. A broken component must not take the CLI down, so it is skipped;
   - returns the manifests sorted by name.
 - `enabled_components(settings=None)`: `settings = settings or AppSettings.load()`, then `[m for m in discover() if settings.components.get(m.name, ComponentSettings()).enabled]`.
@@ -135,12 +135,12 @@ class AppSettings(BaseSettings):
   - `results = run_checks()`, then one `typer.echo(format_result(r))` per result;
   - `raise typer.Exit(1)` if any result has status `"fail"`.
 - `delete_my_data(yes: bool = False)` (`--yes`):
-  - `path = StorageSettings().rizzume_data_dir`;
+  - `path = StorageSettings().hirelight_data_dir`;
   - `unsafe_reason(path)` returns a reason: print it and exit 1;
   - folder missing or empty: print `Nothing to delete in <path>.` and exit 0;
   - otherwise list the entries, then `typer.prompt("Type 'delete my data' to confirm")` unless `--yes`;
   - a mismatch prints `Cancelled. Nothing was deleted.` and exits 1;
-  - otherwise call `delete_contents` and print what was deleted and the two notes (LangSmith traces; `.env`, `rizzume.toml`, `fixtures/`).
+  - otherwise call `delete_contents` and print what was deleted and the two notes (LangSmith traces; `.env`, `hirelight.toml`, `fixtures/`).
 
 ### `doctor.py`
 
@@ -170,9 +170,9 @@ class AppSettings(BaseSettings):
   - `shutil.which`, then `subprocess.run([bin, "--version"], capture_output=True, text=True, timeout=10, check=True)`;
   - the detail is the first output line;
   - a miss or error gives a warn;
-  - an invalid `rizzume.toml` gives a fail "rizzume.toml invalid: ...".
+  - an invalid `hirelight.toml` gives a fail "hirelight.toml invalid: ...".
 - `check_data_dir()`:
-  - `StorageSettings().rizzume_data_dir`, then `mkdir(parents=True, exist_ok=True)`;
+  - `StorageSettings().hirelight_data_dir`, then `mkdir(parents=True, exist_ok=True)`;
   - writes a file with `tempfile.NamedTemporaryFile(dir=...)`, which deletes it on close;
   - an `OSError` gives a fail.
 - `run_checks() -> list[CheckResult]`: the seven checks in spec order.
@@ -207,13 +207,13 @@ _PATTERNS = (
   - also masks `record.stack_info`;
   - returns `True`.
 - `setup_logging(level="INFO")`:
-  - removes any earlier root handler named `"rizzume"`, then adds a `StreamHandler(sys.stderr)` with that name, the filter **on the handler**, and the format `%(levelname)s %(name)s: %(message)s`;
+  - removes any earlier root handler named `"hirelight"`, then adds a `StreamHandler(sys.stderr)` with that name, the filter **on the handler**, and the format `%(levelname)s %(name)s: %(message)s`;
   - sets the root level.
 
-### `rizzume.toml`
+### `hirelight.toml`
 
 ```toml
-# Rizzume product settings (committed; no secrets, those live in .env).
+# HireLight product settings (committed; no secrets, those live in .env).
 # Switch a component off with:
 #   [components.<name>]
 #   enabled = false
@@ -231,15 +231,15 @@ None. `ComponentManifest` stays in `registry.py` (spec header).
 **Fixtures** (`tests/conftest.py`, exposed as fixtures; tests never import from conftest):
 
 - `isolated(tmp_path, monkeypatch)`:
-  - `monkeypatch.chdir(tmp_path)`, so there is no `.env` or `rizzume.toml` in the cwd and `data/` resolves inside `tmp_path`;
-  - deletes the model env vars and `RIZZUME_DATA_DIR`;
-  - sets `RIZZUME_CONFIG=tmp_path/"rizzume.toml"`;
+  - `monkeypatch.chdir(tmp_path)`, so there is no `.env` or `hirelight.toml` in the cwd and `data/` resolves inside `tmp_path`;
+  - deletes the model env vars and `HIRELIGHT_DATA_DIR`;
+  - sets `HIRELIGHT_CONFIG=tmp_path/"hirelight.toml"`;
   - sets `HOME` to `tmp_path/"home"`;
   - returns `tmp_path`.
 - `make_component(tmp_path, monkeypatch)`:
   - a factory `make(name, manifest_src=None, separate_cli=False)` that writes `tmp_path/"pkgs"/name/__init__.py` and `manifest.py` (default: a valid manifest whose Typer app has `hello`, or a separate `cli.py` when `separate_cli=True`);
-  - `monkeypatch.setattr(rizzume.components, "__path__", [*orig, str(pkgs)])`, then `importlib.invalidate_caches()`;
-  - at teardown, drops `rizzume.components.<name>*` from `sys.modules`.
+  - `monkeypatch.setattr(hirelight.components, "__path__", [*orig, str(pkgs)])`, then `importlib.invalidate_caches()`;
+  - at teardown, drops `hirelight.components.<name>*` from `sys.modules`.
   - Tests that need an empty registry set `__path__` to `[]`.
 
 `tests/test_registry.py`
@@ -260,10 +260,10 @@ None. `ComponentManifest` stays in `registry.py` (spec header).
 - `test_app_settings_defaults_when_file_missing`;
 - `test_app_settings_reads_toml`;
 - `test_bad_engine_raises_config_error`;
-- `test_rizzume_config_env_picks_file`;
+- `test_hirelight_config_env_picks_file`;
 - `test_app_settings_ignore_env`.
 
-`tests/test_doctor.py` uses `isolated`. It fakes `urlopen` and `shutil.which` with monkeypatch, plus `subprocess.run` through `rizzume.doctor`'s module attributes, and runs the command through `CliRunner(build_app())`.
+`tests/test_doctor.py` uses `isolated`. It fakes `urlopen` and `shutil.which` with monkeypatch, plus `subprocess.run` through `hirelight.doctor`'s module attributes, and runs the command through `CliRunner(build_app())`.
 
 | Test | Proves |
 |---|---|
@@ -273,13 +273,13 @@ None. `ComponentManifest` stays in `registry.py` (spec header).
 | `test_ollama_accepts_latest_tag` | parametrized `nomic-embed-text` / `nomic-embed-text:latest` |
 | `test_tex_missing_warns` / `test_texlive_checks_pdflatex` | |
 | `test_missing_env_keys` | names both keys; check 4 "skipped" |
-| `test_data_dir_not_writable_fails` | `RIZZUME_DATA_DIR` under a regular file |
+| `test_data_dir_not_writable_fails` | `HIRELIGHT_DATA_DIR` under a regular file |
 | `test_python_too_old_fails` | `check_python((3, 13))` |
 | `test_api_key_never_printed` | distinctive key absent from output |
 
 `tests/test_doctor_live.py` (`@pytest.mark.live`): `run_checks()` on this machine shows OmniRoute and Ollama as ok.
 
-`tests/test_delete_my_data.py` (uses `isolated`; `RIZZUME_DATA_DIR=tmp_path/"data"`)
+`tests/test_delete_my_data.py` (uses `isolated`; `HIRELIGHT_DATA_DIR=tmp_path/"data"`)
 
 | Test | Proves |
 |---|---|
@@ -294,7 +294,7 @@ None. `ComponentManifest` stays in `registry.py` (spec header).
 
 `tests/test_log.py`:
 
-- `test_masks_message_args_and_exception` (logger `rizzume.anything`, capsys/stderr);
+- `test_masks_message_args_and_exception` (logger `hirelight.anything`, capsys/stderr);
 - `test_leaves_years_and_versions`;
 - `test_setup_logging_is_idempotent`;
 - unit tests for `mask_pii`, parametrized over each form.
@@ -306,7 +306,7 @@ None. Everything uses the stdlib (`tomllib` through pydantic-settings, `urllib`,
 ## Order of work
 
 1. Plan copy, spec Approved, `tasks.md`.
-2. `config.py` `AppSettings` (tests red, then green); `rizzume.toml`; `.env.example`.
+2. `config.py` `AppSettings` (tests red, then green); `hirelight.toml`; `.env.example`.
 3. `registry.py` + `components/__init__.py` + fixtures; `test_registry.py` red, then `cli.py` `ComponentGroup` green.
 4. `log.py` with `test_log.py`.
 5. `privacy.py` + `delete-my-data` with `test_delete_my_data.py`.
@@ -321,7 +321,7 @@ None. Everything uses the stdlib (`tomllib` through pydantic-settings, `urllib`,
 - `uv run pytest tests/test_registry.py tests/test_config.py tests/test_doctor.py tests/test_delete_my_data.py tests/test_log.py -v`
 - `uv run pytest -m live tests/test_doctor_live.py` (OmniRoute :20128, Ollama :11434 on this machine)
 - `uv run pytest && uv run ruff check . && uv run ruff format --check . && uv run pre-commit run --all-files`
-- Manual: `uv run rizzume --help` lists `doctor` and `delete-my-data`; `uv run rizzume doctor` prints seven lines; `RIZZUME_DATA_DIR=/tmp/claude-1000/s/646124920712/scratchpad/dd uv run rizzume delete-my-data` with a wrong phrase deletes nothing.
+- Manual: `uv run hirelight --help` lists `doctor` and `delete-my-data`; `uv run hirelight doctor` prints seven lines; `HIRELIGHT_DATA_DIR=/tmp/claude-1000/s/646124920712/scratchpad/dd uv run hirelight delete-my-data` with a wrong phrase deletes nothing.
 
 ## Risks
 

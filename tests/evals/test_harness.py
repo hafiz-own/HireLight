@@ -8,7 +8,7 @@ import langsmith.client
 import pytest
 from langsmith import run_trees
 
-from rizzume.evals import (
+from hirelight.evals import (
     EvalError,
     EvalReport,
     EvalSpec,
@@ -19,8 +19,8 @@ from rizzume.evals import (
     load_dataset,
     run_eval,
 )
-from rizzume.llm import ModelNotPinnedError
-from rizzume.log import masking_client
+from hirelight.llm import ModelNotPinnedError
+from hirelight.log import masking_client
 
 
 def _metric(report: EvalReport, name: str) -> MetricResult:
@@ -218,7 +218,7 @@ def test_upload_masks_examples_and_uses_masking_client(
     assert capturing.created[0]["inputs"] == {"question": "<email>"}
     assert capturing.created[0]["outputs"] == {"answer": "<phone>"}
     assert seen["client"] is capturing
-    assert seen["data"] == "rizzume-toy"
+    assert seen["data"] == "hirelight-toy"
     assert seen["upload_runs"] is True
 
 
@@ -240,3 +240,155 @@ def test_masking_client_masks_and_becomes_global(monkeypatch: pytest.MonkeyPatch
 )
 def test_threshold_ignores_float_noise(op: str, score: float, passes: bool) -> None:
     assert Threshold(metric="m", op=op, value=0.3 if op == "==" else 0.95).passes(score) is passes
+
+
+def test_repetitions_run_each_example_n_times(
+    toy_spec: Callable[..., EvalSpec], pinned: Path
+) -> None:
+    calls: list[str] = []
+    spec = toy_spec(repetitions=3, evaluators=[exact_match_counting(calls)])
+    report = run_eval(spec)
+    assert sorted(calls) == sorted(["2+2", "3+3", "3+4"] * 3)
+    assert report.repetitions == 3
+    assert len(report.cases) == 9
+    assert {(c.example, c.run) for c in report.cases} == {
+        (e, r) for e in (1, 2, 3) for r in (1, 2, 3)
+    }
+
+
+def exact_match_counting(calls: list[str]) -> Callable[..., dict]:
+    def exact(inputs: dict, outputs: dict, reference_outputs: dict) -> dict:
+        calls.append(inputs["question"])
+        return {"key": "exact_match", "score": outputs["answer"] == reference_outputs["answer"]}
+
+    return exact
+
+
+def test_one_failing_run_fails_a_hard_gate_and_names_the_run(
+    toy_spec: Callable[..., EvalSpec], pinned: Path
+) -> None:
+    seen: dict[str, int] = {}
+
+    def target(inputs: dict) -> dict:
+        seen[inputs["question"]] = seen.get(inputs["question"], 0) + 1
+        empty = inputs["question"] == "3+3" and seen["3+3"] == 2
+        return {"answer": "" if empty else "x"}
+
+    report = run_eval(
+        toy_spec(
+            target=target,
+            repetitions=3,
+            evaluators=[no_empty],
+            thresholds=[Threshold(metric="no_empty_answer", op="==", value=0, hard=True)],
+        )
+    )
+    gate = _metric(report, "no_empty_answer")
+    assert gate.score == 1
+    assert not gate.passed
+    assert [(f.example, f.run) for f in report.failures] == [(2, 2)]
+    assert "example 2 run 2" in format_report(report)
+
+
+def no_empty(outputs: dict) -> dict:
+    return {"key": "no_empty_answer", "score": bool(outputs["answer"])}
+
+
+def test_worst_is_the_lowest_run_mean(toy_spec: Callable[..., EvalSpec], pinned: Path) -> None:
+    runs: dict[str, int] = {}
+
+    def target(inputs: dict) -> dict:
+        runs[inputs["question"]] = runs.get(inputs["question"], 0) + 1
+        right = {"2+2": "4", "3+3": "6", "3+4": "7"}[inputs["question"]]
+        wrong_once = inputs["question"] == "2+2" and runs["2+2"] == 3
+        return {"answer": "0" if wrong_once else right}
+
+    spec = toy_spec(target=target, repetitions=3, evaluators=[exact_match_counting([])])
+    exact = _metric(run_eval(spec), "exact_match")
+    assert exact.score == pytest.approx(8 / 9)
+    assert exact.worst == pytest.approx(2 / 3)
+    assert "worst" in format_report(run_eval(spec))
+
+
+def test_outputs_saved_per_example_and_run(toy_spec: Callable[..., EvalSpec], pinned: Path) -> None:
+    report = run_eval(toy_spec(answers=("4", None, "7"), repetitions=2))
+    folder = Path(report.outputs_dir)
+    assert folder.parent == Path(report.saved_to).parent
+    assert sorted(p.name for p in folder.iterdir()) == [
+        "1-1.json",
+        "1-2.json",
+        "3-1.json",
+        "3-2.json",
+    ]
+    assert json.loads((folder / "3-2.json").read_text()) == {"answer": "7"}
+    assert str(folder) in format_report(report)
+
+
+def test_preflight_runs_first_and_can_stop_the_run(
+    toy_spec: Callable[..., EvalSpec], pinned: Path
+) -> None:
+    order: list[str] = []
+
+    def target(inputs: dict) -> dict:
+        order.append("target")
+        return {"answer": "4"}
+
+    run_eval(toy_spec(target=target, preflight=lambda: order.append("preflight")))
+    assert order[0] == "preflight"
+
+    def refuse() -> None:
+        raise EvalError("start Ollama")
+
+    order.clear()
+    with pytest.raises(EvalError, match="start Ollama"):
+        run_eval(toy_spec(target=target, preflight=refuse))
+    assert order == []
+
+
+def test_cases_carry_the_case_name(
+    toy_spec: Callable[..., EvalSpec], pinned: Path, tmp_path: Path
+) -> None:
+    dataset = tmp_path / "cases.jsonl"
+    dataset.write_text(
+        '{"inputs": {"question": "2+2"}, "outputs": {"answer": "4"}, "metadata": {"case": "a"}}\n'
+        '{"inputs": {"question": "3+3"}, "outputs": {"answer": "6"}}\n'
+    )
+    report = run_eval(toy_spec(answers=("4", "6", "7"), dataset=dataset))
+    assert [(c.example, c.case) for c in report.cases] == [(1, "a"), (2, "")]
+    assert report.cases[0].scores["exact_match"] == 1.0
+
+
+def test_threshold_can_judge_only_named_cases(
+    toy_spec: Callable[..., EvalSpec], pinned: Path, tmp_path: Path
+) -> None:
+    dataset = tmp_path / "cases.jsonl"
+    dataset.write_text(
+        '{"inputs": {"question": "2+2"}, "outputs": {"answer": "4"}, "metadata": {"case": "a"}}\n'
+        '{"inputs": {"question": "3+3"}, "outputs": {"answer": "0"}, "metadata": {"case": "b"}}\n'
+    )
+    only_a = Threshold(metric="exact_match", op=">=", value=1.0, cases=("a",))
+    report = run_eval(toy_spec(answers=("4", "6", "7"), dataset=dataset, thresholds=[only_a]))
+    assert _metric(report, "exact_match").score == 1.0
+    assert report.passed
+
+
+def test_cases_filter_runs_only_the_named_lines(
+    toy_spec: Callable[..., EvalSpec], pinned: Path, tmp_path: Path
+) -> None:
+    dataset = tmp_path / "cases.jsonl"
+    dataset.write_text(
+        '{"inputs": {"question": "2+2"}, "outputs": {"answer": "4"}, "metadata": {"case": "a"}}\n'
+        '{"inputs": {"question": "3+3"}, "outputs": {"answer": "6"}, "metadata": {"case": "b"}}\n'
+    )
+    report = run_eval(toy_spec(answers=("4", "6", "7"), dataset=dataset), cases=["b"])
+    assert [c.case for c in report.cases] == ["b"]
+
+
+def test_unknown_case_lists_the_cases(
+    toy_spec: Callable[..., EvalSpec], pinned: Path, tmp_path: Path
+) -> None:
+    dataset = tmp_path / "cases.jsonl"
+    dataset.write_text(
+        '{"inputs": {"question": "2+2"}, "outputs": {"answer": "4"}, "metadata": {"case": "a"}}\n'
+    )
+    with pytest.raises(EvalError, match=r"unknown case 'z'\. Cases: a"):
+        run_eval(toy_spec(dataset=dataset), cases=["z"])

@@ -181,13 +181,13 @@ output_tokens: int = 0
   - a skipped document reports zeros.
 - [x] `uv run pytest tests/components/vault/test_vault_cli.py`: the `vault ingest` table shows calls and tokens per document.
 - [x] `uv run pytest tests/components/vault/test_eval_matcher.py`: `tokens_ok` passes within budget, fails a `.tex` document over 80,000 and a PDF over 60,000, and names the document in its comment; the V-001 matcher tests still pass.
-- [x] `uv run rizzume vault eval`, live on the pinned OmniRoute model (`LLM_EVAL_MODEL=cx/gpt-5.6-luna`), run once at the end:
+- [x] `uv run hirelight vault eval`, live on the pinned OmniRoute model (`LLM_EVAL_MODEL=cx/gpt-5.6-luna`), run once at the end:
   - all three cases pass recall >= 0.90 and precision >= 0.95;
   - the hard gates `no_confirmed_facts`, `quotes_ok`, `contact_ok`, `questions_ok`, `case_passes` and `tokens_ok` pass;
   - the eval's total tokens are <= 300,000.
 
   The table, with per-document calls and tokens, is shown to bitbyte and saved in a research note next to the V-001 baseline.
-- [x] Manual: `uv run rizzume vault ingest fixtures/master/` against a temporary data folder shows about 57 proposed facts on the first document and per-document calls and tokens within budget; `vault show` lists bullets under their entries.
+- [x] Manual: `uv run hirelight vault ingest fixtures/master/` against a temporary data folder shows about 57 proposed facts on the first document and per-document calls and tokens within budget; `vault show` lists bullets under their entries.
 - [x] `uv run pytest`, `uv run ruff check .`, `uv run ruff format --check .` and `uv run pre-commit run --all-files` pass.
 
 ## Open questions

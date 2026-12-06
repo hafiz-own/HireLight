@@ -25,7 +25,7 @@ Components can save and read the profile, facts, vault questions and jobs on dis
 
 ### Settings (`config.py`)
 
-- `StorageSettings`: `rizzume_data_dir: Path = Path("data")` (env `RIZZUME_DATA_DIR`). Property `db_path` = `<data dir>/rizzume.db`.
+- `StorageSettings`: `hirelight_data_dir: Path = Path("data")` (env `HIRELIGHT_DATA_DIR`). Property `db_path` = `<data dir>/hirelight.db`.
 - `LLMSettings` gains `embeddings_dims: int = 768` (env `EMBEDDINGS_DIMS`; 768 is `nomic-embed-text`'s size), needed by the store's vector index.
 
 ### `storage/db.py`
@@ -69,7 +69,7 @@ Methods: `save_job(job)` (insert or replace), `get_job(job_id) -> JobPosting | N
 - A fact that moves from confirmed to rejected disappears from `facts()`, `fact()` and `search()` (`search` also filters on `status`, so a stale vector never leaks a fact).
 - `ProfileReader.from_file` on a missing file: `FileNotFoundError`; on an invalid profile: the contract's `ValidationError`.
 - Reading a profile that was never saved: `ProfileNotFoundError` with the user id.
-- `RIZZUME_DATA_DIR` that does not exist yet: created on `connect`.
+- `HIRELIGHT_DATA_DIR` that does not exist yet: created on `connect`.
 - Two users in one store never see each other's facts (namespaces start with `user_id`).
 - Unit tests use a temporary folder or `:memory:`, never `data/`.
 
@@ -98,7 +98,7 @@ FD-2 (one `ProfileReader` for the store and a JSON file) and the vault's hard ru
   - `load_profile` for an unknown user raises `ProfileNotFoundError`.
 - [x] `uv run pytest tests/storage/test_profile.py::test_file_and_store_readers_agree`: `ProfileReader.from_file(profile.json)` and a reader over a SQLite store loaded with the same profile return the same `contact()`, `preferences()` and `facts()` (FD-2).
 - [x] `uv run pytest tests/storage/test_jobs.py`: job and requirements round trip; `find_by_source_url`; `list_jobs` order; saving requirements for an unknown job fails; data survives closing and reopening the database file.
-- [x] `uv run pytest tests/storage/test_db.py`: `connect` creates a missing folder; `open_checkpointer` returns a working `SqliteSaver`; `StorageSettings` reads `RIZZUME_DATA_DIR`.
+- [x] `uv run pytest tests/storage/test_db.py`: `connect` creates a missing folder; `open_checkpointer` returns a working `SqliteSaver`; `StorageSettings` reads `HIRELIGHT_DATA_DIR`.
 - [x] `uv run pytest`, `uv run ruff check .`, `uv run ruff format --check .`, `uv run pre-commit run --all-files` pass.
 
 ## Open questions
