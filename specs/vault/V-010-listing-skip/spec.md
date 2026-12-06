@@ -8,13 +8,15 @@
 | PRD refs | Vault PRD section 4 (GitHub ingest, re-reading changed repos), section 3 (`vault ingest github`, `vault sync`, `vault daily`) |
 | Contracts touched | None (`SourceDocument.metadata` is a free `dict[str, str]`; the source record is a vault store value, not a contract) |
 | Foundation touched | `connectors/github.py` (`RepoListing`, the repo document's metadata, one new releases read) |
+| Component API touched | `ingest_github` gains optional `login` and `listings` (section 7) |
 | Decisions | D55 (this interview, `research/notes/2026-12-07_v010_release_timestamps.md`); D49 (GET-only connector, checklist), D50 (`content_sha256`, sync and daily) |
 
 ## Goal
 
 A repeat `vault ingest github`, `vault sync` or `vault daily` no longer downloads every ticked repo in
-full. A repo that has not changed since its last read costs one GET instead of about six, and no
-change is ever missed.
+full. A repo that has not changed since its last read costs one GET instead of six, and no change is
+ever missed. bitbyte's baseline (7 Dec, 29 ticked repos, nothing changed): 178 GitHub requests and
+0 tokens; after V-010 the same `vault ingest github` makes 31 (`/user`, `/user/repos`, 29 releases).
 
 ## User stories
 
@@ -83,6 +85,13 @@ is found during the ingest and read there. The docstring says so.
 
 `--force` reads everything, as today: no listing skip, no hash skip.
 
+### 7. The listing is fetched once per command
+
+Today `vault ingest github` sends `/user` and `/user/repos` twice: once for the checklist (`cli.py`)
+and again inside `ingest_github` (`api.py`). `ingest_github` gains optional `login` and `listings`
+arguments; the CLI passes the ones the checklist already fetched. `sync`, `daily` and other callers
+pass nothing and `ingest_github` fetches them as today (D55, bitbyte, added after the baseline log).
+
 ## Edge cases and errors
 
 - **Repos read before V-010** have no saved `updated_at` or `releases`, so they are no candidates. The
@@ -125,6 +134,7 @@ is needed because no prompt, tool or model call changes.
   - the releases read sends one GET, through the GET-only client (a non-GET is refused), drops drafts and unpublished releases, and raises `ConnectorError` on 401 and on a spent rate limit.
 - [ ] `uv run pytest tests/components/vault/test_github_ingest.py`, with a replayed transport that records every request path:
   - a second ingest of unchanged repos sends `/user`, `/user/repos` and one `/releases` per ticked repo, and nothing else;
+  - given `login` and `listings`, `ingest_github` sends no `/user` and no `/user/repos`;
   - every repo is reported `unchanged since <date> (listing)`, and no model is built;
   - a changed `pushed_at`, `updated_at`, `default_branch` or releases line each leads to a full download of that repo only;
   - a releases GET that answers 404 or 500 leads to a full download;
@@ -133,12 +143,15 @@ is needed because no prompt, tool or model call changes.
   - `force=True` downloads every repo;
   - a repo named on the command line is skipped from the listing like a ticked one.
 - [ ] `uv run pytest tests/components/vault/test_sync.py`: `sync(source="github")` over unchanged repos makes no model call and reports every repo `(listing)`.
-- [ ] `uv run pytest tests/components/vault/test_vault_cli.py`: the checklist's "probably unchanged" count uses `pushed_at`, `updated_at` and `default_branch`, and opening it sends no `/releases` GET.
+- [ ] `uv run pytest tests/components/vault/test_vault_cli.py`:
+  - the checklist's "probably unchanged" count uses `pushed_at`, `updated_at` and `default_branch`, and opening it sends no `/releases` GET;
+  - `vault ingest github --yes` over unchanged repos sends `/user` and `/user/repos` once each.
 - [ ] `uv run pytest`, `uv run ruff check .`, `uv run ruff format --check .`, `pre-commit run --all-files`.
 - [ ] `docs/vault-guide.md` (the GitHub ingest phases and the skip reasons) and `prd/01-profile-vault.md` section 4 describe the listing skip. The guide PDF still builds with the pandoc command in the guide.
 - [ ] Live, at the end of the spec (GET only to GitHub, no model call expected): copy `~/HireLight/data/` (it holds the 29 GitHub source records and the saved ticks) into a scratch folder, then run `HIRELIGHT_DATA_DIR=<scratch> uv run hirelight vault sync --source github` twice, with the `LANGSMITH_*` variables unset.
   - Run 1 downloads the repos read before V-010 once. They are hash-skipped with 0 tokens unless a repo really changed since 6 Dec; any tokens spent are written in the live note.
-  - Run 2 reports every ticked repo `unchanged since <date> (listing)` and spends 0 tokens. The GitHub request count (`/user`, `/user/repos` pages, one `/releases` per ticked repo), taken from httpx's log lines, is written in `research/notes/2026-12-07_v010_live.md`. Neither real store is written.
+  - Run 2 reports every ticked repo `unchanged since <date> (listing)` and spends 0 tokens.
+  - Then one `HIRELIGHT_DATA_DIR=<scratch> uv run hirelight vault ingest github --yes` makes 31 GitHub requests (baseline 178) and spends 0 tokens. The GitHub request count (`/user`, `/user/repos` pages, one `/releases` per ticked repo), taken from httpx's log lines, is written in `research/notes/2026-12-07_v010_live.md`. Neither real store is written.
 
 ## Open questions
 

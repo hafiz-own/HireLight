@@ -58,3 +58,20 @@ The controlled test was not done.
 The README is read from the default branch. Switching the default branch to another existing branch
 needs no push, and whether it moves `updated_at` was not checked. `/user/repos` already returns
 `default_branch`, so V-010 compares it as well, at no GET cost (D55).
+
+## Baseline: today's repeat ingest (bitbyte's log, 7 Dec 2026)
+
+bitbyte ran `uv run hirelight vault ingest github` twice before V-010 (29 ticked repos, 5 forks
+skipped, store in `~/HireLight/data`).
+
+- Run 1 (first read; the records are dated 2026-12-06): 4 batches, 107 model calls, `gpt-5.6-luna`
+  476,335 in, 31,766 out, 508,101 total; proposed 105, unchanged 19, questions 1. The checklist had
+  estimated about 623,500 tokens.
+- Run 2 (nothing changed): the checklist said `29 repos ticked, 29 probably unchanged (skipped),
+  about 0 tokens`, yet the ingest sent **178 GitHub requests**:
+  - `/user` and `/user/repos` twice each (once for the checklist in `cli.py`, once in `ingest_github`);
+  - 6 per repo x 29 = 174: metadata, `/languages`, `/commits?per_page=1`, the last commits page
+    (through `/repositories/{id}/commits`, the `Link` header URL), `/releases?per_page=5`, `/readme`.
+  Every repo was then skipped `unchanged since 2026-12-06`, with 0 tokens.
+- httpx logs each request at INFO in the CLI, so the V-010 live check counts requests from those lines.
+- Expected after V-010: 31 requests for the same run (`/user`, `/user/repos`, 29 `/releases`).
