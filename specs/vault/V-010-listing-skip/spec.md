@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | Draft (7 Dec 2026) |
+| Status | Approved (7 Dec 2026) |
 | Component | vault (`prd/01-profile-vault.md`) |
 | Spec ID | V-010 |
 | PRD refs | Vault PRD section 4 (GitHub ingest, re-reading changed repos), section 3 (`vault ingest github`, `vault sync`, `vault daily`) |
