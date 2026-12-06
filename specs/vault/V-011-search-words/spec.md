@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | Draft (7 Dec 2026) |
+| Status | Approved (7 Dec 2026) |
 | Component | vault (`prd/01-profile-vault.md`) |
 | Spec ID | V-011 |
 | PRD refs | Vault PRD section 3 (`vault search`), PV-12 (reader and search, V-007) |
@@ -41,21 +41,24 @@ that matches a word of the fact's search text adds a **word boost**:
   fixed list of English stop words ("the", "and", "for", "job", "role", ...) are ignored. The list is
   set in the plan.
 - **Exact match:** the word appears as a whole word in the search text, case-insensitive.
-- **Fuzzy match:** for query words of at least N letters, a search-text word whose `rapidfuzz`
-  similarity is at least T counts too ("matirx" matches "matrix"). N and T are set in the plan by
-  measurement, so that short words ("port", "java") don't match longer ones ("portal",
-  "javascript").
-- **Size:** the boost per word and the total cap are set in the plan by measuring bitbyte's 162
-  confirmed facts (scratch copy of `~/HireLight/data`). The goal is the six acceptance queries below.
+- **Fuzzy match (typos only):** a query word found in no confirmed fact at all, with 6+ letters,
+  matches a search-text word within 1 edit (2 edits from 9 letters), where a swap of two letters
+  counts as one edit (`rapidfuzz` OSA distance). So "matirx" matches "matrix", while "matrix"
+  never drifts to "matric". Measured in the plan, where a ratio threshold matched "matrix" to
+  "matric" and "native" to "active".
+- **Size:** 0.15 per word, capped at 0.30 (measured on bitbyte's 162 confirmed facts; the plan has
+  the numbers).
 
 The score stays one number: the similarity plus the boosts. `FactHit` doesn't change.
 
 ### 3. Weak hits in the CLI
 
-`vault search` gets a default `--min-score` (the value is measured in the plan). When no hit reaches
-it, the CLI prints `No close match (best: 0.588 fact_e69cde67 ...)` with the best hit's score and
-text, and exits 0. `--min-score 0` shows everything as before. `ProfileReader.search` keeps
-`min_score=None` as its default, so other components choose their own cut-off.
+Measured in the plan, no single minimum score works: real hits score as low as 0.59 and absent
+topics as high as 0.81 once boosted. So the rule is this (bitbyte, 7 Dec): **the top hit is weak when
+it holds none of the query words and its similarity (the score without boosts) is under 0.70.**
+`ProfileReader.no_close_match(query, hits)` says so, and the CLI then prints
+`No close match (best: 0.547 fact_... <text>)` and exits 0. `--min-score` stays optional, with no
+default. `ProfileReader.search` keeps `min_score=None`, so other components choose their own cut-off.
 
 ### 4. Outdated search text
 
@@ -108,8 +111,8 @@ on bitbyte's real store.
   - `min_score` still filters after the boosts;
   - `count_unsearchable` counts a fact whose stored search text is outdated, and `reindex_facts` clears it.
 - [ ] `uv run pytest tests/components/vault/test_vault_cli.py`:
-  - `vault search` with no hit above the default cut-off prints `No close match (best: ...)` and exits 0;
-  - `--min-score 0` prints all hits;
+  - `vault search` whose top hit holds no query word and has a similarity under 0.70 prints `No close match (best: ...)` and exits 0;
+  - a query with a matching word prints the hits;
   - the outdated-text hint is printed.
 - [ ] `uv run pytest`, `uv run ruff check .`, `uv run ruff format --check .`, `pre-commit run --all-files`.
 - [ ] `docs/vault-guide.md` (search section) and `prd/01-profile-vault.md` describe the repo name, the word boost, fuzzy words, the default cut-off and the outdated-text hint. The guide PDF builds.
@@ -121,12 +124,12 @@ on bitbyte's real store.
   | `matirx` | the same |
   | `dotfiles` | the matrix bullet containing "dotfiles" |
   | `portal` | the dsa_portal project or one of its bullets |
-  | `Python backend API job`, `C++ game developer`, `SQL database design role` | the same top project as before V-011 (measured on the scratch copy before the change) |
+  | `Python backend API job`, `C++ game developer`, `SQL database design role` | Text to Scene Generator, Space Invaders and Inventory Management System, as before V-011 (measured in the plan) |
+  | `kubernetes`, `photoshop` | `No close match` |
 
   The results, with scores, go in `research/notes/2026-12-07_v011_live.md`.
 - [ ] Live: `uv run pytest -m live tests/storage/test_search_live.py` (the V-007 acceptance on the fixture profile) still passes.
 
 ## Open questions
 
-None. N, T, the boost size, the cap, the stop-word list and the CLI's default cut-off are measured
-in the plan (D57).
+None. The values were measured in the plan (D57).
