@@ -114,6 +114,7 @@ One place for every source, site, API, tool, project and reference found while r
 | OmniRoute (local, `http://localhost:20128/v1`, OpenAI-compatible) | One endpoint for all chat models; model chosen by name (e.g. `cx/gpt-5.6-luna`) | Core (F-002, D30) | notes/2026-12-04_omniroute_langchain_models |
 | `init_chat_model(model_provider="openai", base_url=...)` -> `ChatOpenAI` (langchain-openai 1.8.6) | How `llm.py` reaches OmniRoute; router-specific fields such as `reasoning_content` are dropped | Core, limit accepted (D30) | notes/2026-12-04_omniroute_langchain_models |
 | `init_embeddings("ollama:...")` -> `OllamaEmbeddings` (langchain-ollama 1.2.0) | Embeddings role in `llm.py` | Core (F-002) | notes/2026-12-04_omniroute_langchain_models |
+| nomic-embed-text v1.5 model card (huggingface.co/nomic-ai/nomic-embed-text-v1.5) | Task prefixes `search_document: ` / `search_query: ` are required; Ollama does not add them | Core (V-007, D51): `llm.py` adds them | notes/2026-12-06_v007_reader_and_search |
 | `get_usage_metadata_callback` (langchain-core 1.9.0) | Token totals per run and component | Core (F-002) | notes/2026-12-04_omniroute_langchain_models |
 | `langchain-openrouter`, `langchain-litellm` | Dedicated router integrations | Not used (not our router) | notes/2026-12-04_omniroute_langchain_models |
 | `langgraph.store.sqlite.SqliteStore` + sqlite-vec (langgraph-checkpoint-sqlite 3.1.3) | Profile, facts, questions; semantic search over confirmed facts | Core (F-004, D34) | notes/2026-12-04_langgraph_sqlite_store |
