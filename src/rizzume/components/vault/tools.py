@@ -65,6 +65,7 @@ ISSUED_TYPES = ("certificate", "transcript")
 HolderMatch = Literal["user", "partial", "other", "unknown"]
 NOT_USERS = "Error: this document is not the user's; nothing is recorded from it. Finish now."
 _INTERESTS = re.compile(r"\binterests?\b|\bhobb(y|ies)\b", re.IGNORECASE)
+_WORD = re.compile(r"[a-z0-9+#]+")
 _NAME_SPLIT = re.compile(r"[\s.,-]+")
 _TITLES = frozenset({"mr", "ms", "mrs", "dr"})
 ENTRY_KINDS: tuple[str, ...] = get_args(EntryKind)
@@ -120,6 +121,8 @@ class VaultRun:
     # New values offered in this run's open questions, text -> question id (V-003): the
     # agent may not also propose them, so review never shows two versions.
     option_texts: dict[str, str] = field(default_factory=dict)
+    # Variant-project pointers already given (D52 part G): a repeat call goes through.
+    variant_pointers: set[tuple[str, frozenset[str]]] = field(default_factory=set)
     # Set when the holder's name shares no word with the user's (V-004): nothing is recorded.
     not_users: bool = False
 
@@ -295,6 +298,15 @@ class VaultRun:
             conflict = self._guard(kind, text, details or {}, evidence, facts, existing_fact_id)
             if conflict is not None:
                 return conflict
+        if kind == "project" and part_of is None and existing_fact_id is None:
+            variant = self._variant_of(text, details or {}, facts)
+            if variant is not None:
+                return (
+                    f'Error: this looks like {variant.id} ("{variant.text[:60]}"), a stored '
+                    f"project whose name this one contains. If it is a copy or port of it, pass "
+                    f"existing_fact_id={variant.id} to add evidence, or call ignore_item. If it "
+                    "is a different project, call propose_entry again unchanged."
+                )
         asked = next((q for t, q in self.option_texts.items() if same_text(t, text)), None)
         if asked is not None:
             return f"Error: already in question {asked}; the user will choose."
@@ -326,6 +338,26 @@ class VaultRun:
         put_fact(self.store, fact, self.user_id)
         self.result.facts_proposed.append(fact.id)
         return fact, False
+
+    def _variant_of(
+        self, text: str, details: dict[str, Any], facts: dict[str, Fact]
+    ) -> Fact | None:
+        """A stored project whose 2+ word name this new entry's name contains, once per run.
+
+        Live V-008: the repo "Dots_and_boxes_CLI" became a second entry next to the CV's
+        "Dots and Boxes" (D52 part G). Code only points, like the similar-bullet rule; the
+        same call again goes through, so a different project can still be stored.
+        """
+        words = _words(str(details.get("name") or text))
+        for fact in facts.values():
+            if fact.kind != "project" or fact.part_of is not None or fact.status == "rejected":
+                continue
+            name = _words(str(fact.details.get("name") or fact.text.split(" project")[0]))
+            key = (fact.id, frozenset(words))
+            if len(name) >= 2 and name < words and key not in self.variant_pointers:
+                self.variant_pointers.add(key)
+                return fact
+        return None
 
     def _add_evidence(
         self,
@@ -607,6 +639,11 @@ class VaultRun:
             if "." not in bare_link(url).split("/")[0]
         ]
         return missing
+
+
+def _words(name: str) -> frozenset[str]:
+    """Lowercase word tokens of a name; underscores and dashes split words."""
+    return frozenset(_WORD.findall(name.casefold().replace("_", " ")))
 
 
 def _name_words(name: str) -> set[str]:

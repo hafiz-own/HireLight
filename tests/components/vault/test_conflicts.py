@@ -13,7 +13,7 @@ from langgraph.store.memory import InMemoryStore
 
 from rizzume.components.vault import conflicts
 from rizzume.components.vault.tools import Bullet, NewValue, SkillItem, VaultRun
-from rizzume.contracts import Fact, Profile, SourceDocument, utc_now
+from rizzume.contracts import Evidence, Fact, Profile, SourceDocument, utc_now
 from rizzume.storage import load_facts, load_questions, put_fact, put_question
 
 PROFILE = Path(__file__).parents[3] / "fixtures" / "contracts" / "profile.json"
@@ -466,6 +466,58 @@ def test_a_question_never_withdraws_a_fact_from_an_earlier_document(
 
     assert "withdrew" not in reply
     assert fact_id in _facts(store)
+
+
+CLI = "Dots_and_boxes_CLI is a project named Dots_and_boxes_CLI."
+NOTE_EVIDENCE = Evidence(source_type="cv", source_ref="resume.tex", quote="Calculator")
+
+
+@pytest.fixture
+def repo_doc() -> SourceDocument:
+    """A repo whose name contains a stored project's name (the live V-008 GitHub miss)."""
+    return SourceDocument(
+        connector="github", name="Dots_and_boxes_CLI", uri="repo", media_type="text/plain", text=CLI
+    )
+
+
+def test_a_variant_repo_entry_gets_a_pointer_to_the_stored_project(
+    run_for: RunFor, repo_doc: SourceDocument, store: InMemoryStore, stored: dict[str, Fact]
+) -> None:
+    run = run_for(repo_doc, "other")
+
+    reply = run.propose_entry("project", CLI, quote=CLI)
+
+    assert reply.startswith("Error: this looks like fact_proj03")
+    assert "existing_fact_id=fact_proj03" in reply and "ignore_item" in reply
+    assert _facts(store).keys() == stored.keys()
+    added = run.propose_entry("project", CLI, quote=CLI, existing_fact_id="fact_proj03")
+    assert added.startswith("fact_proj03")
+
+
+def test_a_different_project_can_be_stored_after_the_pointer(
+    run_for: RunFor, repo_doc: SourceDocument, store: InMemoryStore, stored: dict[str, Fact]
+) -> None:
+    run = run_for(repo_doc, "other")
+    run.propose_entry("project", CLI, quote=CLI)
+
+    again = run.propose_entry("project", CLI, quote=CLI)
+
+    assert not again.startswith("Error")
+    assert len(_facts(store)) == len(stored) + 1
+
+
+def test_a_one_word_project_name_gives_no_pointer(
+    run_for: RunFor, store: InMemoryStore, stored: dict[str, Fact]
+) -> None:
+    """'Calculator' must not catch 'calculator-mcp-server': only names of 2+ words point."""
+    put_fact(
+        store, Fact(id="fact_calc", kind="project", text="Calculator", evidence=[NOTE_EVIDENCE])
+    )
+    text = "calculator-mcp-server is an MCP server for arithmetic."
+    doc = SourceDocument(
+        connector="github", name="calc", uri="repo2", media_type="text/plain", text=text
+    )
+    assert not run_for(doc, "other").propose_entry("project", text, quote=text).startswith("Error")
 
 
 def test_a_restated_bullet_is_refused_with_a_pointer_to_the_stored_one(
