@@ -22,6 +22,8 @@ POLL_SECONDS = 0.1
 # Paths this process holds: `sync` calls `ingest_github`, and both take the lock. Two
 # `flock`s on separate descriptors clash even inside one process.
 _held: set[Path] = set()
+# shortcut: per process, not per thread, so a `file_proposal` in the same process as a run
+# skips the lock; make `_held` thread-local before the Orchestrator files from request threads.
 
 
 class VaultBusy(RuntimeError):

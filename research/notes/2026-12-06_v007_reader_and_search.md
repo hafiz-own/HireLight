@@ -18,9 +18,21 @@ Sources (fetched 6 Dec 2026):
 - https://huggingface.co/nomic-ai/nomic-embed-text-v1.5 (model card), under "Usage": "**Important**: the text prompt _must_ include a _task instruction prefix_, instructing the model which task is being performed." And: "if you are implementing a RAG application, you embed your documents as `search_document: <text here>` and embed your user queries as `search_query: <text here>`." The card names four prefixes: `search_document`, `search_query`, `clustering`, `classification`. Dimension 768 (Matryoshka 512, 256, 128, 64), sequence length 8192.
 - https://ollama.com/library/nomic-embed-text: prefixes are not mentioned, and the examples send raw text. The tag list shows "274MB · 2K context window" for `latest`, `v1.5` and `137m-v1.5-fp16`.
 
-Conclusion: Ollama does not add the prefixes, so the caller adds them. They must be added in `llm.py`, the only place that builds embeddings: documents get `search_document: ` and queries get `search_query: `. The 2K window is far above the longest search text (one fact plus its parent's name and tech).
+Conclusion: Ollama does not add the prefixes, so the caller adds them, in `llm.py` (the only place that builds embeddings). The method alone cannot pick the prefix, because `SqliteStore` embeds queries with `embed_documents` too (section 5). So `NomicEmbeddings` marks documents, and `ProfileReader.search` puts `query_prefix` before the query text itself; text that already carries a prefix is passed on unchanged. The 2K window is far above the longest search text (one fact plus its parent's name and tech).
 
 Not yet verified: how much the prefixes change ranking on bitbyte's data. The live check at the end of V-007 runs with them.
+
+## 5. LangGraph store behaviour verified during V-007 (langgraph 1.2.25, langgraph-checkpoint-sqlite 3.1.3)
+
+Verified by reading the installed source and with scratch runs and tests:
+
+- `SqliteStore.search` embeds the query with `embed_documents` (`base.py` line 1381); `InMemoryStore` uses `embed_query`.
+- **`SqliteStore` reads its index key as `text_fields`; `InMemoryStore` reads `fields`.** `_ensure_index_config` defaults to `["$"]`, the whole value. F-004's `open_store` passed `fields`, so a SQLite store with embeddings would have embedded every item whole, the contact with phone and email included. It never happened, because the vault store had no embeddings until V-007. Fixed: `open_store` passes `text_fields=["search_text"]`, tested by `test_only_search_text_is_ever_embedded`.
+- `get_text_at_path` returns `[]` for a missing field, so items without `search_text` are not embedded.
+- Store filters support `$eq`, `$ne`, `$gt`, `$gte`, `$lt`, `$lte`, but not `$in`, so `kind=[...]` runs one search per kind.
+- Both stores embed before they write: a failing embed raises, and no row is written.
+- A put with `index=False` never deletes an old vector (there is no `DELETE FROM store_vectors`).
+- Both stores keep the given `Embeddings` instance, so `store.embeddings.query_prefix` is readable (`test_query_carries_the_embeddings_query_prefix`, both stores).
 
 ## 4. Rejected or deferred
 

@@ -345,6 +345,8 @@ def test_search_never_returns_unconfirmed_facts(
         ("Java", "JavaScript", False),
         ("fastapi", "FastAPI", True),
         ("", "Python", False),
+        ("Node.js", "JS", False),  # one way: a short item is no proof of a longer name
+        ("C/C++", "C++", False),
     ],
 )
 def test_skills_match(a: str, b: str, match: bool) -> None:
@@ -369,6 +371,12 @@ def test_facts_for_skill_keeps_java_apart(reader: ProfileReader) -> None:
 
     assert ids == ["fact_skill_java"]
     assert [f.id for f in reader.facts_for_skill("Node")] == ["fact_skill_node_js"]
+
+
+@pytest.mark.parametrize("name", ["Node.js", "Express.js"])
+def test_a_short_tech_item_is_no_proof(reader: ProfileReader, name: str) -> None:
+    """Text to Scene's tech says "JS"; that does not prove Node.js or Express.js."""
+    assert "fact_proj01" not in [f.id for f in reader.facts_for_skill(name)]
 
 
 def test_facts_for_skill_hides_unconfirmed(sqlite_store: SqliteStore, profile: Profile) -> None:

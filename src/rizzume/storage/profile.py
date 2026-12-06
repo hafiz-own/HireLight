@@ -413,15 +413,16 @@ def skill_tokens(name: str) -> frozenset[str]:
     return frozenset(token for token in re.split(r"[\s./,-]+", name.lower()) if token)
 
 
-def skills_match(a: str, b: str) -> bool:
-    """Whether two skill names match: one's tokens all occur in the other's (D51 part B).
+def skills_match(asked: str, name: str) -> bool:
+    """Whether `name` matches the skill `asked`: all of `asked`'s tokens occur in `name`.
 
-    "Node" ~ "Node.js" and "C++" ~ "C/C++" match, "Java" and "JavaScript" do not.
+    One way only (D51): "Node" ~ "Node.js" and "C++" ~ "C/C++" match, but "Node.js" does
+    not match a bare "JS", and "Java" never matches "JavaScript".
     shortcut: a single word matches any longer name holding it ("design" ~ "Relational
     Database Design"); add an alias list if that misleads a component.
     """
-    first, second = skill_tokens(a), skill_tokens(b)
-    return bool(first and second) and (first <= second or second <= first)
+    wanted = skill_tokens(asked)
+    return bool(wanted) and wanted <= skill_tokens(name)
 
 
 def _tech_items(fact: Fact, parent: Fact | None) -> list[str]:

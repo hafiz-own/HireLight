@@ -95,7 +95,7 @@ class FactHit(ContractModel):
 
 ### 6. `ProfileReader.facts_for_skill(name)` (`storage/profile.py`)
 
-- **Skill match.** Both names are lowercased and split into tokens on spaces, `.`, `/`, `-` and `,`. They match when one token set holds all of the other's tokens. So "Node" matches "Node.js", "C" and "C++" each match "C/C++", "Spring" matches "Spring Boot", and "Java" does not match "JavaScript".
+- **Skill match.** Both names are lowercased and split into tokens on spaces, `.`, `/`, `-` and `,`. A name matches the asked skill when it holds all of the asked skill's tokens (one way, changed after the first commit, D51). So "Node" matches "Node.js", "C" and "C++" each match "C/C++", "Spring" matches "Spring Boot", "Java" does not match "JavaScript", and "Node.js" does not match a bare "JS".
 - **Result.** In this order, each fact once:
   1. the confirmed skill facts whose text matches;
   2. the facts in their `proven_by` (already cut to confirmed ids);

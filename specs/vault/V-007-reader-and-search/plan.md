@@ -135,3 +135,4 @@ Test setup, `tests/conftest.py`:
 4. **`unsearchable_line(store)`** lives in `api.py` (like `daily_line`) and is shared by `vault show` and `vault review`.
 5. **`_boost(query, fact, parent)`** needs no list of skill names: a skill fact's own text is its name.
 6. **Not run:** the manual reindex and search on bitbyte's real `data/` store, because it holds no facts yet. The live test covers the same path on the real profile fixture.
+7. **Skill match made one-way (bitbyte, after the first commit):** the two-way token-set rule let a short tech item prove a longer skill. `facts_for_skill("Node.js")` and `("Express.js")` returned Text to Scene because its tech says "JS". Now the asked name's tokens must all appear in the item. The approved examples and the acceptance boosts are unchanged. Asking for "C/C++" no longer finds a bare "C++" in a project's tech, but `proven_by` still links Space Invaders.
