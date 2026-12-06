@@ -704,13 +704,59 @@ def _contents_fetched(transport) -> bool:
 def test_connect_github_prints_login_and_source(use_github: Callable) -> None:
     transport, script = use_github()
 
-    result = runner.invoke(build_app(), ["vault", "connect", "github"])
+    result = runner.invoke(build_app(), ["vault", "connect", "github"], input="q\n")
 
     assert result.exit_code == 0, result.output
     assert f"GitHub login: {OWNER}" in result.output
     assert "token from .env" in result.output
+    assert "Cancelled: nothing saved." in result.output
     assert script.calls == 0
     assert not _contents_fetched(transport)
+    assert api.load_ticks(resolve_store(None), "default") is None
+
+
+def test_connect_github_yes_saves_the_starting_ticks_and_reads_nothing(
+    use_github: Callable,
+) -> None:
+    transport, script = use_github(DONE, DONE)
+
+    result = runner.invoke(build_app(), ["vault", "connect", "github", "--yes"])
+
+    assert result.exit_code == 0, result.output
+    assert 'Saved 13 repos. Run "vault ingest github" to read them.' in result.output
+    assert "[x]" not in result.output
+    assert len(api.load_ticks(resolve_store(None), "default")["ticked"]) == 13
+    assert script.calls == 0 and not _contents_fetched(transport)
+
+    ingested = runner.invoke(build_app(), ["vault", "ingest", "github", "--yes"])
+    assert ingested.exit_code == 0, ingested.output
+    assert script.calls == 2  # the 13 saved repos, in two batches
+
+
+def test_connect_github_checklist_flips_and_saves(use_github: Callable) -> None:
+    transport, script = use_github()
+
+    result = runner.invoke(build_app(), ["vault", "connect", "github"], input="3\n\n")
+
+    assert result.exit_code == 0, result.output
+    assert "Saved 12 repos." in result.output
+    saved = api.load_ticks(resolve_store(None), "default")
+    assert f"{OWNER}/carouself" not in saved["ticked"]
+    assert script.calls == 0 and not _contents_fetched(transport)
+
+
+def test_connect_github_with_no_repos_saves_nothing(
+    use_model: Callable, github_replay: Callable, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    [(key, entry)] = json.loads((GITHUB_FIXTURES / "user_repos.json").read_text()).items()
+    connector, _ = github_replay({key: entry | {"body": []}})
+    monkeypatch.setattr(cli, "get_connector", lambda name, settings=None: connector)
+
+    result = runner.invoke(build_app(), ["vault", "connect", "github", "--yes"])
+
+    assert result.exit_code == 0, result.output
+    assert f"No repos found for {OWNER}." in result.output
+    assert api.load_ticks(resolve_store(None), "default") is None
 
 
 def test_checklist_first_time_ticks_and_q_cancels(use_github: Callable) -> None:
@@ -827,7 +873,7 @@ def test_sync_passes_the_source_and_prints_the_github_tip(
     assert result.exit_code == 0, result.output
     assert seen == [source]
     assert "Nothing new." in result.output
-    assert 'skipped: github: not used: run "vault ingest github" once' in result.output
+    assert 'skipped: github: not used: run "vault connect github" once' in result.output
 
 
 def test_sync_refuses_an_unknown_source(vault: SqliteStore) -> None:
@@ -969,3 +1015,74 @@ def test_review_shows_where_a_filed_fact_came_from(vault: SqliteStore, isolated:
     result = _vault("review", input="s\n")
 
     assert "| from tailor" in result.output
+
+
+# --- export and import (V-009, D53) ---
+
+
+@pytest.fixture
+def vault_data(isolated: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """Data in a temporary folder; returns the folder export files go in."""
+    monkeypatch.setenv("RIZZUME_DATA_DIR", str(isolated / "data"))
+    return isolated
+
+
+def test_export_prints_its_summary_and_refuses_an_existing_file(vault_data: Path, profile) -> None:
+    store = resolve_store(None)
+    put_contact(store, profile.contact)
+    for fact in profile.facts[:3]:
+        put_fact(store, fact)
+    target = vault_data / "out" / "backup.json"
+
+    result = runner.invoke(build_app(), ["vault", "export", str(target)])
+
+    assert result.exit_code == 0, result.output
+    assert f"Exported 3 facts (3 confirmed, 0 proposed, 0 rejected) to {target}" in result.output
+    assert "keep it out of git" in result.output
+    assert len(json.loads(target.read_text())["facts"]) == 3
+    again = runner.invoke(build_app(), ["vault", "export", str(target)])
+    assert again.exit_code == 1 and "exists" in again.stderr
+    forced = runner.invoke(build_app(), ["vault", "export", str(target), "--force"])
+    assert forced.exit_code == 0, forced.output
+
+
+def test_export_with_an_empty_vault_is_one_line(vault_data: Path) -> None:
+    result = runner.invoke(build_app(), ["vault", "export", str(vault_data / "b.json")])
+
+    assert result.exit_code == 1
+    assert "Nothing to export" in result.stderr
+
+
+def test_import_prints_its_summary_and_the_review_hint(
+    vault_data: Path, profile_path: Path
+) -> None:
+    result = runner.invoke(build_app(), ["vault", "import", str(profile_path)])
+
+    assert result.exit_code == 0, result.output
+    assert (
+        "Imported from profile.json: 57 proposed, 0 evidence added, 0 questions, "
+        "0 rejected skipped; contact saved; preferences set"
+    ) in result.output
+    assert 'run "vault review"' in result.output
+    assert len(load_facts(resolve_store(None))) == 57
+
+
+def test_import_of_a_bad_file_is_one_line(vault_data: Path) -> None:
+    bad = vault_data / "bad.json"
+    bad.write_text("{}")
+
+    result = runner.invoke(build_app(), ["vault", "import", str(bad)])
+
+    assert result.exit_code == 1
+    assert "not a profile export" in result.stderr
+
+
+def test_ingest_without_keys_is_one_line(vault_data: Path) -> None:
+    note = vault_data / "note.md"
+    note.write_text("I know Rust.")
+
+    result = runner.invoke(build_app(), ["vault", "ingest", str(note)])
+
+    assert result.exit_code == 1
+    assert isinstance(result.exception, SystemExit)
+    assert "missing in .env: LLM_API_KEY, LLM_MODEL" in result.stderr

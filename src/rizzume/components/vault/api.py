@@ -24,6 +24,13 @@ from langgraph.graph.state import CompiledStateGraph
 from langgraph.store.base import BaseStore
 
 from rizzume.components.vault.agent import build_agent, github_task_message, task_message
+from rizzume.components.vault.backup import (
+    BackupError,
+    ExportError,
+    ImportCounts,
+    export_profile,
+    import_profile,
+)
 from rizzume.components.vault.filing import ProposalError, file_proposal
 from rizzume.components.vault.github import (
     TOKENS_PER_REPO,
@@ -83,7 +90,10 @@ logger = logging.getLogger(__name__)
 
 __all__ = [
     "TOKENS_PER_REPO",
+    "BackupError",
+    "ExportError",
     "FactEdit",
+    "ImportCounts",
     "ProfileReader",
     "ProposalError",
     "QuestionError",
@@ -99,9 +109,11 @@ __all__ = [
     "daily_line",
     "dismiss",
     "edit",
+    "export_profile",
     "file_proposal",
     "forget_rule",
     "get_preferences",
+    "import_profile",
     "ingest",
     "ingest_github",
     "last_daily",
@@ -125,7 +137,7 @@ __all__ = [
 SOURCES = "sources"
 DAILY = "daily"
 CAP_REASON = "daily token cap reached; next check"
-GITHUB_TIP = 'not used: run "vault ingest github" once to choose repos'
+GITHUB_TIP = 'not used: run "vault connect github" once to choose repos'
 GONE_REASON = "gone or moved; its facts are unchanged"
 SCANNED_PDF = (
     "scanned PDF with no text layer: export the pages as images and ingest those "

@@ -56,12 +56,12 @@ def file_proposal(
             raise ProposalError(f"part_of {part_of} is not a stored fact that is not rejected")
         details = dict(details or {})
         if kind in ENTRY_KINDS and part_of is None:
-            question = _conflict(store, user_id, kind, text, details, evidence, live)
+            question = conflict_question(store, user_id, kind, text, details, evidence, live)
             if question is not None:
                 return question
         same = same_fact(live.values(), kind, text, part_of)
         if same is not None:
-            return _add_evidence(store, user_id, same, evidence)
+            return add_evidence(store, user_id, same, evidence)
         fact = Fact(
             kind=kind,
             text=text,
@@ -86,7 +86,7 @@ def _check(component: str, kind: str, text: str, user_words: str) -> None:
         raise ProposalError("user_words is empty: a filed fact needs the user's own words")
 
 
-def _add_evidence(store: BaseStore, user_id: str, fact: Fact, evidence: Evidence) -> Fact:
+def add_evidence(store: BaseStore, user_id: str, fact: Fact, evidence: Evidence) -> Fact:
     """The same statement again: one fact, more evidence; status, text and details stay."""
     if evidence in fact.evidence:
         return fact
@@ -95,7 +95,7 @@ def _add_evidence(store: BaseStore, user_id: str, fact: Fact, evidence: Evidence
     return fact
 
 
-def _conflict(
+def conflict_question(
     store: BaseStore,
     user_id: str,
     kind: str,
@@ -103,11 +103,17 @@ def _conflict(
     details: dict[str, str],
     evidence: Evidence,
     live: dict[str, Fact],
+    source: str | None = None,
 ) -> VaultQuestion | None:
     """A question per detail this entry gives differently from the stored one (D47).
 
-    Returns the first question (an earlier repeat counts), or `None` when nothing clashes.
+    `source` names a file the entry came from (an import, D53); by default the entry was
+    told to the component in `evidence.source_ref`. Returns the first question (an earlier
+    repeat counts), or `None` when nothing clashes.
     """
+    said, context = f"{evidence.source_ref} was told", f"Told to {evidence.source_ref}"
+    if source is not None:
+        said, context = f"{source} says", f"In {source}"
     stored = conflicts.same_entry(kind, text, details, live.values())
     if stored is None:
         return None
@@ -116,15 +122,14 @@ def _conflict(
     for name, old, new in conflicts.differing(kind, stored.details, details):
         question = VaultQuestion(
             kind="conflict",
-            question=f'The {name} differ: stored "{old}", {evidence.source_ref} was told "{new}". '
-            "Which is right?",
-            context=f"Told to {evidence.source_ref}: {evidence.quote}",
+            question=f'The {name} differ: stored "{old}", {said} "{new}". Which is right?',
+            context=f"{context}: {evidence.quote}",
             related_fact_ids=[stored.id],
             field=name,
             options=[
                 conflicts.keep_option(stored),
                 QuestionOption(
-                    label=f"{text} (from {evidence.source_ref})",
+                    label=f"{text} (from {source or evidence.source_ref})",
                     fact_id=stored.id,
                     text=text,
                     details={**stored.details, name: new},

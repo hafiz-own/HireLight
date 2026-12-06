@@ -1,6 +1,7 @@
 """`rizzume vault ...`: ingest files and GitHub repos, review proposals, rules, prefs, contact."""
 
 import sys
+from pathlib import Path
 from typing import Annotated
 
 import typer
@@ -10,10 +11,14 @@ from pydantic import ValidationError
 from rizzume.components.vault import memory, questions, review
 from rizzume.components.vault.api import (
     TOKENS_PER_REPO,
+    BackupError,
+    ExportError,
     VaultBusy,
     daily,
     daily_failed,
     daily_line,
+    export_profile,
+    import_profile,
     ingest,
     ingest_github,
     last_daily,
@@ -212,10 +217,15 @@ def _ingest_github(yes: bool, repos: str | None, force: bool) -> None:
     _finish(report)
 
 
+def _listings(connector: GitHubConnector) -> list:
+    """The user's repos by name; names and flags only, no repo content."""
+    return sorted(connector.list_repos(), key=lambda repo: repo.name.casefold())
+
+
 def _checklist(connector: GitHubConnector, store: BaseStore, force: bool) -> list[str] | None:
     """Show the repos, let the user flip ticks; save and return them, or `None` on `q`."""
     login = connector.login()
-    listings = sorted(connector.list_repos(), key=lambda repo: repo.name.casefold())
+    listings = _listings(connector)
     ticked = starting_ticks(listings, load_ticks(store, "default"))
     while True:
         typer.echo("\n".join(checklist_lines(listings, ticked)))
@@ -247,16 +257,81 @@ def _checklist(connector: GitHubConnector, store: BaseStore, force: bool) -> lis
 @app.command("connect")
 def connect_command(
     source: Annotated[str, typer.Argument(help="What to connect: github.")],
+    yes: Annotated[bool, typer.Option(help="Save the starting ticks without a checklist.")] = False,
 ) -> None:
-    """Check access to a source: shows the login and where the token comes from."""
+    """Connect a source: check the GitHub login, then choose and save the repos to read.
+
+    Reads no repo and calls no model; "vault ingest github" reads the saved repos.
+    """
     if source != "github":
         raise _fail("Only github can be connected.")
     try:
         connector = get_connector("github")
         login = connector.login()
+        typer.echo(f"GitHub login: {login}\ntoken: {TOKEN_SOURCE_LINES[connector.token_source]}")
+        store = resolve_store(None)
+        listings = _listings(connector)
+        if not listings:
+            typer.echo(f"No repos found for {login}.")
+            return
+        if yes:
+            ticked = sorted(starting_ticks(listings, load_ticks(store, "default")))
+            save_ticks(store, "default", login, ticked, {repo.full_name for repo in listings})
+        else:
+            ticked = _checklist(connector, store, force=False)
     except (ConnectorError, ConfigError) as error:
         raise _fail(error) from error
-    typer.echo(f"GitHub login: {login}\ntoken: {TOKEN_SOURCE_LINES[connector.token_source]}")
+    if ticked is None:
+        typer.echo("Cancelled: nothing saved.")
+        return
+    typer.echo(f'Saved {len(ticked)} repos. Run "vault ingest github" to read them.')
+
+
+@app.command("export")
+def export_command(
+    file: Annotated[Path, typer.Argument(help="The JSON file to write.")],
+    confirmed_only: Annotated[
+        bool, typer.Option(help="Only confirmed facts: what other components see.")
+    ] = False,
+    force: Annotated[bool, typer.Option(help="Overwrite the file if it exists.")] = False,
+) -> None:
+    """Write the vault to a Profile JSON file: contact, preferences and every fact."""
+    if file.exists() and not force:
+        raise _fail(f"{file} exists; pass --force to overwrite it.")
+    try:
+        profile = export_profile(resolve_store(None), confirmed_only=confirmed_only)
+        file.parent.mkdir(parents=True, exist_ok=True)
+        file.write_text(profile.model_dump_json(indent=2), encoding="utf-8")
+    except ExportError as error:
+        raise _fail(error) from error
+    except OSError as error:
+        raise _fail(f"{file}: cannot write ({error.strerror})") from error
+    count = {
+        s: sum(f.status == s for f in profile.facts) for s in ("confirmed", "proposed", "rejected")
+    }
+    typer.echo(
+        f"Exported {len(profile.facts)} facts ({count['confirmed']} confirmed, "
+        f"{count['proposed']} proposed, {count['rejected']} rejected) to {file}\n"
+        "This file holds your personal data; keep it out of git."
+    )
+
+
+@app.command("import")
+def import_command(
+    file: Annotated[Path, typer.Argument(help="A Profile JSON file, e.g. from vault export.")],
+) -> None:
+    """Load a Profile JSON file as proposals to review; nothing is confirmed or overwritten."""
+    try:
+        counts = import_profile(file)
+    except (BackupError, VaultBusy) as error:
+        raise _fail(error) from error
+    typer.echo(
+        f"Imported from {file.name}: {counts.proposed} proposed, {counts.evidence_added} "
+        f"evidence added, {counts.questions} questions, {counts.rejected_skipped} rejected "
+        f"skipped; contact {counts.contact}; preferences {counts.preferences}"
+    )
+    if counts.proposed:
+        typer.echo('Next: run "vault review".')
 
 
 def _fact_lines(facts: list[Fact]) -> list[str]:
