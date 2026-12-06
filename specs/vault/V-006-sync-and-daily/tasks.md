@@ -11,4 +11,4 @@
 - [x] 9. CLI: `vault sync`, `vault daily [--last]`, the summary line in `show` and `review`, busy handling; manifest; CLI tests.
 - [x] 10. Verify: `uv run pytest`, `ruff check`, `ruff format --check`, `pre-commit`.
 - [x] 11. Live check (`test_sync_live.py`: passed, note written), live note, spec status, PRD and D50 outcome; commit.
-- [ ] 12. Handoff: `research/SESSION.md`.
+- [x] 12. Handoff: `research/SESSION.md`.
