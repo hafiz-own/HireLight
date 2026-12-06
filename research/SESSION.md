@@ -11,8 +11,8 @@ Overwritten at every session break. It holds the state and the prompt for the ne
   PR #1. The Profile vault component is done (V-008, D52; V-009, D53).
 - **V-010-listing-skip: done and pushed** on `feat/vault-v010-listing-skip` (D55), not merged.
   An unchanged run over 29 repos sends 31 GitHub requests instead of 178.
-- **V-011-search-words: done and committed** on `feat/vault-v011-search` (branched from V-010), not
-  pushed (`13405cf` to `b3aa5cb` and the handoff commit). D57, D58; notes
+- **V-011-search-words: done and pushed** on `feat/vault-v011-search` (branched from V-010), not
+  merged (`13405cf` to `b3aa5cb` and the handoff commit). D57, D58; notes
   `research/notes/2026-12-07_v011_search_misses.md` (measurements) and `..._v011_live.md`.
   - **Why:** in bitbyte's testing store (162 confirmed, embedded facts), `vault search` missed
     `matrix`, `dotfiles` and `portal`, and always printed 5 unrelated hits.
@@ -73,7 +73,7 @@ Overwritten at every session break. It holds the state and the prompt for the ne
 We are building HireLight (PUCIT Agentic AI Lab). The working repo is
 /data/Study/Current/AI_TAship/LABS/Lab10/hirelight (~/HireLight is only my testing copy). The Profile vault
 component is done; V-010 (skip unchanged GitHub repos, pushed) and V-011 (search finds repos
-by name and exact words, committed on feat/vault-v011-search, on top of V-010) are not merged. Read, in order: CLAUDE.md,
+by name and exact words, pushed on feat/vault-v011-search, on top of V-010) are not merged. Read, in order: CLAUDE.md,
 research/SESSION.md, PRD.md, prd/02-resume-tailor.md, and the vault contracts it touches
 (prd/01-profile-vault.md sections 3 and 4: reader(), file_proposal). Run `git status` and
 `uv run pytest` first.
