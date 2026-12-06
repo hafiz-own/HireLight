@@ -8,4 +8,4 @@
 - [x] 6. Docs: guide search section, PRD line; the guide PDF builds.
 - [x] 7. Verify: `uv run pytest`, `ruff check`, `ruff format --check`, `pre-commit run --all-files`.
 - [x] 8. Live: reindex and the 9 searches on a scratch copy of `~/HireLight/data`; `test_search_live.py`; `research/notes/2026-12-07_v011_live.md`.
-- [ ] 9. Commit, then the handoff.
+- [x] 9. Commit, then the handoff.
