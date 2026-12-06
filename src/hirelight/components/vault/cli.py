@@ -421,16 +421,28 @@ def search_command(
     min_score: Annotated[float | None, typer.Option(help="Drop hits scoring below this.")] = None,
     rerank: Annotated[bool, typer.Option(help="Let the cheap model reorder the hits.")] = False,
 ) -> None:
-    """Search confirmed facts by meaning, exactly as other components see them."""
-    profile = reader(store=resolve_store(None))
+    """Search confirmed facts by meaning and by words, exactly as other components see them.
+
+    A repo name, an exact word or a typo of one counts; when the best hit holds none of the
+    words and is not close in meaning, it says "No close match" (V-011).
+    """
+    store = resolve_store(None)
+    profile = reader(store=store)
     try:
         hits = profile.search(query, limit, kind=kind or None, min_score=min_score, rerank=rerank)
     except SearchUnavailableError as error:
         raise _fail(f"{error}\n{SEARCH_FIX}") from None
     except ValueError as error:
         raise _fail(error) from None
+    if (line := unsearchable_line(store)) is not None:
+        typer.echo(line)
     if not hits:
         typer.echo("No confirmed facts match.")
+        return
+    if profile.no_close_match(query, hits):
+        best = hits[0]
+        typer.echo(f"No close match (best: {best.score:.3f} {best.fact.id} {best.fact.text})")
+        return
     for rank, hit in enumerate(hits, start=1):
         fact = hit.fact
         parent = profile.fact(fact.part_of) if fact.part_of else None

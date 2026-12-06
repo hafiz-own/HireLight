@@ -53,7 +53,23 @@ No LangChain API changes.
 - The word matching:
 
   ```python
-  STOP_WORDS = frozenset({"the", "and", "for", "with", "job", "role", "roles", "work", "developer", "engineer", "experience", "project", "projects"})
+  STOP_WORDS = frozenset(
+      {
+          "the",
+          "and",
+          "for",
+          "with",
+          "job",
+          "role",
+          "roles",
+          "work",
+          "developer",
+          "engineer",
+          "experience",
+          "project",
+          "projects",
+      }
+  )
 
 
   def query_words(query: str) -> list[str]:

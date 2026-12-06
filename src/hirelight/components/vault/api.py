@@ -589,7 +589,7 @@ def unsearchable_line(store: BaseStore, user_id: str = "default") -> str | None:
         return None
     verb = "is" if count == 1 else "are"
     return (
-        f"{_plural(count, 'fact')} {verb} not searchable yet: start Ollama, "
+        f"{_plural(count, 'fact')} {verb} not searchable yet (or out of date): start Ollama, "
         'then run "vault reindex"'
     )
 

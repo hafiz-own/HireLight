@@ -11,7 +11,7 @@ from langchain_core.embeddings import Embeddings
 from langgraph.store.memory import InMemoryStore
 from langgraph.store.sqlite import SqliteStore
 
-from hirelight.contracts import Evidence, Fact, Profile
+from hirelight.contracts import Evidence, Fact, FactHit, Profile
 from hirelight.storage import (
     ProfileReader,
     ReindexCounts,
@@ -24,7 +24,17 @@ from hirelight.storage import (
     reindex_facts,
     save_profile,
 )
-from hirelight.storage.profile import FACTS, _boost, search_text, skills_match
+from hirelight.storage.profile import (
+    FACTS,
+    MAX_WORD_BOOST,
+    WORD_BOOST,
+    _boost,
+    query_words,
+    search_text,
+    skills_match,
+    text_words,
+    word_matches,
+)
 from hirelight.testing import FakeChatModel, tool_call
 
 EVIDENCE = [Evidence(source_type="user", source_ref="test", quote="said so")]
@@ -95,13 +105,16 @@ def test_bullet_search_text_holds_parent_and_tech(reader: ProfileReader, raw: Ca
 
     assert value["search_text"].startswith("Built backend APIs")
     assert " | Text to Scene Generator project" in value["search_text"]
-    assert value["search_text"].endswith("tech: Python, LangChain, FastAPI, MySql, Gemini, JS")
+    assert value["search_text"].endswith(
+        "tech: Python, LangChain, FastAPI, MySql, Gemini, JS | repo: story scene"
+    )
     assert value["embedded"] is True
 
 
 def test_entry_search_text_has_its_own_tech(reader: ProfileReader, raw: Callable) -> None:
     assert raw("fact_proj02")["search_text"] == (
         "Space Invaders project built with C++, Raylib, OOP | tech: C++, Raylib, OOP"
+        " | repo: space invaders"
     )
 
 
@@ -240,11 +253,13 @@ def test_scores_sorted_ties_by_id_and_limit(reader: ProfileReader) -> None:
     assert [(-h.score, h.fact.id) for h in hits] == sorted((-h.score, h.fact.id) for h in hits)
 
 
-def test_min_score_drops_weak_hits(reader: ProfileReader) -> None:
+def test_min_score_filters_after_all_boosts(reader: ProfileReader) -> None:
+    every = reader.search("C++ game developer", limit=50)
+
     hits = reader.search("C++ game developer", limit=50, min_score=0.9)
 
-    assert hits and all(h.score >= 0.9 for h in hits)
-    assert {family(h.fact) for h in hits} == {"fact_proj02"}
+    assert hits == [h for h in every if h.score >= 0.9]
+    assert len(hits) < len(every) and family(hits[0].fact) == "fact_proj02"
 
 
 @pytest.mark.parametrize(
@@ -430,3 +445,143 @@ def test_reindex_counts_failures(tmp_path: Path, profile: Profile) -> None:
     save_profile(store, profile)
 
     assert reindex_facts(store) == ReindexCounts(0, 0, len(profile.facts))
+
+
+# --- Repo names, words and typos (V-011, D57) ---
+
+
+class SameEmbeddings(Embeddings):
+    """Every text gets the same vector, so only the boosts can rank (similarity 1.0)."""
+
+    def embed_documents(self, texts: list[str]) -> list[list[float]]:
+        return [[1.0, 0.0] for _ in texts]
+
+    def embed_query(self, text: str) -> list[float]:
+        return [1.0, 0.0]
+
+
+def _same_reader(*facts: Fact) -> ProfileReader:
+    store = InMemoryStore(index={"embed": SameEmbeddings(), "dims": 2, "fields": ["search_text"]})
+    for one in facts:
+        put_fact(store, one)
+    return ProfileReader(store)
+
+
+MATRIX = fact(
+    "p_matrix",
+    "A reproducible Hyprland desktop for Arch Linux.",
+    details={"link": "https://github.com/hafiz-own/matrix"},
+)
+MATRIX_BULLET = fact(
+    "p_matrix_b1", "One command installs packages and dotfiles.", part_of="p_matrix"
+)
+PORTAL = fact(
+    "p_portal", "A grades site for students.", details={"link": "https://github.com/x/dsa_portal"}
+)
+TEACHING = fact("p_teach", "Taught programming fundamentals to matric students.")
+
+
+def test_search_text_adds_the_github_repo_name_and_bullets_inherit_it() -> None:
+    bullet = fact("p_portal_b1", "Shows grades.", part_of="p_portal")
+
+    assert search_text(PORTAL, None).endswith(" | repo: dsa portal")
+    assert search_text(bullet, PORTAL).endswith(" | repo: dsa portal")
+    git = fact("g", "Tool", details={"link": "https://github.com/x/my-tool.git"})
+    assert search_text(git, None) == "Tool | repo: my tool"
+
+
+@pytest.mark.parametrize(
+    "link", ["https://hafiz.dev/matrix", "https://github.com/hafiz-own", "", None]
+)
+def test_search_text_ignores_non_github_and_missing_links(link: str | None) -> None:
+    details = {"link": link} if link is not None else {}
+
+    assert search_text(fact("f", "A site", details=details), None) == "A site"
+
+
+def test_query_words_drop_short_and_stop_words() -> None:
+    assert query_words("The C++ game developer job in AI") == ["c++", "game"]
+    assert query_words("a job") == []
+
+
+def test_text_words_keep_cpp_and_csharp_whole() -> None:
+    assert text_words("Built in C++ and C#, Node.js") == {
+        "built",
+        "in",
+        "c++",
+        "and",
+        "c#",
+        "node",
+        "js",
+    }
+
+
+def test_word_matches_exact_and_typo_only_when_absent_everywhere() -> None:
+    matrix, teaching = text_words("repo: matrix"), text_words("matric students")
+    vocabulary = matrix | teaching
+
+    assert word_matches(["matrix"], matrix, vocabulary) == 1
+    assert word_matches(["matrix"], teaching, vocabulary) == 0  # matrix exists: no drift
+    assert word_matches(["matirx"], matrix, vocabulary) == 1  # a swap is one edit
+    assert word_matches(["reakt"], text_words("react"), text_words("react")) == 0  # 5 letters
+    assert word_matches(["native"], text_words("active"), text_words("active")) == 0  # 2 edits
+
+
+def test_exact_word_ranks_its_fact_first() -> None:
+    reader = _same_reader(MATRIX, MATRIX_BULLET, TEACHING)
+
+    hits = reader.search("dotfiles")
+
+    assert hits[0].fact.id == "p_matrix_b1"
+    assert hits[0].score == pytest.approx(1.0 + WORD_BOOST)
+
+
+def test_repo_name_query_ranks_that_repo_first() -> None:
+    reader = _same_reader(MATRIX, MATRIX_BULLET, TEACHING, PORTAL)
+
+    assert {h.fact.id for h in reader.search("matrix")[:2]} == {"p_matrix", "p_matrix_b1"}
+    assert reader.search("portal")[0].fact.id == "p_portal"
+    assert reader.search("matirx")[0].fact.id in {"p_matrix", "p_matrix_b1"}
+
+
+def test_word_boost_is_capped() -> None:
+    many = fact("p_many", "alpha beta gamma delta")
+    reader = _same_reader(many)
+
+    [hit] = reader.search("alpha beta gamma delta")
+
+    assert hit.score == pytest.approx(1.0 + MAX_WORD_BOOST)
+
+
+@pytest.mark.parametrize(
+    ("query", "similarity", "close"),
+    [
+        ("kubernetes", 0.55, False),  # no word, low similarity: nothing on the subject
+        ("kubernetes", 0.75, True),  # no word, but close in meaning
+        ("dotfiles", 0.40, True),  # a word matches, however low the similarity
+    ],
+)
+def test_no_close_match_needs_no_word_and_low_similarity(
+    query: str, similarity: float, close: bool
+) -> None:
+    reader = _same_reader(MATRIX, MATRIX_BULLET)
+    top = reader.search(query)[0]
+    boosts = top.score - 1.0  # the same vector everywhere gives similarity 1.0
+
+    hit = FactHit(fact=top.fact, score=similarity + boosts)
+
+    assert reader.no_close_match(query, [hit]) is not close
+    assert reader.no_close_match(query, []) is True
+
+
+def test_count_unsearchable_counts_outdated_search_text_and_reindex_clears_it(
+    sqlite_store: SqliteStore,
+) -> None:
+    put_fact(sqlite_store, PORTAL)
+    item = sqlite_store.get(("default", FACTS), "p_portal")
+    old = {**item.value, "search_text": "A grades site for students."}  # before V-011
+    sqlite_store.put(("default", FACTS), "p_portal", old, index=False)
+
+    assert count_unsearchable(sqlite_store) == 1
+    assert reindex_facts(sqlite_store).embedded == 1
+    assert count_unsearchable(sqlite_store) == 0
