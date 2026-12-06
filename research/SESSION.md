@@ -19,9 +19,9 @@ Overwritten at every session break. It holds the state and the prompt for the ne
   | CV extraction, bitbyte | recall 1.00, precision 1.00, 9 runs |
   | CV extraction, second CV (Abdullah, PDF) | recall 1.00, precision 1.00, 3 runs |
   | Conflict detection | 0.92 found over all runs (worst run 0.75), no overwrite |
-  | GitHub summaries | judge 4.63 |
+  | GitHub summaries | judge 4.51 (final code, every gate) |
   | Question quality | PASS |
-  | Tokens | vault 1,098,158 / 1,140,000; files 196,229 / 235,000; github 281,035 / 350,000 |
+  | Tokens | vault 1,098,158 / 1,140,000; files 196,229 / 235,000; github 284,718 / 350,000 |
 
 - **What V-008 built:**
   - **Harness, for every component:** `EvalSpec.repetitions` (through `evaluate(num_repetitions=)`), a worst-run column, `preflight`, per-case outputs in `data/evals/<component>/<ts>/<example>-<run>.json`, `Threshold.cases`, and `eval --all` with a `summary=` hook.
@@ -37,10 +37,19 @@ Overwritten at every session break. It holds the state and the prompt for the ne
     - a question withdraws the same value its run just proposed (`storage.delete_fact`);
     - `case_passes` covers the CV-only cases;
     - conflicts are judged over all runs;
-    - budgets: `.pdf` 78K, CV dataset 380K per run.
-  - **Offline:** `uv run pytest` 867 passed (12 deselected, live). `ruff check`, `ruff format --check` and `pre-commit` pass.
+    - budgets: `.pdf` 78K, CV dataset 380K per run;
+    - evals use a locked in-memory `SqliteStore` (`eval_store()`), after a parallel tool-call race crashed a GitHub run (part F);
+    - a variant repo's entry is pointed at the stored project it copies (part G).
+- **Guide:** `docs/vault-guide.md` explains how the vault works, every phase of an ingest and every command. Build the PDF with `pandoc docs/vault-guide.md -o docs/vault-guide.pdf --pdf-engine=xelatex --syntax-highlighting=tango` (46 pages).
+  - **Offline:** `uv run pytest` 871 passed (12 deselected, live). `ruff check`, `ruff format --check` and `pre-commit` pass.
 - **Carried over:**
-  - GitHub was judged once, before the parts B to E fixes.
+  - Found while writing the guide (section 14 of `docs/vault-guide.md`):
+    - `vault export` (PV-11) does not exist;
+    - `vault connect github` does not choose repos;
+    - a missing `.env` gives a traceback instead of a one-line error;
+    - a reworded repeat of a stored entry with matching details becomes a second entry unless the agent passes `existing_fact_id`;
+    - `RIZZUME_CONFIG` in `.env` has no effect;
+    - the fixture profile's skills use `details.group`, while the agent writes `category`.
   - The embedding pass made 0 pairs in 45 case-runs, so the 0.82 cut-off rests on two real paraphrases.
   - The planted note still sometimes misses 1 of its 4 conflicts.
   - Restated note bullets still come in as new bullets.
