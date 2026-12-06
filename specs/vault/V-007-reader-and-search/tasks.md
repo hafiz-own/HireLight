@@ -17,4 +17,4 @@
 - [x] 15. `doctor` search-index check; doctor tests.
 - [x] 16. Verify: `uv run pytest`, `ruff check`, `ruff format --check`, `pre-commit`.
 - [x] 17. Live check (`tests/storage/test_search_live.py`), live note, spec status, PRD and D51 outcome; commit.
-- [ ] 18. Handoff: `research/SESSION.md`.
+- [x] 18. Handoff: `research/SESSION.md`.
