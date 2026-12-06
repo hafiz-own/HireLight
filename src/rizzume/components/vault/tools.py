@@ -63,6 +63,7 @@ FACT_KINDS: tuple[str, ...] = get_args(FactKind)
 ISSUED_TYPES = ("certificate", "transcript")
 HolderMatch = Literal["user", "partial", "other", "unknown"]
 NOT_USERS = "Error: this document is not the user's; nothing is recorded from it. Finish now."
+_INTERESTS = re.compile(r"\binterests?\b|\bhobb(y|ies)\b", re.IGNORECASE)
 _NAME_SPLIT = re.compile(r"[\s.,-]+")
 _TITLES = frozenset({"mr", "ms", "mrs", "dr"})
 ENTRY_KINDS: tuple[str, ...] = get_args(EntryKind)
@@ -243,6 +244,12 @@ class VaultRun:
         if self._evidence(quote) is None:
             return "Error: quote not found in the document; copy the exact line."
         line = normalise(quote).casefold()
+        # The model made skills of the interests line in 6 of 12 live runs (D52).
+        if _INTERESTS.search(f"{category} {line}"):
+            return (
+                "Error: an interests or hobbies line is not a skills line. Propose it as one "
+                "`other` fact with propose_fact."
+            )
         lines = []
         for item in items:
             if normalise(item.text).casefold() not in line:

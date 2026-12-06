@@ -90,7 +90,7 @@ def test_a_missed_conflict_fails_and_a_wrong_field_does_not_count() -> None:
 
     result = conflicts_found(outputs, PLANTED)
 
-    assert result["score"] == 0 and "fact_proj02" in result["comment"]
+    assert result["score"] == 0.75 and "fact_proj02" in result["comment"]
 
 
 def test_an_agent_question_counts_for_a_guard_conflict() -> None:
@@ -106,13 +106,13 @@ def test_a_question_on_the_entry_does_not_count_for_its_bullet() -> None:
 
     result = conflicts_found(outputs, PLANTED)
 
-    assert result["score"] == 0 and "fact_exp01b1" in result["comment"]
+    assert result["score"] == 0.75 and "fact_exp01b1" in result["comment"]
 
 
 def test_questions_on_the_first_document_do_not_count() -> None:
     first = {**_question("fact_proj02", None), "source_document_id": "doc_cv"}
 
-    assert conflicts_found(_outputs(*FOUR[:3], first), PLANTED)["score"] == 0
+    assert conflicts_found(_outputs(*FOUR[:3], first), PLANTED)["score"] == 0.75
 
 
 def test_two_extra_questions_are_unneeded() -> None:
@@ -260,3 +260,16 @@ def test_preflight_refuses_a_case_without_a_known_gold_list(
 def test_spec_repeats_and_preflights() -> None:
     assert spec.SPEC.repetitions == 3
     assert spec.SPEC.preflight is spec._preflight
+
+
+def test_planted_case_is_judged_by_the_conflict_gates_not_case_passes() -> None:
+    """The note adds facts the gold list lacks; precision there is not CV extraction (D52)."""
+    outputs = _cv_outputs([])
+    assert case_passes(outputs, PLANTED)["score"] == 1
+    assert case_passes(outputs, {})["score"] == 0
+
+
+def test_conflicts_are_judged_over_the_planted_case_runs() -> None:
+    gate = next(t for t in spec.SPEC.thresholds if t.metric == "conflicts_found")
+    assert (gate.op, gate.value, gate.hard, gate.cases) == (">=", 0.9, False, (spec.PLANTED_CASE,))
+    assert spec.PLANTED_CASE in (spec.HERE / "dataset.jsonl").read_text()

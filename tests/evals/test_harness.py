@@ -355,3 +355,17 @@ def test_cases_carry_the_case_name(
     report = run_eval(toy_spec(answers=("4", "6", "7"), dataset=dataset))
     assert [(c.example, c.case) for c in report.cases] == [(1, "a"), (2, "")]
     assert report.cases[0].scores["exact_match"] == 1.0
+
+
+def test_threshold_can_judge_only_named_cases(
+    toy_spec: Callable[..., EvalSpec], pinned: Path, tmp_path: Path
+) -> None:
+    dataset = tmp_path / "cases.jsonl"
+    dataset.write_text(
+        '{"inputs": {"question": "2+2"}, "outputs": {"answer": "4"}, "metadata": {"case": "a"}}\n'
+        '{"inputs": {"question": "3+3"}, "outputs": {"answer": "0"}, "metadata": {"case": "b"}}\n'
+    )
+    only_a = Threshold(metric="exact_match", op=">=", value=1.0, cases=("a",))
+    report = run_eval(toy_spec(answers=("4", "6", "7"), dataset=dataset, thresholds=[only_a]))
+    assert _metric(report, "exact_match").score == 1.0
+    assert report.passed

@@ -42,6 +42,9 @@ class Threshold(BaseModel):
     op: Literal[">=", "<=", "=="]
     value: float
     hard: bool = False
+    cases: tuple[str, ...] | None = Field(
+        default=None, description="Judge only examples whose `metadata.case` is listed"
+    )
 
     def passes(self, score: float) -> bool:
         """Whether `score` (a mean, or a failure count when hard) meets the threshold."""
@@ -252,6 +255,8 @@ def _judge(
 ) -> tuple[MetricResult, list[ExampleFailure]]:
     """Score one threshold metric; a missing or zero score is a failure on that run."""
     metric = threshold.metric
+    if threshold.cases is not None:
+        cases = [c for c in cases if c.case in threshold.cases]
     if not any(metric in c.scores for c in cases):
         failure = ExampleFailure(example=0, metric=metric, comment="no scores")
         return MetricResult(metric=metric, score=None, threshold=threshold, passed=False), [failure]

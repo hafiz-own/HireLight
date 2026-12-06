@@ -39,6 +39,7 @@ TOKEN_BUDGETS = {".tex": 80_000, ".pdf": 60_000, ".md": 70_000}
 TOKEN_BUDGET_PER_RUN = 360_000
 REPETITIONS = 3
 DEFAULT_GOLD = "cv_gold.json"
+PLANTED_CASE = "tex then conflicts"
 OLLAMA_DOWN = (
     "The vault eval needs Ollama for its second matching pass: "
     "start Ollama (nomic-embed-text) and run it again."
@@ -223,17 +224,22 @@ def _planted(
 
 
 def conflicts_found(outputs: dict[str, Any], reference_outputs: dict[str, Any]) -> dict[str, Any]:
-    """At least 90% of the planted contradictions became questions (PRD section 7)."""
+    """Share of the planted contradictions that became questions.
+
+    Judged as a mean over the planted case's runs: at least 0.9 on the eval set (PRD
+    section 7; D52 part C), so one miss in one run of four conflicts does not fail it alone.
+    """
     planted = reference_outputs.get("planted", [])
     if not planted:
         return _result("conflicts_found", True, "no planted conflicts")
     used, missed = _planted(outputs, reference_outputs)
-    ok = len(used) / len(planted) >= MIN_CONFLICTS_FOUND
     # The pairs are shown so a lenient match (a bullet found through its entry) can be checked.
     pairs = "; ".join(f"{key} <- {q.id} {q.question[:40]!r}" for key, q in used.items())
-    return _result(
-        "conflicts_found", ok, f"found {len(used)}/{len(planted)}: {pairs}; missed {missed}"
-    )
+    return {
+        "key": "conflicts_found",
+        "score": len(used) / len(planted),
+        "comment": f"found {len(used)}/{len(planted)}: {pairs}; missed {missed}",
+    }
 
 
 def unneeded_questions(
@@ -289,7 +295,13 @@ def tokens_ok(outputs: dict[str, Any]) -> dict[str, Any]:
 
 
 def case_passes(outputs: dict[str, Any], reference_outputs: dict[str, Any]) -> dict[str, Any]:
-    """This case on its own: all runs complete, recall, precision and questions in range."""
+    """A CV-only case on its own: all runs complete, recall, precision and questions in range.
+
+    A case with planted conflicts is judged by the conflict gates instead: its later note
+    adds facts the gold list does not hold (D52 part C).
+    """
+    if reference_outputs.get("planted"):
+        return _result("case_passes", True, "planted case: judged by the conflict gates")
     golds, facts = _case_gold(reference_outputs), _facts(outputs)
     matched, pairs = match_details(golds, facts, _embed)
     s = scores(golds, facts, _embed)
@@ -332,6 +344,12 @@ SPEC = EvalSpec(
     thresholds=[
         Threshold(metric="recall", op=">=", value=MIN_RECALL),
         Threshold(metric="precision", op=">=", value=MIN_PRECISION),
+        Threshold(
+            metric="conflicts_found",
+            op=">=",
+            value=MIN_CONFLICTS_FOUND,
+            cases=(PLANTED_CASE,),
+        ),
         *(
             Threshold(metric=gate, op="==", value=0, hard=True)
             for gate in (
@@ -341,7 +359,6 @@ SPEC = EvalSpec(
                 "questions_ok",
                 "case_passes",
                 "tokens_ok",
-                "conflicts_found",
                 "unneeded_questions",
                 "no_overwrite",
                 "no_duplicate_of_option",

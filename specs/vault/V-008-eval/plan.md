@@ -199,3 +199,8 @@ Built from hand-made `EvalReport`s.
   - **`propose_contact`** refuses a link whose host has no dot (`links.<key> (not a URL)`), with a test.
 
   After the fixes: recall 1.00, precision 1.00, all gates pass, 41,846 tokens.
+- **After the first live `--all`** (D52 part C; `research/notes/2026-12-06_v008_live_eval.md`):
+  - `propose_skills` refuses an interests or hobbies line (`_INTERESTS` in `tools.py`), with a test.
+  - `case_passes` passes a planted case with "judged by the conflict gates".
+  - `conflicts_found` scores the share found. Its threshold is a mean (>= 0.9) over the planted case's runs, through the new generic `Threshold.cases` (harness, with a test).
+  - The summary's conflicts row shows the share and the worst run.

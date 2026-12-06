@@ -73,6 +73,16 @@ def _judge_row(github: EvalReport | None) -> Row:
     return "GitHub summaries", "judge >= 4/5", judge.passed, f"judge {judge.score:.2f}"
 
 
+def _conflicts_detail(vault: EvalReport | None) -> str:
+    found = (
+        next((m for m in vault.metrics if m.metric == "conflicts_found"), None) if vault else None
+    )
+    if found is None or found.score is None:
+        return "did not run"
+    worst = f" (worst run {found.worst:.2f})" if found.worst is not None else ""
+    return f"found {found.score:.2f}{worst}; no_overwrite"
+
+
 def section7(reports: dict[str, EvalReport | None]) -> tuple[str, bool]:
     """The section 7 table and whether every row passed."""
     vault, files, github = reports.get("default"), reports.get("files"), reports.get("github")
@@ -87,9 +97,9 @@ def section7(reports: dict[str, EvalReport | None]) -> tuple[str, bool]:
         _cv_row("CV extraction, second CV", vault, SECOND_CASES),
         (
             "Conflict detection",
-            ">= 0.9 found, no overwrite",
+            ">= 0.9 found over all runs, no overwrite",
             _gates_pass(vault, "conflicts_found", "no_overwrite"),
-            "conflicts_found, no_overwrite",
+            _conflicts_detail(vault),
         ),
         _judge_row(github),
         (

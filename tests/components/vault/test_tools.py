@@ -490,6 +490,19 @@ def test_skill_not_in_the_line_or_with_unknown_proof_is_refused_alone(
     assert [fact.text for fact in load_facts(store)] == ["Kotlin"]
 
 
+@pytest.mark.parametrize("category", ["Interests & hobbies", "Hobbies", "Skills"])
+def test_interests_line_is_never_skills(
+    category: str, run_for: RunFor, cv_tex: SourceDocument, store: InMemoryStore
+) -> None:
+    """An interests line is one `other` fact, never skills (D52, 6 of 12 live runs)."""
+    quote = next(line for line in cv_tex.text.splitlines() if "Interests" in line).strip()
+
+    reply = run_for(cv_tex).propose_skills(category, quote, [SkillItem(text="Touch Typing")])
+
+    assert reply.startswith("Error: an interests or hobbies line")
+    assert load_facts(store) == []
+
+
 def test_skills_line_quote_not_in_text_stores_nothing(
     run_for: RunFor, cv_tex: SourceDocument, store: InMemoryStore
 ) -> None:
