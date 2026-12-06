@@ -68,7 +68,7 @@ Python API: `tailor(job: JobInput, notes: str | None = None) -> TailorResult`, `
 |---|---|---|
 | `T-001-master-template` | Import and parse the Jake's `.tex`; `ResumeDocument` model; render back to identical-looking PDF | Round trip: master `.tex` to `ResumeDocument` to `.tex` compiles and the PDF text matches the original |
 | `T-002-job-understanding` | JD text, URL or JobPosting to `JobRequirements` | On 10 saved JDs, must-haves match hand labels (>= 0.85 F1) |
-| `T-003-fact-selection` | Retrieve and rank relevant confirmed facts | Relevant projects ranked in the top 5 on fixtures |
+| `T-003-fact-selection` | Retrieve and rank relevant confirmed facts. D58: one requirement at a time (each requirement -> supporting facts or a gap), skill aliases, hits with their entry; the reader API (`facts`, `fact`, `facts_for_skill`, `search`) grows here; an entry-title index for the model is compared against search alone | Relevant projects ranked in the top 5 on fixtures; recall per requirement measured on 10+ real JDs labelled by hand |
 | `T-004-write-and-validate` | Tagged bullets + deterministic validator | Planted fabrications are always rejected (unit tests) |
 | `T-005-reviewer` | Reviewer subagent, reject-and-rewrite loop | A seeded fabricated bullet is caught; loop stops after 2 rounds |
 | `T-006-render-compile-fit` | Escaping, Tectonic/TeX Live, page-fit loop, round-trip check | Long profile fixture ends at exactly one page and compiles |
