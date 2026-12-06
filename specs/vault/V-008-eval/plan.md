@@ -14,13 +14,13 @@ After plan approval, this file is copied to `specs/vault/V-008-eval/plan.md`, `t
 
 - **`langsmith` 0.16.6:** `evaluate()` has `num_repetitions: int = 1` (from `inspect.signature`). Each row carries `row["example"]` and `row["run"]`, whose `.outputs` hold the target outputs. The harness uses it and does not loop itself.
 - **`_collect`:** `harness._collect` keys rows by example id, so repeats would overwrite each other. It is rewritten to group rows per example in arrival order (arrival order gives the run number).
-- **Ollama in unit tests:** the autouse `no_ollama` fixture patches `rizzume.components.vault.store.get_embeddings` only. So `spec.py` calls `vault_store.get_embeddings()` through the module, not `from rizzume.llm import get_embeddings`, and unit tests stay offline.
+- **Ollama in unit tests:** the autouse `no_ollama` fixture patches `hirelight.components.vault.store.get_embeddings` only. So `spec.py` calls `vault_store.get_embeddings()` through the module, not `from hirelight.llm import get_embeddings`, and unit tests stay offline.
 - **`KeywordEmbeddings` (tests):** it gives every keyword-less text the same vector, so the second pass would pair any leftover bullets. Spec tests that expect a miss pass their own `embed` fake. Matcher tests always pass an explicit fake.
 - **No new dependencies.** Cosine is computed in plain Python; one line uses `math.fsum`/`math.sqrt` (no numpy).
 
 ## Files and changes
 
-### Foundation: `src/rizzume/evals/harness.py`
+### Foundation: `src/hirelight/evals/harness.py`
 
 - `EvalSpec`: add `repetitions: int = 1` and `preflight: Callable[[], None] | None = None`.
 - `run_eval`:
@@ -48,9 +48,9 @@ After plan approval, this file is copied to `specs/vault/V-008-eval/plan.md`, `t
   - **Exit code:** 0 only if every dataset and the summary pass.
   - `--all` together with `--dataset` is refused.
   - `summary: Callable[[dict[str, EvalReport | None]], tuple[str, bool]]`.
-- `src/rizzume/evals/__init__.py`: export `CaseScores`.
+- `src/hirelight/evals/__init__.py`: export `CaseScores`.
 
-### `src/rizzume/components/vault/evals/matcher.py`
+### `src/hirelight/components/vault/evals/matcher.py`
 
 - **`_assign`:** gets `score: Callable[[GoldFact, Fact], float]` and `threshold` parameters, so the rapidfuzz pass and the embedding pass share it. Taking the highest pair first is the same as repeated mutual-best pairing, and it keeps pairs one-to-one.
 - **`EMBED_THRESHOLD = 0.82`**, with a comment pointing to the research note.
@@ -63,7 +63,7 @@ After plan approval, this file is copied to `specs/vault/V-008-eval/plan.md`, `t
 - **`scores(gold, proposed, embed=None)`** passes `embed` through.
 - **`Embed = Callable[[list[str]], list[list[float]]]`** type alias.
 
-### `src/rizzume/components/vault/evals/spec.py`
+### `src/hirelight/components/vault/evals/spec.py`
 
 - **`gold(name="cv_gold.json")`:** cached per name. A `_gold(reference_outputs)` helper reads `reference_outputs["gold"]`.
 - **`_embed(texts)`:** `vault_store.get_embeddings().embed_documents(texts)`.
@@ -77,7 +77,7 @@ After plan approval, this file is copied to `specs/vault/V-008-eval/plan.md`, `t
 - **`SPEC`:** `repetitions=3`, `preflight=_preflight`.
 - **Token budgets:** `TOKEN_BUDGET_PER_RUN = 360_000` is used by the summary.
 
-### New `src/rizzume/components/vault/evals/summary.py`
+### New `src/hirelight/components/vault/evals/summary.py`
 
 - `section7(reports) -> tuple[str, bool]` builds the spec's section-7 table from the three reports.
 - **Unit-test row:** prints the three test ids. It does not run them, and it needs no score.
@@ -91,12 +91,12 @@ After plan approval, this file is copied to `specs/vault/V-008-eval/plan.md`, `t
 - **Tokens row:** each report's token sum against its budget: vault 360K × repetitions, files `files_spec.TOTAL_BUDGET`, github `github_spec`'s budget constant (reuse the existing names).
 - A missing report (the dataset raised) fails its rows with "did not run".
 
-### `src/rizzume/components/vault/evals/dataset.jsonl`
+### `src/hirelight/components/vault/evals/dataset.jsonl`
 
 - The 4 lines get `"gold": "cv_gold.json"`.
 - A new 5th line holds the second CV, exactly as in spec section 1.
 
-### `src/rizzume/components/vault/cli.py`
+### `src/hirelight/components/vault/cli.py`
 
 - `add_eval_command(app, SPEC, extra={...}, summary=section7)`.
 
@@ -174,7 +174,7 @@ Built from hand-made `EvalReport`s.
 6. Vault spec: per-case gold, `_embed`, comments, preflight, `repetitions=3`; the dataset gets gold names plus the 5th line.
 7. `summary.py` and the CLI wiring.
 8. Full offline verify (`uv run pytest`, `ruff check`, `ruff format --check`, `pre-commit`), then commit.
-9. Live: `LLM_EVAL_MODEL=cx/gpt-5.6-luna uv run rizzume vault eval --all` with `LANGSMITH_*` unset and Ollama up; write the live note, update the PRD numbers, report the eval table, commit.
+9. Live: `LLM_EVAL_MODEL=cx/gpt-5.6-luna uv run hirelight vault eval --all` with `LANGSMITH_*` unset and Ollama up; write the live note, update the PRD numbers, report the eval table, commit.
 10. Handoff: `research/SESSION.md`.
 
 ## Verification

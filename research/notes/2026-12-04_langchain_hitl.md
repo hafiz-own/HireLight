@@ -24,6 +24,6 @@ Findings, close to the docs:
 - edit: tool ran with the edited args; the tool message tells the model a reviewer replaced the call.
 - reject with message "No.": tool did not run; tool message "User rejected the tool call for `send_email` with reason: No."
 
-## Decision for Rizzume
+## Decision for HireLight
 
 `ApprovalRequest` mirrors the action request (`action` = name, `payload` = args, `preview` = description). We support approve, edit, reject; not `respond` (not an approval). Helpers convert an action request into an `ApprovalRequest` and our decision into the dict above. The agent pause is the second layer; the component's own code still refuses to act without an approved, hash-matching request (CLAUDE.md rule 1).

@@ -13,7 +13,7 @@ import pytest
 from langchain.messages import AIMessage
 from langgraph.store.memory import InMemoryStore
 
-from rizzume.components.vault.api import (
+from hirelight.components.vault.api import (
     CAP_REASON,
     GITHUB_TIP,
     GONE_REASON,
@@ -22,10 +22,10 @@ from rizzume.components.vault.api import (
     save_ticks,
     sync,
 )
-from rizzume.config import AppSettings
-from rizzume.contracts import IngestReport, Profile
-from rizzume.storage import load_facts, load_questions, put_fact
-from rizzume.testing import tool_call
+from hirelight.config import AppSettings
+from hirelight.contracts import IngestReport, Profile
+from hirelight.storage import load_facts, load_questions, put_fact
+from hirelight.testing import tool_call
 
 OWNER = "hafiz-own"
 PROFILE = Path(__file__).parents[3] / "fixtures" / "contracts" / "profile.json"
@@ -73,7 +73,7 @@ def note(tmp_path: Path) -> Path:
     """A note outside the data folder; tests ingest, edit or delete it."""
     path = tmp_path / "notes" / "fyp.md"
     path.parent.mkdir()
-    path.write_text("# FYP\n\nI built a job-hunting agent called Rizzume.\n")
+    path.write_text("# FYP\n\nI built a job-hunting agent called HireLight.\n")
     return path
 
 

@@ -12,7 +12,7 @@
 
 ## Goal
 
-One command, `uv run rizzume vault eval --all`, tells bitbyte whether the vault component is done: it runs every vault dataset, repeats the CV cases 3 times, scores a second real CV from someone else in another layout, forgives reworded bullets through a measured embedding match, and prints one table of the PRD section 7 rows.
+One command, `uv run hirelight vault eval --all`, tells bitbyte whether the vault component is done: it runs every vault dataset, repeats the CV cases 3 times, scores a second real CV from someone else in another layout, forgives reworded bullets through a measured embedding match, and prints one table of the PRD section 7 rows.
 
 ## User stories
 
@@ -26,7 +26,7 @@ One command, `uv run rizzume vault eval --all`, tells bitbyte whether the vault 
 ### 1. The second CV case
 
 - Fixture: `fixtures/master/Abdullah-Zulfiqar-resume.pdf` (committed, D52; a classmate's real CV, used with his consent).
-- Gold list: `src/rizzume/components/vault/evals/abdullah_gold.json`, 48 facts in `cv_gold.json`'s format (`key`, `kind`, `text`, `parent`, `proven_by`). Its shape follows D52 answer 2: 1 education entry plus a coursework bullet; the Freelance role as one experience entry with 5 bullets; 5 projects (Arch Linux Dotfiles with no bullets); 1 achievement; 3 certificates; 25 skills. Link-label lines are not facts.
+- Gold list: `src/hirelight/components/vault/evals/abdullah_gold.json`, 48 facts in `cv_gold.json`'s format (`key`, `kind`, `text`, `parent`, `proven_by`). Its shape follows D52 answer 2: 1 education entry plus a coursework bullet; the Freelance role as one experience entry with 5 bullets; 5 projects (Arch Linux Dotfiles with no bullets); 1 achievement; 3 certificates; 25 skills. Link-label lines are not facts.
 - New `dataset.jsonl` line:
 
 ```json
@@ -154,7 +154,7 @@ Offline (fake models; the autouse fake-embeddings fixture from V-007; `no_ollama
 
 Live (at the end of the spec only; `LANGSMITH_*` unset; Ollama up; pinned model):
 
-- [ ] `LLM_EVAL_MODEL=cx/gpt-5.6-luna uv run rizzume vault eval --all`. Every row of the section 7 table passes:
+- [ ] `LLM_EVAL_MODEL=cx/gpt-5.6-luna uv run hirelight vault eval --all`. Every row of the section 7 table passes:
   - each CV reaches recall >= 0.9 and precision >= 0.95 on every run;
   - conflicts 4/4 on every run;
   - GitHub judge >= 4.0;

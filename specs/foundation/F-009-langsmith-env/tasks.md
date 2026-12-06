@@ -5,6 +5,6 @@
 - [x] 3. `apply_langsmith_settings` + log tests; CLI callback.
 - [x] 4. Harness: apply settings, upload key from `.env`; tests.
 - [x] 5. `check_langsmith` + doctor tests (7 -> 8 lines); `.env.example`.
-- [x] 6. Real `uv run rizzume doctor` shows LangSmith off despite the shell.
+- [x] 6. Real `uv run hirelight doctor` shows LangSmith off despite the shell.
 - [x] 7. pytest, ruff check, ruff format --check, pre-commit.
 - [x] 8. Commits; fast-forward `main`.

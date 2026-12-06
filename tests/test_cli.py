@@ -1,4 +1,4 @@
-"""Tests for the root `rizzume` command."""
+"""Tests for the root `hirelight` command."""
 
 import re
 from importlib.metadata import version
@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 from typer.testing import CliRunner
 
-from rizzume.cli import app, build_app
+from hirelight.cli import app, build_app
 
 runner = CliRunner()
 
@@ -16,7 +16,7 @@ def test_version_prints_package_version() -> None:
     result = runner.invoke(app, ["--version"])
 
     assert result.exit_code == 0
-    assert result.output.strip() == f"rizzume {version('rizzume')}"
+    assert result.output.strip() == f"hirelight {version('hirelight')}"
 
 
 def test_help_exits_zero() -> None:
@@ -37,7 +37,7 @@ def test_connectors_list(isolated: Path) -> None:
 
 
 def test_connectors_list_shows_disabled(isolated: Path) -> None:
-    (isolated / "rizzume.toml").write_text("[connectors.files]\nenabled = false\n")
+    (isolated / "hirelight.toml").write_text("[connectors.files]\nenabled = false\n")
 
     result = runner.invoke(build_app(), ["connectors", "list"])
 
@@ -80,13 +80,13 @@ def test_connectors_fetch_shows_skipped(isolated: Path) -> None:
     [
         (["files", "absent"], "No such file or folder"),
         (["nope", "x"], "Unknown connector 'nope'"),
-        (["files", "x", "--disabled"], "is disabled in rizzume.toml"),
+        (["files", "x", "--disabled"], "is disabled in hirelight.toml"),
     ],
 )
 def test_connectors_fetch_errors(isolated: Path, args: list[str], message: str) -> None:
     if "--disabled" in args:
         args = args[:-1]
-        (isolated / "rizzume.toml").write_text("[connectors.files]\nenabled = false\n")
+        (isolated / "hirelight.toml").write_text("[connectors.files]\nenabled = false\n")
 
     result = runner.invoke(build_app(), ["connectors", "fetch", *args])
 

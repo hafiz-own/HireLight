@@ -2,7 +2,7 @@
 
 from langgraph.store.memory import InMemoryStore
 
-from rizzume.components.vault.github import (
+from hirelight.components.vault.github import (
     batches,
     combine,
     forks,
@@ -11,8 +11,8 @@ from rizzume.components.vault.github import (
     save_ticks,
     starting_ticks,
 )
-from rizzume.connectors.github import RepoListing
-from rizzume.contracts import SourceDocument
+from hirelight.connectors.github import RepoListing
+from hirelight.contracts import SourceDocument
 
 
 def _listing(name: str, *, private: bool = False, fork: bool = False) -> RepoListing:

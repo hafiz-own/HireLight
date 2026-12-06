@@ -14,14 +14,14 @@ from langgraph.store.sqlite import SqliteStore
 from langsmith import run_trees
 from langsmith.utils import get_env_var, get_tracer_project
 
-import rizzume.components
-import rizzume.components.vault.store as vault_store
-from rizzume.approvals import ApprovalStore
-from rizzume.config import LLMSettings
-from rizzume.connectors import github
-from rizzume.contracts import Profile
-from rizzume.storage import connect, open_store
-from rizzume.testing import github_replay as replay
+import hirelight.components
+import hirelight.components.vault.store as vault_store
+from hirelight.approvals import ApprovalStore
+from hirelight.config import LLMSettings
+from hirelight.connectors import github
+from hirelight.contracts import Profile
+from hirelight.storage import connect, open_store
+from hirelight.testing import github_replay as replay
 
 _MODEL_ENV_VARS = (
     "LLM_BASE_URL",
@@ -58,14 +58,14 @@ def llm_settings(monkeypatch: pytest.MonkeyPatch) -> Callable[..., LLMSettings]:
 
 @pytest.fixture
 def isolated(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
-    """Run in an empty `tmp_path`: no `.env`, no `rizzume.toml`, no real `data/` or home.
+    """Run in an empty `tmp_path`: no `.env`, no `hirelight.toml`, no real `data/` or home.
 
-    `RIZZUME_CONFIG` points at `tmp_path / "rizzume.toml"` (absent until a test writes it).
+    `HIRELIGHT_CONFIG` points at `tmp_path / "hirelight.toml"` (absent until a test writes it).
     """
     monkeypatch.chdir(tmp_path)
-    for name in (*_MODEL_ENV_VARS, "RIZZUME_DATA_DIR"):
+    for name in (*_MODEL_ENV_VARS, "HIRELIGHT_DATA_DIR"):
         monkeypatch.delenv(name, raising=False)
-    monkeypatch.setenv("RIZZUME_CONFIG", str(tmp_path / "rizzume.toml"))
+    monkeypatch.setenv("HIRELIGHT_CONFIG", str(tmp_path / "hirelight.toml"))
     home = tmp_path / "home"
     home.mkdir()
     monkeypatch.setenv("HOME", str(home))
@@ -75,7 +75,7 @@ def isolated(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 _MANIFEST_TEMPLATE = """\
 import typer
 
-from rizzume.registry import ComponentManifest
+from hirelight.registry import ComponentManifest
 
 MANIFEST = ComponentManifest(
     name="{name}",
@@ -101,7 +101,7 @@ def hello() -> None:
 def make_component(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> Iterator[Callable[..., Path]]:
-    """Return a factory that adds a component under `rizzume.components` from a temp folder.
+    """Return a factory that adds a component under `hirelight.components` from a temp folder.
 
     `make(name)` writes only `<name>/__init__.py` and `<name>/manifest.py`, with the Typer app
     inside the manifest. `separate_cli=True` puts the app in its own `cli.py`; `manifest_src`
@@ -111,14 +111,14 @@ def make_component(
     packages = tmp_path / "components"
     packages.mkdir()
     # Only the temp folder: the real components (vault, ...) would change what tests see.
-    monkeypatch.setattr(rizzume.components, "__path__", [str(packages)])
+    monkeypatch.setattr(hirelight.components, "__path__", [str(packages)])
     prefixes: list[str] = []
 
     def make(name: str, *, manifest_src: str | None = None, separate_cli: bool = False) -> Path:
         folder = packages / name
         folder.mkdir()
         (folder / "__init__.py").write_text("")
-        cli_module = f"rizzume.components.{name}.{'cli' if separate_cli else 'manifest'}"
+        cli_module = f"hirelight.components.{name}.{'cli' if separate_cli else 'manifest'}"
         cli_src = _CLI_TEMPLATE.format(name=name)
         if manifest_src is None:
             manifest_src = _MANIFEST_TEMPLATE.format(name=name, cli=f"{cli_module}:app")
@@ -127,7 +127,7 @@ def make_component(
             else:
                 manifest_src += "\n" + cli_src.removeprefix("import typer\n")
         (folder / "manifest.py").write_text(manifest_src)
-        prefixes.append(f"rizzume.components.{name}")
+        prefixes.append(f"hirelight.components.{name}")
         importlib.invalidate_caches()
         return folder
 
@@ -274,7 +274,7 @@ def profile() -> Profile:
 @pytest.fixture
 def sqlite_store(tmp_path: Path, embeddings: KeywordEmbeddings) -> SqliteStore:
     """A SQLite store in a temporary folder, with semantic search."""
-    return open_store(connect(tmp_path / "rizzume.db"), embeddings, dims=KeywordEmbeddings.DIMS)
+    return open_store(connect(tmp_path / "hirelight.db"), embeddings, dims=KeywordEmbeddings.DIMS)
 
 
 @pytest.fixture(autouse=True)

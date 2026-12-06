@@ -6,10 +6,10 @@ from typing import Any
 import pytest
 from langgraph.store.memory import InMemoryStore
 
-from rizzume.components.vault.evals import files_spec
-from rizzume.contracts import Evidence, Fact
-from rizzume.evals import load_dataset
-from rizzume.storage import get_contact, load_facts
+from hirelight.components.vault.evals import files_spec
+from hirelight.contracts import Evidence, Fact
+from hirelight.evals import load_dataset
+from hirelight.storage import get_contact, load_facts
 
 URI = "/repo/cert.pdf"
 CERT = "Tools of the Trade: Linux and SQL - Google/Coursera (2025)"

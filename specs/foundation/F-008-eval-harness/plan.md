@@ -2,7 +2,7 @@
 
 ## Context
 
-Spec `specs/foundation/F-008-eval-harness/spec.md` (approved by "go ahead and plan it", 4 Dec 2026; D39; research `research/notes/2026-12-04_langsmith_evals.md`). Every component needs `uv run rizzume <component> eval`: it runs a committed JSONL dataset through LangSmith `evaluate()` (offline by default), checks thresholds, prints a PASS/FAIL table, saves a report, and exits 1 on any failure. F-008 also adds:
+Spec `specs/foundation/F-008-eval-harness/spec.md` (approved by "go ahead and plan it", 4 Dec 2026; D39; research `research/notes/2026-12-04_langsmith_evals.md`). Every component needs `uv run hirelight <component> eval`: it runs a committed JSONL dataset through LangSmith `evaluate()` (offline by default), checks thresholds, prints a PASS/FAIL table, saves a report, and exits 1 on any failure. F-008 also adds:
 
 - a shared fake chat model;
 - an LLM-judge evaluator factory;
@@ -28,20 +28,20 @@ First step after approval: copy this plan to `specs/foundation/F-008-eval-harnes
 
 | File | Change |
 |---|---|
-| `src/rizzume/testing.py` | New: `FakeChatModel`, `tool_call()` |
-| `src/rizzume/log.py` | Add `configure_tracing()` |
-| `src/rizzume/cli.py` | Root callback calls `configure_tracing()` after `setup_logging()` |
-| `src/rizzume/evals/__init__.py` | Re-exports |
-| `src/rizzume/evals/harness.py` | `EvalError`, `Threshold`, `EvalSpec`, `MetricResult`, `ExampleFailure`, `EvalReport`, `load_dataset`, `run_eval`, `format_report`, `add_eval_command` |
-| `src/rizzume/evals/judge.py` | `Verdict`, `llm_judge` |
+| `src/hirelight/testing.py` | New: `FakeChatModel`, `tool_call()` |
+| `src/hirelight/log.py` | Add `configure_tracing()` |
+| `src/hirelight/cli.py` | Root callback calls `configure_tracing()` after `setup_logging()` |
+| `src/hirelight/evals/__init__.py` | Re-exports |
+| `src/hirelight/evals/harness.py` | `EvalError`, `Threshold`, `EvalSpec`, `MetricResult`, `ExampleFailure`, `EvalReport`, `load_dataset`, `run_eval`, `format_report`, `add_eval_command` |
+| `src/hirelight/evals/judge.py` | `Verdict`, `llm_judge` |
 | `tests/evals/toy/dataset.jsonl` | 3 arithmetic examples |
 | `tests/evals/conftest.py` | Fixtures `toy_spec` (factory) and `pinned` (sets `LLM_EVAL_MODEL`) |
 | `tests/evals/test_harness.py`, `test_judge.py`, `test_eval_cli.py`, `test_judge_live.py`, `test_upload_live.py` | New |
 | `tests/test_testing.py` | New |
 | `tests/test_log.py` | Add `test_tracing_masks_pii`, `test_tracing_off_configures_nothing` |
-| `tests/test_approvals.py` | Drop `_FakeModel`; use `rizzume.testing` |
+| `tests/test_approvals.py` | Drop `_FakeModel`; use `hirelight.testing` |
 
-The package is `src/rizzume/evals/`, as the spec says. CLAUDE.md lists a top-level `evals/` for shared harness helpers, but those must be importable from components, so they live in the package. Components keep their own `evals/` folders.
+The package is `src/hirelight/evals/`, as the spec says. CLAUDE.md lists a top-level `evals/` for shared harness helpers, but those must be importable from components, so they live in the package. Components keep their own `evals/` folders.
 
 ## Code
 
@@ -99,11 +99,11 @@ def configure_tracing() -> None:
   2. `upload` without `os.environ.get("LANGSMITH_API_KEY")` raises `EvalError`;
   3. `configure_tracing()`; `examples = load_dataset(spec.dataset)`;
   4. `data = _sync_dataset(spec.component, examples) if upload else examples`;
-  5. `with track_usage(spec.component) as usage: rows = list(evaluate(spec.target, data=data, evaluators=spec.evaluators, upload_runs=upload, experiment_prefix=f"rizzume-{spec.component}", max_concurrency=1))`;
+  5. `with track_usage(spec.component) as usage: rows = list(evaluate(spec.target, data=data, evaluators=spec.evaluators, upload_runs=upload, experiment_prefix=f"hirelight-{spec.component}", max_concurrency=1))`;
   6. builds the report; `tokens = {model: c["total_tokens"] for model, c in usage.usage_metadata.items()}`;
-  7. `_save(report, StorageSettings().rizzume_data_dir)` writes `evals/<component>/<%Y%m%dT%H%M%SZ>.json` and sets `saved_to`.
+  7. `_save(report, StorageSettings().hirelight_data_dir)` writes `evals/<component>/<%Y%m%dT%H%M%SZ>.json` and sets `saved_to`.
 - `_sync_dataset(component, examples) -> str`:
-  - `client = Client()`, `name = f"rizzume-{component}"`;
+  - `client = Client()`, `name = f"hirelight-{component}"`;
   - creates the dataset if `not client.has_dataset(dataset_name=name)`;
   - `existing = {e.id for e in client.list_examples(dataset_name=name)}`;
   - `client.create_examples(dataset_name=name, examples=[{"id", "inputs", "outputs", "metadata"} for new ones])`;
@@ -115,7 +115,7 @@ def configure_tracing() -> None:
 
 ```python
 def add_eval_command(app: typer.Typer, spec: EvalSpec) -> None:
-    """Give a component `rizzume <component> eval [--upload]`."""
+    """Give a component `hirelight <component> eval [--upload]`."""
 
     @app.command("eval")
     def eval_command(
@@ -176,7 +176,7 @@ None (harness types are not contracts).
   - thresholds: `exact_match >= 0.6`, hard `no_empty_answer == 0`;
   - `dataset=tests/evals/toy/dataset.jsonl`.
 - `pinned`: `monkeypatch.setenv("LLM_EVAL_MODEL", "fake-pinned")`.
-- `isolated` (F-005) points `RIZZUME_DATA_DIR` into `tmp_path`, so reports land there.
+- `isolated` (F-005) points `HIRELIGHT_DATA_DIR` into `tmp_path`, so reports land there.
 
 The target builds its fake at spec creation, and `max_concurrency=1` keeps the order of answers deterministic.
 
@@ -198,7 +198,7 @@ The target builds its fake at spec creation, and `max_concurrency=1` keeps the o
 
 `tests/evals/test_judge.py`: returns key, score and comment from a scripted verdict; `uses_model` is set; the captured prompt (a subclass that records `invoke` input) includes the criteria, outputs and reference, and leaves the reference out when there is none.
 
-`tests/evals/test_eval_cli.py`: uses `make_component(manifest_src=...)` with a manifest whose app has a `hello` command, and `add_eval_command(app, spec)` pointing at the toy dataset by absolute path. It runs `rizzume dummy eval` through `CliRunner`:
+`tests/evals/test_eval_cli.py`: uses `make_component(manifest_src=...)` with a manifest whose app has a `hello` command, and `add_eval_command(app, spec)` pointing at the toy dataset by absolute path. It runs `hirelight dummy eval` through `CliRunner`:
 
 - passing exits 0 and the table contains PASS;
 - a strict threshold exits 1 and shows FAIL;

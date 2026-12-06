@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from rizzume.connectors import (
+from hirelight.connectors import (
     ConnectorError,
     discover_connectors,
     enabled_connectors,
@@ -13,7 +13,7 @@ from rizzume.connectors import (
 )
 
 _ECHO = """\
-from rizzume.connectors.base import Connector, FetchResult
+from hirelight.connectors.base import Connector, FetchResult
 
 
 class EchoConnector(Connector):
@@ -66,15 +66,15 @@ def test_broken_connectors_skipped(
 
 
 def test_disabled_connector(isolated: Path) -> None:
-    (isolated / "rizzume.toml").write_text("[connectors.files]\nenabled = false\n")
+    (isolated / "hirelight.toml").write_text("[connectors.files]\nenabled = false\n")
 
     assert "files" not in _names(enabled_connectors())
-    with pytest.raises(ConnectorError, match="Connector 'files' is disabled in rizzume.toml"):
+    with pytest.raises(ConnectorError, match="Connector 'files' is disabled in hirelight.toml"):
         get_connector("files")
 
 
 def test_toggle_without_restart(isolated: Path) -> None:
-    config = isolated / "rizzume.toml"
+    config = isolated / "hirelight.toml"
     config.write_text("[connectors.files]\nenabled = false\n")
     disabled = _names(enabled_connectors())
     config.write_text("[connectors.files]\nenabled = true\n")

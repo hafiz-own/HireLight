@@ -12,8 +12,8 @@ from typing import Any
 
 import httpx
 
-from rizzume.connectors.github import GitHubConnector
-from rizzume.testing import replay_key
+from hirelight.connectors.github import GitHubConnector
+from hirelight.testing import replay_key
 
 HERE = Path(__file__).parent
 REPOS = [

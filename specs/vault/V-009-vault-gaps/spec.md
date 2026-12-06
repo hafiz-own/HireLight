@@ -7,7 +7,7 @@
 | Spec ID | V-009 |
 | PRD refs | Vault PRD section 3 (`vault export`, `vault connect github`), PV-11 (export and import), section 4 (conflict handling) |
 | Contracts touched | None (`Profile` v1 is the export format) |
-| Foundation touched | `config.py` (`RIZZUME_CONFIG` from `.env`; `LLMSettings.load`), `llm.py` (`get_chat_model` raises `ConfigError`), `evals/harness.py` (`--case` filter) |
+| Foundation touched | `config.py` (`HIRELIGHT_CONFIG` from `.env`; `LLMSettings.load`), `llm.py` (`get_chat_model` raises `ConfigError`), `evals/harness.py` (`--case` filter) |
 | Decisions | D53 (this interview); D43 (contact never overwritten), D45 (same text adds evidence), D47 (clashes become questions), D49 (GitHub checklist), D52 part G (the variant-project pointer) |
 
 ## Goal
@@ -16,7 +16,7 @@ The five gaps that `docs/vault-guide.md` lists in section 14 are closed:
 - you can back up and restore your vault (`vault export`, `vault import`);
 - `vault connect github` chooses repos, as the PRD says;
 - a reworded repeat of a stored job or degree no longer becomes a second entry silently;
-- `RIZZUME_CONFIG` works from `.env`;
+- `HIRELIGHT_CONFIG` works from `.env`;
 - a missing key gives a one-line error.
 
 ## User stories
@@ -24,7 +24,7 @@ The five gaps that `docs/vault-guide.md` lists in section 14 are closed:
 - As the user, I want `vault export backup.json` to save everything the vault knows, and `vault import backup.json` to bring it back as proposals I review, so a lost `data/` folder is not a lost profile and no file can confirm facts for me.
 - As the user, I want `vault connect github` to let me pick my repos once, so `vault ingest github` starts from my choice.
 - As the user, I want a note that says "Programming Fundamentals Teacher at Al-Hadi" to be recognised as my stored Al-Hadi job, not stored as a second job.
-- As the user, I want `RIZZUME_CONFIG` in `.env` to work like every other setting.
+- As the user, I want `HIRELIGHT_CONFIG` in `.env` to work like every other setting.
 - As the user without a `.env`, I want "LLM_MODEL is not set: copy .env.example to .env" and not a traceback.
 
 ## Behaviour
@@ -81,9 +81,9 @@ Importing the same file twice adds nothing the second time (every fact has the s
 - An entry this run stored is never pointed at: one document listing two roles at one organisation (the PUCIT TA roles in the CV) is not a repeat, and pointing would only cost a tool call (found in implementation).
 - Code never merges.
 
-### 5. `RIZZUME_CONFIG` from `.env` (`config.py`)
+### 5. `HIRELIGHT_CONFIG` from `.env` (`config.py`)
 
-- `AppSettings.load(path=None)` takes the path from the argument, else the shell's `RIZZUME_CONFIG`, else `RIZZUME_CONFIG` in `.env`, else `./rizzume.toml`.
+- `AppSettings.load(path=None)` takes the path from the argument, else the shell's `HIRELIGHT_CONFIG`, else `HIRELIGHT_CONFIG` in `.env`, else `./hirelight.toml`.
 - The `.env` value is read by a two-line pydantic-settings class with `env_file=".env"`, like `StorageSettings`.
 
 ### 6. A missing key is one line (`config.py`, `llm.py`)
@@ -94,7 +94,7 @@ Importing the same file twice adds nothing the second time (every fact has the s
 
 ### 7. `--case` filter on `eval` (`evals/harness.py`)
 
-- `rizzume <component> eval --case NAME` runs only the dataset lines whose `metadata.case` is `NAME`. It may be given more than once.
+- `hirelight <component> eval --case NAME` runs only the dataset lines whose `metadata.case` is `NAME`. It may be given more than once.
 - An unknown name lists the known ones and exits 1.
 - `run_eval(spec, cases=...)` filters the examples after `load_dataset`.
 - `--case` together with `--all` is refused ("--case runs one dataset; leave out --all"): the live check needs only the default dataset (plan, section 6).
@@ -109,7 +109,7 @@ Importing the same file twice adds nothing the second time (every fact has the s
 - **`connect github` with no token:** the existing `ConnectorError` message.
 - **`connect github` with 0 repos:** prints `No repos found for <login>.` and saves nothing.
 - **Pointer with two stored entries at the same organisation:** no pointer (code never guesses), as `same_entry` does.
-- **`RIZZUME_CONFIG` in `.env` pointing at a missing file:** defaults, as for the shell variable today.
+- **`HIRELIGHT_CONFIG` in `.env` pointing at a missing file:** defaults, as for the shell variable today.
 
 ## Out of scope
 
@@ -146,7 +146,7 @@ Offline:
   - a different organisation gets no pointer;
   - two stored entries at the organisation give no pointer.
 - [ ] `uv run pytest tests/test_config.py`:
-  - `RIZZUME_CONFIG` in `.env` is used;
+  - `HIRELIGHT_CONFIG` in `.env` is used;
   - the shell value wins over `.env`.
 - [ ] `uv run pytest tests/test_llm.py`:
   - `get_chat_model()` with no `LLM_MODEL` raises `ConfigError` naming the missing variable;
@@ -159,7 +159,7 @@ Offline:
 
 Live (end of the spec only; `LANGSMITH_*` unset; Ollama up; pinned `cx/gpt-5.6-luna`):
 
-- [ ] `uv run rizzume vault eval --case "tex then conflicts"` (3 runs): `conflicts_found` >= 0.9 over the runs, `no_overwrite` 0, `no_duplicate_of_option` 0. No duplicate experience or education entry: checked in the saved outputs, and the result written in the live note.
+- [ ] `uv run hirelight vault eval --case "tex then conflicts"` (3 runs): `conflicts_found` >= 0.9 over the runs, `no_overwrite` 0, `no_duplicate_of_option` 0. No duplicate experience or education entry: checked in the saved outputs, and the result written in the live note.
 - [ ] One smoke ingest of `fixtures/master/resume.tex` into a scratch data folder: recall and precision as in V-008 (no regression from the pointer), and its token count.
 
 ## Open questions

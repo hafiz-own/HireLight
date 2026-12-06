@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 from dotenv import dotenv_values
 
-from rizzume.evals import EvalSpec, run_eval
+from hirelight.evals import EvalSpec, run_eval
 
 _ENV_FILE = Path(__file__).parents[2] / ".env"
 

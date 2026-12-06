@@ -16,7 +16,7 @@ Nothing can leave the machine without the user's approval. A component files an 
 ## User stories
 
 - As Apply and track, I file a request for an email (recipient, subject, body, attached CV) and send it only inside `run_approved`, so a bug in my code still cannot send without approval.
-- As the user, I run `uv run rizzume approvals review`, read the full preview, and approve, edit the payload in my editor, or reject with a reason.
+- As the user, I run `uv run hirelight approvals review`, read the full preview, and approve, edit the payload in my editor, or reject with a reason.
 - As the user, if the attached PDF changes after I approved it, the send is refused, so what goes out is exactly what I saw.
 - As the Orchestrator (O-003), when an agent pauses on an outward tool, I turn its action request into an `ApprovalRequest` in the same queue, then resume the agent with the user's decision.
 
@@ -62,7 +62,7 @@ Both are added to `CONTRACTS`, with schemas regenerated and fixtures in `fixture
 
 ### Store (`approvals.ApprovalStore`)
 
-`ApprovalStore(conn)` creates the table `approvals` on first use, with columns `id TEXT PRIMARY KEY`, `component TEXT`, `action TEXT`, `status TEXT` (indexed), `created_at TEXT` and `data TEXT` (the contract as JSON). This is the `JobStore` pattern, on the same `data/rizzume.db` connection (D34). Methods:
+`ApprovalStore(conn)` creates the table `approvals` on first use, with columns `id TEXT PRIMARY KEY`, `component TEXT`, `action TEXT`, `status TEXT` (indexed), `created_at TEXT` and `data TEXT` (the contract as JSON). This is the `JobStore` pattern, on the same `data/hirelight.db` connection (D34). Methods:
 
 - `create(component, action, target, summary, preview, payload) -> ApprovalRequest`:
   - makes attachment paths absolute, so the request runs the same from any folder (edits do the same);
@@ -98,7 +98,7 @@ Both are added to `CONTRACTS`, with schemas regenerated and fixtures in `fixture
    - `s`: returns `None`, leaving the request pending.
    - Anything else asks again.
 
-### CLI commands (`rizzume approvals ...`)
+### CLI commands (`hirelight approvals ...`)
 
 - A built-in `approvals` Typer group. `approvals` is added to the registry's `RESERVED_NAMES`.
 - `approvals list [--all]`: pending requests, or all of them with `--all`. One line each: id, status, component, action, target, summary.
@@ -179,7 +179,7 @@ Both are added to `CONTRACTS`, with schemas regenerated and fixtures in `fixture
   - an unknown ID exits 1;
   - an empty queue prints `No pending approvals.`;
   - a component named `approvals` is skipped as reserved.
-- [x] `uv run pytest tests/contracts` passes with the two new fixtures, and `uv run python -m rizzume.contracts.export` leaves the schemas unchanged after they are committed.
+- [x] `uv run pytest tests/contracts` passes with the two new fixtures, and `uv run python -m hirelight.contracts.export` leaves the schemas unchanged after they are committed.
 - [x] `uv run pytest`, `uv run ruff check .`, `uv run ruff format --check .`, `uv run pre-commit run --all-files` pass.
 
 ## Open questions

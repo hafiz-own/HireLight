@@ -8,7 +8,7 @@ import langsmith.client
 import pytest
 from langsmith import run_trees
 
-from rizzume.evals import (
+from hirelight.evals import (
     EvalError,
     EvalReport,
     EvalSpec,
@@ -19,8 +19,8 @@ from rizzume.evals import (
     load_dataset,
     run_eval,
 )
-from rizzume.llm import ModelNotPinnedError
-from rizzume.log import masking_client
+from hirelight.llm import ModelNotPinnedError
+from hirelight.log import masking_client
 
 
 def _metric(report: EvalReport, name: str) -> MetricResult:
@@ -218,7 +218,7 @@ def test_upload_masks_examples_and_uses_masking_client(
     assert capturing.created[0]["inputs"] == {"question": "<email>"}
     assert capturing.created[0]["outputs"] == {"answer": "<phone>"}
     assert seen["client"] is capturing
-    assert seen["data"] == "rizzume-toy"
+    assert seen["data"] == "hirelight-toy"
     assert seen["upload_runs"] is True
 
 

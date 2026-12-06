@@ -140,7 +140,7 @@ A bullet with no entry is not an option: "Reduced latency by 40%" without its or
 
 ### 2. `vault review` (CLI)
 
-Needs a terminal: without one (the `rizzume.cli._is_interactive()` check that `approvals review` uses) it prints `Not a terminal: nothing was decided.` and exits 1.
+Needs a terminal: without one (the `hirelight.cli._is_interactive()` check that `approvals review` uses) it prints `Not a terminal: nothing was decided.` and exits 1.
 
 Walk order:
 
@@ -361,7 +361,7 @@ Stored in the store under `(user_id, "memory_suggestions")`.
   - `vault prefs` shows, changes each field, replaces lists, refuses a negative cap, shows and then saves the contact's city as the default;
   - `vault contact` shows, changes fields and links, removes a link, needs `--name` when no contact exists.
 - [x] `uv run pytest tests/components/vault/test_tools.py`: the duplicate check matches on `original_text`; the V-001b tests still pass.
-- [x] `uv run rizzume vault eval`, live on the pinned OmniRoute model (`LLM_EVAL_MODEL=cx/gpt-5.6-luna`), once at the end, with an empty AGENTS.md: every case recall >= 0.90 and precision >= 0.95; hard gates `no_confirmed_facts`, `quotes_ok`, `contact_ok`, `questions_ok`, `case_passes`, `tokens_ok` pass; total tokens <= 300,000. Table shown to bitbyte and saved in a research note.
+- [x] `uv run hirelight vault eval`, live on the pinned OmniRoute model (`LLM_EVAL_MODEL=cx/gpt-5.6-luna`), once at the end, with an empty AGENTS.md: every case recall >= 0.90 and precision >= 0.95; hard gates `no_confirmed_facts`, `quotes_ok`, `contact_ok`, `questions_ok`, `case_passes`, `tokens_ok` pass; total tokens <= 300,000. Table shown to bitbyte and saved in a research note.
 - [x] Manual, live, temporary data folder (step 1 ran with the script commands `confirm`, `reject`, `--move-bullets-to`, `--with-bullets`, because the session had no terminal; `vault review` itself is covered by the CliRunner tests, see the live note):
   1. `vault ingest fixtures/master/resume.pdf`, then `vault review` (confirm an entry, edit a bullet, reject one with a reason and save it as a rule), then `vault show --status confirmed`; if the ingest made a duplicate header, merge it with `d` and check its bullets survived;
   2. in a **second, fresh** data folder: `vault remember "Do not propose the interests line."`, then `vault memory` lists it;

@@ -6,7 +6,7 @@ The spec (`specs/vault/V-009-vault-gaps/spec.md`, D53) was approved when bitbyte
 1. no export or import (PV-11);
 2. `connect github` does not choose repos;
 3. reworded duplicate entries;
-4. `RIZZUME_CONFIG` ignored in `.env`;
+4. `HIRELIGHT_CONFIG` ignored in `.env`;
 5. a missing key gives a traceback.
 
 It also adds `eval --case`, so the live check can run only the planted case.
@@ -31,7 +31,7 @@ No new dependencies, no contract change, no LangChain API changes. All the work 
 
 ## Files and changes
 
-### 1. Export and import: new `src/rizzume/components/vault/backup.py`
+### 1. Export and import: new `src/hirelight/components/vault/backup.py`
 
 The module is plain Python with no model.
 
@@ -89,11 +89,11 @@ In `_record`, right after the variant-project check, for `kind in ("experience",
 - Pointers already given are kept in the existing `variant_pointers` set, renamed `pointers` (key `(fact.id, text_key)`), so the same call again goes through.
 - The reply is the exact text in spec section 4. `conflicts._same_org` is renamed to `same_org` (public), because `tools.py` uses it now.
 
-### 4. `RIZZUME_CONFIG` (`config.py`)
+### 4. `HIRELIGHT_CONFIG` (`config.py`)
 
-- New `class _ConfigPath(BaseSettings)`: `env_file=".env"`, `extra="ignore"`, `rizzume_config: Path = Path("rizzume.toml")`.
+- New `class _ConfigPath(BaseSettings)`: `env_file=".env"`, `extra="ignore"`, `hirelight_config: Path = Path("hirelight.toml")`.
 - pydantic-settings already ranks the shell above `.env`.
-- `AppSettings.load` becomes `path = path or _ConfigPath().rizzume_config`, with the docstring updated.
+- `AppSettings.load` becomes `path = path or _ConfigPath().hirelight_config`, with the docstring updated.
 
 ### 5. A missing key is one line (`config.py`, `llm.py`)
 
@@ -112,8 +112,8 @@ In `_record`, right after the variant-project check, for `kind in ("experience",
 ### Docs
 
 - `prd/01-profile-vault.md`: section 3 commands (`export`, `import`, `connect`); PV-11 met; V-009 row.
-- `docs/vault-guide.md`: the command reference, the write-path check (the same-organisation pointer), `RIZZUME_CONFIG`, troubleshooting (a missing key), section 14 without the five gaps, and the backup advice.
-- `.env.example`: the `RIZZUME_CONFIG` comment.
+- `docs/vault-guide.md`: the command reference, the write-path check (the same-organisation pointer), `HIRELIGHT_CONFIG`, troubleshooting (a missing key), section 14 without the five gaps, and the backup advice.
+- `.env.example`: the `HIRELIGHT_CONFIG` comment.
 - Live note `research/notes/2026-12-06_v009_live.md` and `SESSION.md` at the end.
 
 ## Tests (written first)
@@ -158,7 +158,7 @@ Uses the fixture profile via `save_profile`.
 
 ### `tests/test_config.py`
 
-- `RIZZUME_CONFIG` in `.env` (`isolated` fixture) picks the file.
+- `HIRELIGHT_CONFIG` in `.env` (`isolated` fixture) picks the file.
 - The shell value wins over `.env`.
 
 ### `tests/test_llm.py`
@@ -184,7 +184,7 @@ Uses the fixture profile via `save_profile`.
 6. Docs: PRD, guide (and the PDF build check) and `.env.example`; the spec's `--case`/`--all` line.
 7. Offline verify: `uv run pytest`, `ruff check`, `ruff format --check`, `pre-commit run --all-files`. Then commit.
 8. Live, in the background, with `LANGSMITH_*` unset and Ollama up:
-   - `LLM_EVAL_MODEL=cx/gpt-5.6-luna uv run rizzume vault eval --case "tex then conflicts"` (3 runs, about 270K tokens);
+   - `LLM_EVAL_MODEL=cx/gpt-5.6-luna uv run hirelight vault eval --case "tex then conflicts"` (3 runs, about 270K tokens);
    - one smoke ingest of `fixtures/master/resume.tex` into a scratch data folder, scored with `matcher.scores` against `cv_gold.json`.
 
    Then the live note, report and commit.

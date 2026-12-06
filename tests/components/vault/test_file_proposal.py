@@ -8,10 +8,10 @@ from pathlib import Path
 import pytest
 from langgraph.store.sqlite import SqliteStore
 
-from rizzume.components.vault import filing
-from rizzume.components.vault.api import ProposalError, VaultBusy, file_proposal
-from rizzume.contracts import Evidence, Fact, VaultQuestion
-from rizzume.storage import load_facts, load_questions, put_fact
+from hirelight.components.vault import filing
+from hirelight.components.vault.api import ProposalError, VaultBusy, file_proposal
+from hirelight.contracts import Evidence, Fact, VaultQuestion
+from hirelight.storage import load_facts, load_questions, put_fact
 
 CV = [Evidence(source_type="cv", source_ref="cv.tex", quote="Space Invaders")]
 LINK = "https://github.com/hafiz-own/space_invaders"

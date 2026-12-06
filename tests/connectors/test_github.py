@@ -12,8 +12,8 @@ from pathlib import Path
 import httpx
 import pytest
 
-from rizzume.connectors import ConnectorError, discover_connectors, github
-from rizzume.connectors.github import (
+from hirelight.connectors import ConnectorError, discover_connectors, github
+from hirelight.connectors.github import (
     NO_TOKEN,
     README_LIMIT,
     Commits,

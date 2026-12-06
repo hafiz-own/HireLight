@@ -11,8 +11,8 @@ from langchain_core.embeddings import Embeddings
 from langgraph.store.memory import InMemoryStore
 from langgraph.store.sqlite import SqliteStore
 
-from rizzume.contracts import Evidence, Fact, Profile
-from rizzume.storage import (
+from hirelight.contracts import Evidence, Fact, Profile
+from hirelight.storage import (
     ProfileReader,
     ReindexCounts,
     SearchUnavailableError,
@@ -24,8 +24,8 @@ from rizzume.storage import (
     reindex_facts,
     save_profile,
 )
-from rizzume.storage.profile import FACTS, _boost, search_text, skills_match
-from rizzume.testing import FakeChatModel, tool_call
+from hirelight.storage.profile import FACTS, _boost, search_text, skills_match
+from hirelight.testing import FakeChatModel, tool_call
 
 EVIDENCE = [Evidence(source_type="user", source_ref="test", quote="said so")]
 

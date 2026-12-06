@@ -10,10 +10,10 @@ from pathlib import Path
 import pytest
 from langchain_core.callbacks import get_usage_metadata_callback
 
-from rizzume.config import EmbeddingSettings
-from rizzume.contracts import Profile
-from rizzume.llm import get_embeddings
-from rizzume.storage import ProfileReader, connect, open_store, save_profile
+from hirelight.config import EmbeddingSettings
+from hirelight.contracts import Profile
+from hirelight.llm import get_embeddings
+from hirelight.storage import ProfileReader, connect, open_store, save_profile
 
 pytestmark = pytest.mark.live
 
@@ -28,7 +28,7 @@ ACCEPTANCE = {
 def reader(tmp_path_factory: pytest.TempPathFactory) -> ProfileReader:
     """bitbyte's real profile in a SQLite store embedded by the real model."""
     settings = EmbeddingSettings()
-    path = tmp_path_factory.mktemp("live") / "rizzume.db"
+    path = tmp_path_factory.mktemp("live") / "hirelight.db"
     store = open_store(connect(path), get_embeddings(settings), settings.embeddings_dims)
     profile = Profile.model_validate_json(
         (Path(__file__).parents[2] / "fixtures" / "contracts" / "profile.json").read_text()

@@ -1,17 +1,17 @@
-# PRD: Rizzume (main)
+# PRD: HireLight (main)
 
 | | |
 |---|---|
 | Status | **Draft v1.1 for bitbyte's review** (3 Dec 2026; v1.1 folds in the 5 follow-up answers, D26). Restructured around standalone components. Previous single-agent PRD: `research/history/PRD.v0.11.md` |
 | Owner | bitbyte (Lab instructor, PUCIT Agentic AI Lab) |
-| Name | Rizzume ("gives your resume rizz") |
-| Repo | Private GitHub repo `rizzume`; the folder `LABS/Lab10/rizzume` is the repo root |
+| Name | HireLight ("gives your resume rizz") |
+| Repo | Private GitHub repo `hirelight`; the folder `LABS/Lab10/hirelight` is the repo root |
 | Component PRDs | `prd/00-foundation.md` to `prd/08-orchestrator.md` |
 | Decisions | `research/DECISIONS.md` (D17 onwards cover this restructure) |
 
 ## 1. Summary
 
-Rizzume is a personal AI job-hunting product. It knows the user (CV, GitHub and any file they hand it), finds and triages jobs, writes an honest tailored resume and application material for the jobs the user picks, sends applications only after the user approves them, tracks everything, keeps the user's portfolio up to date (v2), and helps them prepare for interviews.
+HireLight is a personal AI job-hunting product. It knows the user (CV, GitHub and any file they hand it), finds and triages jobs, writes an honest tailored resume and application material for the jobs the user picks, sends applications only after the user approves them, tracks everything, keeps the user's portfolio up to date (v2), and helps them prepare for interviews.
 
 It is built as **independent components**. Each one does one job as well as it can, has its own way of judging quality, and can be run and tested on its own from the command line. At the end, an **Orchestrator** combines them into one product with a proper web interface, where the user can switch any component on or off and work the way they want.
 
@@ -26,7 +26,7 @@ It is also a teaching project. Students see how every course idea (tools, struct
 
 ## 3. Users
 
-- **v1: one user**, running Rizzume on their own laptop (bitbyte first). No login, no accounts inside the app.
+- **v1: one user**, running HireLight on their own laptop (bitbyte first). No login, no accounts inside the app.
 - **Later:** multiple users (accounts, separate data per user). v1 code keeps a `user_id` everywhere so this is an extension, not a rewrite.
 - **Builders:** the lab class sees the code and the build process. The code must be high quality and readable; that is the only constraint for teaching.
 
@@ -57,7 +57,7 @@ It is also a teaching project. Students see how every course idea (tools, struct
 1. **Best component first, product second.** Build each component until it meets its own judgment criteria before moving on. No hurry to squash things; fast, quality work, step by step.
 2. **Copilot, not autopilot.** The agent does the work. Anything that leaves the machine (an email, a portfolio change, a form submission) waits for the user's approval.
 3. **Honest by construction.** Every resume line, cover-letter claim and portfolio statement traces back to a fact the user confirmed. Missing requirements are shown as gaps, never written in.
-4. **Reason before remembering.** When the user hands Rizzume a file, it reasons about what is in it and asks questions when unsure, instead of blindly adding everything to memory.
+4. **Reason before remembering.** When the user hands HireLight a file, it reasons about what is in it and asks questions when unsure, instead of blindly adding everything to memory.
 5. **The user chooses the connectors.** Any connector the user adds (GitHub, Gmail, Drive, others) is supported properly, with the narrowest permissions that do the job. There is no blanket ban on personal accounts any more (D18).
 6. **One memory, one data format.** All components share the Profile vault and the shared contracts (section 7). No component keeps its own private picture of the user.
 7. **Private by default.** Data stays on the laptop in `data/`. PII is masked in logs and traces. The user can delete everything.
@@ -84,7 +84,7 @@ It is also a teaching project. Students see how every course idea (tools, struct
 
 ### 7.1 Contracts
 
-All components exchange data only through Pydantic v2 models in `src/rizzume/contracts/`. Each model carries `schema_version`. JSON Schemas are exported to `contracts/schemas/` and sample instances live in `fixtures/contracts/` so any component can be tested before the component that normally produces its input exists.
+All components exchange data only through Pydantic v2 models in `src/hirelight/contracts/`. Each model carries `schema_version`. JSON Schemas are exported to `contracts/schemas/` and sample instances live in `fixtures/contracts/` so any component can be tested before the component that normally produces its input exists.
 
 | Contract | Produced by | Used by |
 |---|---|---|
@@ -128,7 +128,7 @@ The user can add any connector they want, and every connector we ship is built p
 |---|---|---|---|
 | File upload (PDF, .tex, .docx, .md, .txt, images) | read | Profile vault, Tailor (JD files), Scout (pasted jobs, chat exports) | Yes |
 | GitHub | read repos the user allows (public and private); in v2, write to the portfolio repo the user points at | Profile vault; Portfolio updater (v2) | Yes (read); write in v2 |
-| Gmail | send (after approval), read replies to threads Rizzume sent | Apply and track | Yes |
+| Gmail | send (after approval), read replies to threads HireLight sent | Apply and track | Yes |
 | LinkedIn data export (file) | read | Profile vault | Yes (as a file type) |
 | Google Drive | read chosen files | Profile vault | Should (if time allows) |
 | Telegram | channel to control the deployed agent | Orchestrator | v1, after deployment |
@@ -181,7 +181,7 @@ Full detail in `prd/08-orchestrator.md`.
 - **Quality:** clean, typed, tested, readable code. That is the bar for students too.
 - **Reliability:** a failing source, connector or component logs a clear error and the rest keeps working.
 - **Testability:** each component testable alone; offline tests by default.
-- **Privacy:** local data in `data/` (git-ignored), PII masked in logs and traces, `rizzume delete-my-data`.
+- **Privacy:** local data in `data/` (git-ignored), PII masked in logs and traces, `hirelight delete-my-data`.
 - **Security:** tokens and `.env` never committed; OAuth scopes as narrow as possible; web server on localhost in v1.
 - **Rate limits:** each job source enforces its own polite interval and cache.
 

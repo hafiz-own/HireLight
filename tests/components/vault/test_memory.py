@@ -5,7 +5,7 @@ from collections.abc import Callable
 import pytest
 from langgraph.store.memory import InMemoryStore
 
-from rizzume.components.vault.memory import (
+from hirelight.components.vault.memory import (
     AGENTS_FILE,
     MAX_FILE,
     RuleError,
@@ -16,8 +16,8 @@ from rizzume.components.vault.memory import (
     pending_suggestions,
     rules_backend,
 )
-from rizzume.components.vault.tools import VaultRun
-from rizzume.contracts import SourceDocument
+from hirelight.components.vault.tools import VaultRun
+from hirelight.contracts import SourceDocument
 
 RULE = "Do not propose the interests line."
 

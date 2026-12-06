@@ -1,6 +1,6 @@
 # V-005 GitHub access: options, API checks and the interview (4-5 Dec 2026)
 
-Research for the V-005-github interview: how Rizzume should reach the user's GitHub
+Research for the V-005-github interview: how HireLight should reach the user's GitHub
 without any chance of the agent changing a repo, and which REST endpoints give what the
 vault needs. Decision: D49.
 

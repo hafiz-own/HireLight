@@ -8,7 +8,7 @@ from typing import Any
 import pytest
 from pydantic import ValidationError
 
-from rizzume.contracts import (
+from hirelight.contracts import (
     CONTRACTS,
     Evidence,
     Fact,

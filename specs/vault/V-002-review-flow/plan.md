@@ -16,7 +16,7 @@ V-001/V-001b leave about 57 `proposed` facts per CV and nothing can confirm them
 | `IngestReport` v2 -> v3 | `DocumentResult.memory_suggestions: list[str]` | `contracts/vault.py`; `SchemaVersion3` added to `contracts/base.py` |
 | `Profile` | stays v1 (nests `Fact` v2) | schema regenerated |
 
-Then `uv run python -m rizzume.contracts.export`; fixtures: `fact.json` (v2, with `original_text`), `profile.json` (every nested fact -> 2), `ingest_report.json` (v3), new `memory_suggestion.json`.
+Then `uv run python -m hirelight.contracts.export`; fixtures: `fact.json` (v2, with `original_text`), `profile.json` (every nested fact -> 2), `ingest_report.json` (v3), new `memory_suggestion.json`.
 
 ## Files and functions
 
@@ -58,7 +58,7 @@ Then `uv run python -m rizzume.contracts.export`; fixtures: `fact.json` (v2, wit
 - System prompt: one line pointing at `suggest_memory` only if the measured ceiling needs no more (else rely on the tool docstring).
 
 ### CLI: `components/vault/cli.py` + `components/vault/walk.py` (new, interactive prompts)
-- `cli.py`: `_is_interactive()` (`sys.stdin.isatty()`, patched in tests like `rizzume.cli._is_interactive`). Commands: `review`, `confirm`, `reject` (`--reason`, `--move-bullets-to`, `--with-bullets`), `edit`, `move --to`, `merge --into`, `remember`, `memory`, `forget`, `prefs` (flags per spec table), `contact` (`--name --email --phone --city --link key=url`). `ingest`: report column `suggestions N`; in a terminal, walk this run's suggestions. `show`: `(edited)` marker and orphan count line.
+- `cli.py`: `_is_interactive()` (`sys.stdin.isatty()`, patched in tests like `hirelight.cli._is_interactive`). Commands: `review`, `confirm`, `reject` (`--reason`, `--move-bullets-to`, `--with-bullets`), `edit`, `move --to`, `merge --into`, `remember`, `memory`, `forget`, `prefs` (flags per spec table), `contact` (`--name --email --phone --city --link key=url`). `ingest`: report column `suggestions N`; in a terminal, walk this run's suggestions. `show`: `(edited)` marker and orphan count line.
 - `walk.py`: `review_walk(store, user_id) -> Counts` in spec order (orphans, entries, skills by category, others, suggestions); `decide_suggestions(store, ids)`; `edit_form(fact) -> FactEdit | None` (first line text, then `key: value` lines; unparsable/unchanged -> None). Reject flow collects bullet decisions first, applies only when all decided (cancel = no writes).
 - Foundation touch: rename `approvals._edit_text` -> public `edit_text` (vault reuses the `$EDITOR` helper; 3 monkeypatches in `tests/test_approvals_cli.py` updated).
 
@@ -96,7 +96,7 @@ None new (`rapidfuzz`, `tiktoken`, deepagents already installed).
 
 1. `uv run pytest`, `uv run ruff check .`, `uv run ruff format --check .`, `uv run pre-commit run --all-files`.
 2. Measure the fixed prompt (printed by the ceiling test), set `FIXED_PROMPT_CEILING` = round up to 50 + 100; update spec and PRD.
-3. Live, once, at the end (after `unset LANGSMITH_TRACING LANGSMITH_ENDPOINT LANGSMITH_AGENT_ID LANGSMITH_AGENT_ENVIRONMENT LANGSMITH_API_KEY` for any scratch run): `LLM_EVAL_MODEL=cx/gpt-5.6-luna uv run rizzume vault eval` (all gates incl. `tokens_ok`, total <= 300K) and the manual steps in the spec (review in a temp data dir; `vault remember "Do not propose the interests line."` then ingest the PDF into a fresh dir: no interests fact). Results into `research/notes/2026-12-04_v002_live_eval.md`, table shown to bitbyte.
+3. Live, once, at the end (after `unset LANGSMITH_TRACING LANGSMITH_ENDPOINT LANGSMITH_AGENT_ID LANGSMITH_AGENT_ENVIRONMENT LANGSMITH_API_KEY` for any scratch run): `LLM_EVAL_MODEL=cx/gpt-5.6-luna uv run hirelight vault eval` (all gates incl. `tokens_ok`, total <= 300K) and the manual steps in the spec (review in a temp data dir; `vault remember "Do not propose the interests line."` then ingest the PDF into a fresh dir: no interests fact). Results into `research/notes/2026-12-04_v002_live_eval.md`, table shown to bitbyte.
 4. Commit series on branch `feat/vault-v002-review-flow`, e.g. `feat(contracts): Fact v2, MemorySuggestion, IngestReport v3`, `feat(vault): review flow with no silent bullet loss`, `feat(vault): read-only memory and suggest_memory`, `feat(vault): prefs and contact commands`, `docs(vault): V-002 spec, plan, tasks, D46, live eval`.
 
 ## Risks

@@ -1,7 +1,7 @@
 ---
-title: "Rizzume Profile Vault"
+title: "HireLight Profile Vault"
 subtitle: "User and developer guide: how it works, how to run it standalone, every command"
-author: "Rizzume"
+author: "HireLight"
 date: "6 December 2026"
 toc: true
 toc-depth: 3
@@ -14,8 +14,8 @@ documentclass: article
 
 # What the vault is
 
-The Profile vault is component 1 of Rizzume. It is Rizzume's single, verified memory of
-the user: everything Rizzume knows about you that can be backed by evidence. It reads your
+The Profile vault is component 1 of HireLight. It is HireLight's single, verified memory of
+the user: everything HireLight knows about you that can be backed by evidence. It reads your
 CV (the Overleaf `.tex` and the PDF), certificates, transcripts, project write-ups, notes,
 images of documents and your GitHub repos. It reasons about each source, proposes facts
 with evidence, asks you questions when something is unclear or contradicts what it already
@@ -28,9 +28,9 @@ statement was checked against the code on branch `feat/vault-v008-eval` (6 Decem
 Where the PRD and the code differ, the code is described and the difference is listed in
 the section "Where the PRD and the code differ".
 
-## Its place in Rizzume
+## Its place in HireLight
 
-Rizzume is built as independent components on a shared Foundation (contracts, storage,
+HireLight is built as independent components on a shared Foundation (contracts, storage,
 connectors, `llm.py`, config, CLI, eval harness). The vault is built first because every
 later component needs it:
 
@@ -47,9 +47,9 @@ Three rules shape how the vault relates to the rest:
    something new from the user ("I also know Docker", told to the Tailor) they file a
    *proposal* with `vault.api.file_proposal(...)`. The proposal is always `proposed` and
    waits for your review like any other.
-2. **Other components import only `rizzume.components.vault.api`**, never vault internals
+2. **Other components import only `hirelight.components.vault.api`**, never vault internals
    (CLAUDE.md section 8). Everything they need is re-exported there.
-3. **No UI inside the component.** The vault runs from the CLI (`uv run rizzume vault ...`)
+3. **No UI inside the component.** The vault runs from the CLI (`uv run hirelight vault ...`)
    and its Python API; the Orchestrator owns the UI later.
 
 ## The honesty rules
@@ -82,16 +82,16 @@ These rules are enforced in code, not left to the model:
 - All user data lives under `data/` (git-ignored; see "Configuration reference" for the
   layout). Your real CV for the Tailor goes in `data/master/`.
 - Logs go to stderr with emails, Pakistani phone numbers and CNICs masked
-  (`rizzume.log.mask_pii`). Error lines stored in reports are masked the same way.
+  (`hirelight.log.mask_pii`). Error lines stored in reports are masked the same way.
 - LangSmith tracing is off by default. When you turn it on, traces go through a client that
-  masks the same patterns before anything leaves the machine. Rizzume reads `LANGSMITH_*`
+  masks the same patterns before anything leaves the machine. HireLight reads `LANGSMITH_*`
   only from `.env`; values set in your shell are removed from the process at start-up.
 - Only the `search_text` of a confirmed fact is ever sent to the embeddings model (local
   Ollama by default). The contact, questions, reports and proposed facts are never embedded.
-- `uv run rizzume delete-my-data` deletes everything inside the data folder after you type
+- `uv run hirelight delete-my-data` deletes everything inside the data folder after you type
   `delete my data` (or with `--yes`). It refuses dangerous paths (the filesystem root, your
   home folder, the current folder or a parent, a folder holding `.git` or
-  `pyproject.toml`). It does not touch `.env`, `rizzume.toml`, `fixtures/` or LangSmith
+  `pyproject.toml`). It does not touch `.env`, `hirelight.toml`, `fixtures/` or LangSmith
   traces.
 
 # Quick start: run it standalone
@@ -105,9 +105,9 @@ run from the repo root.
 |---|---|---|
 | Python 3.14 | the project targets it | `uv run python --version` |
 | uv | installs and runs everything | `uv --version` |
-| OmniRoute (or any OpenAI-compatible endpoint) | every chat model | `rizzume doctor` |
+| OmniRoute (or any OpenAI-compatible endpoint) | every chat model | `hirelight doctor` |
 | Ollama with `nomic-embed-text` | search, reindex, the CV eval | `ollama list` |
-| `gh` CLI or a GitHub token | only for GitHub ingest | `rizzume vault connect github` |
+| `gh` CLI or a GitHub token | only for GitHub ingest | `hirelight vault connect github` |
 | An editor in `EDITOR` or `VISUAL` | editing facts and rules | falls back to `vi` |
 
 Install the Python dependencies:
@@ -150,12 +150,12 @@ OLLAMA_BASE_URL=http://localhost:11434
 # LangSmith (optional; read from this file only)
 LANGSMITH_TRACING=false
 LANGSMITH_API_KEY=changeme
-LANGSMITH_PROJECT=rizzume
+LANGSMITH_PROJECT=hirelight
 # LANGSMITH_ENDPOINT=https://api.smith.langchain.com
 
 # Paths
-# RIZZUME_DATA_DIR=data
-# RIZZUME_CONFIG=rizzume.toml      # another settings file (the shell's value wins)
+# HIRELIGHT_DATA_DIR=data
+# HIRELIGHT_CONFIG=hirelight.toml      # another settings file (the shell's value wins)
 
 # GitHub (optional): fine-grained, read-only (Metadata and Contents read)
 GITHUB_TOKEN=changeme
@@ -165,12 +165,12 @@ Notes:
 
 - `LLM_MODEL` and `LLM_API_KEY` are required; everything else has a default.
 - `LLM_EVAL_MODEL`, when set, wins over every role. Leave it unset for daily use and set it
-  only for evals (or set it on the command line: `LLM_EVAL_MODEL=... uv run rizzume vault
+  only for evals (or set it on the command line: `LLM_EVAL_MODEL=... uv run hirelight vault
   eval`).
 - `GITHUB_TOKEN` and `LANGSMITH_*` are read **only from `.env`**, never from your shell, so
   a token another tool exported (possibly with write scope) is never used. The placeholder
   `changeme` counts as unset.
-- `RIZZUME_CONFIG` names another settings file. It is read from the shell first, then from
+- `HIRELIGHT_CONFIG` names another settings file. It is read from the shell first, then from
   `.env`, like the other settings (D53).
 - A missing `LLM_MODEL` or `LLM_API_KEY` stops any command that needs a model with one
   line: `missing in .env: LLM_API_KEY, LLM_MODEL (copy .env.example to .env)`.
@@ -201,7 +201,7 @@ the CV eval's second matching pass. Ingest and review never need it.
 ## Check the environment
 
 ```bash
-uv run rizzume doctor
+uv run hirelight doctor
 ```
 
 It runs ten offline-friendly checks and prints one line each, `[ok]`, `[warn]` or
@@ -234,7 +234,7 @@ CV), and the holder-name check protects certificates and transcripts only, not C
 ### Step 1: ingest the CV
 
 ```bash
-uv run rizzume vault ingest fixtures/master/resume.tex
+uv run hirelight vault ingest fixtures/master/resume.tex
 ```
 
 The vault takes its lock, reads the file, runs the agent once and prints one line per
@@ -254,7 +254,7 @@ A `.tex` ingest of this CV measured 50,000 to 74,000 tokens in the V-008 runs (b
 ### Step 2: add the PDF (optional)
 
 ```bash
-uv run rizzume vault ingest fixtures/master/resume.pdf
+uv run hirelight vault ingest fixtures/master/resume.pdf
 ```
 
 The same statements are not stored twice: each matching fact gains the PDF quote as a
@@ -264,8 +264,8 @@ second `Evidence` and is counted as `unchanged`. Expect `proposed 0` or close to
 ### Step 3: look at what is stored
 
 ```bash
-uv run rizzume vault show
-uv run rizzume vault show --status proposed --kind project
+uv run hirelight vault show
+uv run hirelight vault show --status proposed --kind project
 ```
 
 Facts print as `id | kind | status | text`, with bullets indented under their entry,
@@ -275,7 +275,7 @@ the contact as JSON.
 ### Step 4: review
 
 ```bash
-uv run rizzume vault review
+uv run hirelight vault review
 ```
 
 Needs a terminal. It walks orphans first, then each entry with its bullets, then skills
@@ -287,8 +287,8 @@ Confirming embeds each fact through Ollama. Details in "After ingest".
 ### Step 5: answer questions
 
 ```bash
-uv run rizzume vault questions --list   # print, no prompts
-uv run rizzume vault questions          # answer interactively
+uv run hirelight vault questions --list   # print, no prompts
+uv run hirelight vault questions          # answer interactively
 ```
 
 A clean CV usually yields no question. Questions appear when a later document disagrees
@@ -298,28 +298,28 @@ without guessing.
 ### Step 6: preferences and contact
 
 ```bash
-uv run rizzume vault prefs --role "Backend Python Developer" --role "AI/ML Engineer" \
+uv run hirelight vault prefs --role "Backend Python Developer" --role "AI/ML Engineer" \
     --level intern --level junior --remote
-uv run rizzume vault prefs                 # show
-uv run rizzume vault contact               # show
-uv run rizzume vault contact --city Lahore --link portfolio=https://example.com
+uv run hirelight vault prefs                 # show
+uv run hirelight vault contact               # show
+uv run hirelight vault contact --city Lahore --link portfolio=https://example.com
 ```
 
 ### Step 7: search like other components do
 
 ```bash
-uv run rizzume vault search "C++ game developer"
-uv run rizzume vault search "SQL database design role" --kind project --limit 3
+uv run hirelight vault search "C++ game developer"
+uv run hirelight vault search "SQL database design role" --kind project --limit 3
 ```
 
 Each hit prints `rank  score  kind  id  text  (in <entry>)`. If facts were confirmed while
-Ollama was down, run `uv run rizzume vault reindex` first.
+Ollama was down, run `uv run hirelight vault reindex` first.
 
 ### Step 8: GitHub
 
 ```bash
-uv run rizzume vault connect github        # check the login, choose repos, save the ticks
-uv run rizzume vault ingest github         # the checklist again (pre-ticked), then read
+uv run hirelight vault connect github        # check the login, choose repos, save the ticks
+uv run hirelight vault ingest github         # the checklist again (pre-ticked), then read
 ```
 
 `vault connect github` checks the token, then shows the repo checklist and saves your
@@ -332,18 +332,18 @@ without the checklist). Then run `vault review` again.
 ### Step 9: keep it fresh
 
 ```bash
-uv run rizzume vault sync                  # on demand: GitHub, then files read before
+uv run hirelight vault sync                  # on demand: GitHub, then files read before
 ```
 
-To run it daily, enable it in `rizzume.toml` and schedule `vault daily` (see "Keeping
+To run it daily, enable it in `hirelight.toml` and schedule `vault daily` (see "Keeping
 fresh").
 
 ### Step 10: back up
 
 ```bash
-uv run rizzume vault export data/backup.json                   # everything, every status
-uv run rizzume vault export data/profile.json --confirmed-only # what other components see
-uv run rizzume vault import data/backup.json                   # restore, as proposals
+uv run hirelight vault export data/backup.json                   # everything, every status
+uv run hirelight vault export data/profile.json --confirmed-only # what other components see
+uv run hirelight vault import data/backup.json                   # restore, as proposals
 ```
 
 The export file holds your contact details and every fact, so keep it under `data/`
@@ -352,7 +352,7 @@ as `proposed` for `vault review` (see "Export and import" in the command referen
 
 # Core concepts and data model
 
-All shared models live in `src/rizzume/contracts/`, are Pydantic v2 with
+All shared models live in `src/hirelight/contracts/`, are Pydantic v2 with
 `extra="forbid"` (unknown fields are errors) and carry a `schema_version`. JSON Schemas are
 in `contracts/schemas/` and sample instances in `fixtures/contracts/`.
 
@@ -629,7 +629,7 @@ metadata: `sha256`, `content_sha256` (hash without the commits line), `repo`,
 ## The shape in one picture
 
 ```text
-  you (CLI: uv run rizzume vault ...)          other components (Tailor, Scout, ...)
+  you (CLI: uv run hirelight vault ...)          other components (Tailor, Scout, ...)
             |                                         |              |
             v                                         v              v
   +-------------------------------------+    api.reader()     api.file_proposal()
@@ -664,7 +664,7 @@ metadata: `sha256`, `content_sha256` (hash without the commits line), `repo`,
   +---------------------------------------|-----------------------------------------+
                                           v
   +-------------------------------------------------------------------------------+
-  | storage (Foundation): LangGraph SqliteStore in data/rizzume.db                 |
+  | storage (Foundation): LangGraph SqliteStore in data/hirelight.db                 |
   |   (user, profile)  (user, facts)  (user, questions)  (user, sources)            |
   |   (user, memories)  (user, memory_suggestions)  (user, github)  (user, daily)   |
   |   confirmed facts embedded via Ollama nomic-embed-text (search_text only)       |
@@ -802,7 +802,7 @@ A CV run needs about 6 model calls, so the defaults leave wide room.
 
 ## Models and embeddings
 
-All models come from `src/rizzume/llm.py`; nothing else creates one. `model_name_for(role)`
+All models come from `src/hirelight/llm.py`; nothing else creates one. `model_name_for(role)`
 resolves: `LLM_EVAL_MODEL` if set, else the role's own setting (vision falls back to
 `LLM_MODEL_MAIN`), else `LLM_MODEL`. Every chat model is `init_chat_model(provider
 "openai", base_url=LLM_BASE_URL)` with `stream_usage=True` (so token counts arrive through a
@@ -821,7 +821,7 @@ from `RunCounter`, a usage callback that also counts model and tool calls.
 
 ## Storage
 
-The vault uses the Foundation's LangGraph `SqliteStore` in `data/rizzume.db`, opened by
+The vault uses the Foundation's LangGraph `SqliteStore` in `data/hirelight.db`, opened by
 `components/vault/store.py` with the embeddings model and `EMBEDDINGS_DIMS`. Only the
 `search_text` field of an item is embedded (`text_fields=["search_text"]`). Namespaces, all
 under the user id (`default` for the CLI):
@@ -855,17 +855,17 @@ lock.
 
 # What happens when a CV is ingested, phase by phase
 
-This follows `uv run rizzume vault ingest fixtures/master/resume.tex` from the command line
-to the printed report. File references are to `src/rizzume/components/vault/` unless
+This follows `uv run hirelight vault ingest fixtures/master/resume.tex` from the command line
+to the printed report. File references are to `src/hirelight/components/vault/` unless
 another path is given.
 
 ## Phase 0: the command line
 
-1. `rizzume` (root `cli.py`) sets up logging to stderr with PII masking and applies the
+1. `hirelight` (root `cli.py`) sets up logging to stderr with PII masking and applies the
    LangSmith settings from `.env` (shell `LANGSMITH_*` and `LANGCHAIN_*` variables are
    removed from the process first).
-2. The root group reads `rizzume.toml`; if `[components.vault] enabled = false`, it prints
-   `Component 'vault' is disabled in rizzume.toml. ...` and exits 2. Otherwise it imports
+2. The root group reads `hirelight.toml`; if `[components.vault] enabled = false`, it prints
+   `Component 'vault' is disabled in hirelight.toml. ...` and exits 2. Otherwise it imports
    `vault/cli.py` lazily.
 3. `vault ingest` checks its options: `--yes` and `--repos` are for `github` only. The
    word `github` means your repos; `./github` means a folder of that name.
@@ -874,8 +874,8 @@ another path is given.
 
 ## Phase 1: settings, store, lock
 
-`ingest()` loads `AppSettings` (the `[vault]` limits), the data folder (`RIZZUME_DATA_DIR`,
-default `data`) and opens the store `data/rizzume.db` with embeddings. Opening the
+`ingest()` loads `AppSettings` (the `[vault]` limits), the data folder (`HIRELIGHT_DATA_DIR`,
+default `data`) and opens the store `data/hirelight.db` with embeddings. Opening the
 embeddings model sends nothing; only embedding does. Then it takes the vault lock; a
 second run raises `VaultBusy`.
 
@@ -902,8 +902,8 @@ unreadable. A path that does not exist raises `ConnectorError("No such file or f
 You can preview exactly what the agent will see, with no model call:
 
 ```bash
-uv run rizzume connectors fetch files fixtures/master/resume.pdf         # 300 chars
-uv run rizzume connectors fetch files fixtures/master/resume.pdf --full  # all
+uv run hirelight connectors fetch files fixtures/master/resume.pdf         # 300 chars
+uv run hirelight connectors fetch files fixtures/master/resume.pdf --full  # all
 ```
 
 ## Phase 3: per document, the cheap exits
@@ -1186,7 +1186,7 @@ The vision call's tokens are included in the document's counts.
 
 ## GitHub
 
-`uv run rizzume vault ingest github`:
+`uv run hirelight vault ingest github`:
 
 1. **Token.** `GITHUB_TOKEN` from `.env` (fine-grained, read-only: Metadata and Contents
    read), else `gh auth token` run at fetch time and never stored. With neither:
@@ -1334,12 +1334,12 @@ target already has a bullet with the same words, that bullet absorbs it instead.
 **Scripts.** The same rules, without prompts:
 
 ```bash
-uv run rizzume vault confirm fact_9c1d2e3f fact_4a5b6c7d fact_8e9f0a1b   # entries first
-uv run rizzume vault reject fact_9c1d2e3f --move-bullets-to fact_1234abcd
-uv run rizzume vault reject fact_9c1d2e3f --with-bullets
-uv run rizzume vault move fact_4a5b6c7d --to fact_1234abcd
-uv run rizzume vault merge fact_dup00001 --into fact_keep0001
-uv run rizzume vault edit fact_4a5b6c7d          # needs a terminal
+uv run hirelight vault confirm fact_9c1d2e3f fact_4a5b6c7d fact_8e9f0a1b   # entries first
+uv run hirelight vault reject fact_9c1d2e3f --move-bullets-to fact_1234abcd
+uv run hirelight vault reject fact_9c1d2e3f --with-bullets
+uv run hirelight vault move fact_4a5b6c7d --to fact_1234abcd
+uv run hirelight vault merge fact_dup00001 --into fact_keep0001
+uv run hirelight vault edit fact_4a5b6c7d          # needs a terminal
 ```
 
 `vault reject` of an entry with bullets said nowhere else refuses without an option:
@@ -1352,13 +1352,13 @@ deliberately no confirm-everything flag (D46).
 embeddings model. If an entry's search text changes, its confirmed bullets are embedded
 again (their search text holds the entry's). If Ollama is down or slow, the confirm still
 lands: the fact is stored with `embedded: false`, a warning is logged, and `vault review`,
-`vault show` and `rizzume doctor` report it:
+`vault show` and `hirelight doctor` report it:
 
 ```text
 3 facts are not searchable yet: start Ollama, then run "vault reindex"
 ```
 
-`uv run rizzume vault reindex` then embeds every confirmed fact with no vector or a stale
+`uv run hirelight vault reindex` then embeds every confirmed fact with no vector or a stale
 search text, and prints `embedded N, already up to date N, failed N` (exit 1 with a fix line
 if any failed). Running it twice does nothing new. `--all` re-embeds everything (after
 changing `EMBEDDINGS_MODEL`).
@@ -1366,7 +1366,7 @@ changing `EMBEDDINGS_MODEL`).
 ## Questions (`vault questions`)
 
 ```bash
-uv run rizzume vault questions --list
+uv run hirelight vault questions --list
 ```
 
 prints each open question as a block (long lines wrapped here):
@@ -1406,9 +1406,9 @@ numbers; at most 9 options can be picked with one key).
 It ends with `answered N, dismissed N, left N, rules saved N`. Scripts:
 
 ```bash
-uv run rizzume vault answer q_5e6f7a8b --option 2      # numbered as listed (from 1)
-uv run rizzume vault answer q_1a2b3c4d --text "Jan to Dec 2024"
-uv run rizzume vault dismiss q_1a2b3c4d --reason "not relevant"
+uv run hirelight vault answer q_5e6f7a8b --option 2      # numbered as listed (from 1)
+uv run hirelight vault answer q_1a2b3c4d --text "Jan to Dec 2024"
+uv run hirelight vault dismiss q_1a2b3c4d --reason "not relevant"
 ```
 
 `vault answer` needs exactly one of `--option` and `--text` and prints the facts it
@@ -1418,9 +1418,9 @@ kept so they are never asked again.
 ## Memory: rules and suggestions
 
 ```bash
-uv run rizzume vault remember "Do not propose the interests line."
-uv run rizzume vault memory          # 1. Do not propose the interests line.
-uv run rizzume vault forget 1
+uv run hirelight vault remember "Do not propose the interests line."
+uv run hirelight vault memory          # 1. Do not propose the interests line.
+uv run hirelight vault forget 1
 ```
 
 Rules reach `AGENTS.md` in four ways, always with your approval: `vault remember`
@@ -1438,9 +1438,9 @@ Other components never open the store themselves. They call the vault's API.
 ## ProfileReader
 
 ```python
-from rizzume.components.vault import api
+from hirelight.components.vault import api
 
-profile = api.reader()  # user "default", store in data/rizzume.db
+profile = api.reader()  # user "default", store in data/hirelight.db
 
 contact = profile.contact()  # Contact; ProfileNotFoundError if none yet
 prefs = profile.preferences()  # Preferences
@@ -1471,7 +1471,7 @@ left reads as claimed). The stored fact is not changed; the reader returns a cop
 **For tests and out-of-order building**, read a profile JSON file through the same API:
 
 ```python
-from rizzume.storage import ProfileReader
+from hirelight.storage import ProfileReader
 
 profile = ProfileReader.from_file("fixtures/contracts/profile.json")
 profile.facts(kind="skill")
@@ -1509,7 +1509,7 @@ Callers group hits into entries with `part_of`.
 ## Filing a proposal from another component
 
 ```python
-from rizzume.components.vault import api
+from hirelight.components.vault import api
 
 result = api.file_proposal(
     "tailor",  # the filing component (never "vault")
@@ -1538,7 +1538,7 @@ It shows up in `vault review` with `| from tailor`.
 
 ## The rest of the Python API
 
-`rizzume.components.vault.api` re-exports everything a caller needs:
+`hirelight.components.vault.api` re-exports everything a caller needs:
 
 | Function | Purpose |
 |---|---|
@@ -1564,9 +1564,9 @@ store); the run functions also take `data_dir`, `model`, `settings`, `connector`
 ## `vault sync`
 
 ```bash
-uv run rizzume vault sync                  # GitHub, then files
-uv run rizzume vault sync --source github
-uv run rizzume vault sync --source files
+uv run hirelight vault sync                  # GitHub, then files
+uv run hirelight vault sync --source github
+uv run hirelight vault sync --source files
 ```
 
 - **GitHub** (first): with no saved checklist, it is skipped with the line
@@ -1590,7 +1590,7 @@ uv run rizzume vault sync --source files
 `vault sync` does, under a token cap, and never prompts.
 
 1. Off by default: with `[vault.daily] enabled` not true it prints `Daily check is off: set
-   [vault.daily] enabled = true in rizzume.toml` and exits 0.
+   [vault.daily] enabled = true in hirelight.toml` and exits 0.
 2. Runs `sync(max_tokens=[vault.daily] max_tokens)` (default 100,000). The cap counts tokens
    actually spent: once reached, no new document or batch starts (the last one may go
    over), and the rest is skipped with `daily token cap reached; next check`. One GitHub
@@ -1611,7 +1611,7 @@ Daily check 2026-12-06: 1 document read, 7 facts proposed, 0 questions, 13 skipp
 (one line in the terminal), with `; GitHub: <reason>` appended when the GitHub part
 failed. `vault daily --last` prints the last report in full.
 
-Enable it in `rizzume.toml`:
+Enable it in `hirelight.toml`:
 
 ```toml
 [vault.daily]
@@ -1628,29 +1628,29 @@ login) must work without a prompt.
 **cron** (`crontab -e`), every day at 09:00:
 
 ```text
-0 9 * * * cd /path/to/rizzume && uv run rizzume vault daily >> data/daily.log 2>&1
+0 9 * * * cd /path/to/hirelight && uv run hirelight vault daily >> data/daily.log 2>&1
 ```
 
 If cron cannot find `uv`, use its full path (`which uv`), for example
 `$HOME/.local/bin/uv`.
 
-**systemd user timer.** `~/.config/systemd/user/rizzume-daily.service`:
+**systemd user timer.** `~/.config/systemd/user/hirelight-daily.service`:
 
 ```text
 [Unit]
-Description=Rizzume vault daily check
+Description=HireLight vault daily check
 
 [Service]
 Type=oneshot
-WorkingDirectory=/path/to/rizzume
-ExecStart=/usr/bin/env uv run rizzume vault daily
+WorkingDirectory=/path/to/hirelight
+ExecStart=/usr/bin/env uv run hirelight vault daily
 ```
 
-`~/.config/systemd/user/rizzume-daily.timer`:
+`~/.config/systemd/user/hirelight-daily.timer`:
 
 ```text
 [Unit]
-Description=Run the Rizzume vault daily check
+Description=Run the HireLight vault daily check
 
 [Timer]
 OnCalendar=daily
@@ -1664,9 +1664,9 @@ Then:
 
 ```bash
 systemctl --user daemon-reload
-systemctl --user enable --now rizzume-daily.timer
-systemctl --user list-timers rizzume-daily.timer
-journalctl --user -u rizzume-daily.service      # the printed report
+systemctl --user enable --now hirelight-daily.timer
+systemctl --user list-timers hirelight-daily.timer
+journalctl --user -u hirelight-daily.service      # the printed report
 ```
 
 `Persistent=true` runs a missed check after the machine wakes. If `uv` is not on the
@@ -1675,35 +1675,35 @@ additions to the version in `vault daily --help`.
 
 # Complete command reference
 
-Taken from `uv run rizzume vault --help` and each subcommand's `--help` (run 6 December
-2026), checked against `vault/cli.py`. Every command is run as `uv run rizzume ...` from
+Taken from `uv run hirelight vault --help` and each subcommand's `--help` (run 6 December
+2026), checked against `vault/cli.py`. Every command is run as `uv run hirelight ...` from
 the repo root. Boolean options are Typer flags with a `--no-...` twin where shown. Exit
 code 0 means success; 1 means an error was printed or a run was incomplete.
 
 ## Root commands
 
-### `rizzume --help` and `rizzume --version`
+### `hirelight --help` and `hirelight --version`
 
 Lists the built-in commands (`doctor`, `delete-my-data`, `connectors`, `approvals`) and
 every enabled component (`vault`). `--version` prints the installed version.
 `--install-completion` and `--show-completion` set up shell completion.
 
-### `rizzume doctor`
+### `hirelight doctor`
 
-Synopsis: `rizzume doctor`. No options. Runs ten checks (Python, uv, `.env` keys and the
+Synopsis: `hirelight doctor`. No options. Runs ten checks (Python, uv, `.env` keys and the
 resolved vision model, OmniRoute `GET /models`, Ollama and the embeddings model, LangSmith,
 TeX engine, data folder, search index, GitHub token source) and prints one line each. Exit
-1 if any check fails; warnings do not fail. It works even when `rizzume.toml` is broken.
+1 if any check fails; warnings do not fail. It works even when `hirelight.toml` is broken.
 
-### `rizzume delete-my-data`
+### `hirelight delete-my-data`
 
-Synopsis: `rizzume delete-my-data [--yes]`. Deletes everything inside `RIZZUME_DATA_DIR`
+Synopsis: `hirelight delete-my-data [--yes]`. Deletes everything inside `HIRELIGHT_DATA_DIR`
 after listing it and asking you to type `delete my data` (`--yes` skips the prompt).
 Refuses the filesystem root, your home folder, the current folder or its parents, and any
 folder with `.git` or `pyproject.toml`. Prints `Nothing to delete in <path>.` for an empty
-folder. Does not touch `.env`, `rizzume.toml`, `fixtures/` or LangSmith traces.
+folder. Does not touch `.env`, `hirelight.toml`, `fixtures/` or LangSmith traces.
 
-### `rizzume connectors list`
+### `hirelight connectors list`
 
 Shows each connector with its state (`enabled` unless `[connectors.<name>] enabled =
 false`), capabilities and description:
@@ -1713,15 +1713,15 @@ files       enabled   read_files      Local files: PDF, .docx, .tex, .md, .txt a
 github      enabled   read_repos      Your GitHub repos, read-only: metadata, ...
 ```
 
-### `rizzume connectors fetch NAME TARGET [--full]`
+### `hirelight connectors fetch NAME TARGET [--full]`
 
 Runs a connector and previews what it extracts: name, media type, character count, the
 metadata, and the first 300 characters (`--full` prints all), then skipped items. No model
 call. Use it to see what the vault agent will see:
-`rizzume connectors fetch files fixtures/master/resume.pdf`. For `github`, `TARGET` is a
+`hirelight connectors fetch files fixtures/master/resume.pdf`. For `github`, `TARGET` is a
 comma-separated `owner/repo` list and it calls the GitHub API (GET only).
 
-### `rizzume approvals list|review`
+### `hirelight approvals list|review`
 
 Not used by the vault (nothing in the vault leaves the machine, so it files no
 `ApprovalRequest`). Listed for completeness.
@@ -1730,7 +1730,7 @@ Not used by the vault (nothing in the vault leaves the machine, so it files no
 
 ### `vault ingest`
 
-Synopsis: `rizzume vault ingest PATH [--force] [--yes] [--repos A,B]`
+Synopsis: `hirelight vault ingest PATH [--force] [--yes] [--repos A,B]`
 
 Reads a file, a folder (recursively) or, with the word `github`, your GitHub repos into
 proposed facts, the contact and questions. Nothing is confirmed.
@@ -1745,12 +1745,12 @@ proposed facts, the contact and questions. Nothing is confirmed.
 Examples:
 
 ```bash
-uv run rizzume vault ingest fixtures/master/resume.tex
-uv run rizzume vault ingest ~/Documents/certificates/
-uv run rizzume vault ingest fixtures/master/resume.tex --force
-uv run rizzume vault ingest github
-uv run rizzume vault ingest github --yes
-uv run rizzume vault ingest github --repos story_scene,space_invaders
+uv run hirelight vault ingest fixtures/master/resume.tex
+uv run hirelight vault ingest ~/Documents/certificates/
+uv run hirelight vault ingest fixtures/master/resume.tex --force
+uv run hirelight vault ingest github
+uv run hirelight vault ingest github --yes
+uv run hirelight vault ingest github --repos story_scene,space_invaders
 ```
 
 Notes: takes the vault lock; prints the report; in a terminal, asks about rule
@@ -1760,7 +1760,7 @@ repo was read.`; nothing to read prints `No repos to read.`
 
 ### `vault connect`
 
-Synopsis: `rizzume vault connect github [--yes]`
+Synopsis: `hirelight vault connect github [--yes]`
 
 Checks GitHub access, then chooses the repos to read (D53). It prints `GitHub login:
 <login>` and `token: token from .env` or `token: gh login (can write to your repos; a
@@ -1773,7 +1773,7 @@ connected.`
 
 ### `vault export`
 
-Synopsis: `rizzume vault export FILE [--confirmed-only] [--force]`
+Synopsis: `hirelight vault export FILE [--confirmed-only] [--force]`
 
 Writes the vault as one `Profile` JSON (contract v1): contact, preferences and every fact
 with its status, evidence, `original_text` and `proposed_by`. `--confirmed-only` writes
@@ -1787,7 +1787,7 @@ your CV or run "vault contact")`. No model, no network, no lock.
 
 ### `vault import`
 
-Synopsis: `rizzume vault import FILE`
+Synopsis: `hirelight vault import FILE`
 
 Loads a `Profile` JSON as proposals, in plain Python under the vault lock (D53):
 
@@ -1808,7 +1808,7 @@ Loads a `Profile` JSON as proposals, in plain Python under the vault lock (D53):
 
 ### `vault sync`
 
-Synopsis: `rizzume vault sync [--source github|files]`
+Synopsis: `hirelight vault sync [--source github|files]`
 
 Reads new or changed GitHub repos (saved ticks) and then changed files read before. No
 token cap. `--source` must be `github` or `files` (`--source must be github or files.`).
@@ -1817,7 +1817,7 @@ incomplete or on `VaultBusy` or a config error.
 
 ### `vault daily`
 
-Synopsis: `rizzume vault daily [--last]`
+Synopsis: `hirelight vault daily [--last]`
 
 The daily check: what `vault sync` does, under `[vault.daily] max_tokens`; off until
 `[vault.daily] enabled = true`. `--last / --no-last` (default off) prints the last saved
@@ -1826,7 +1826,7 @@ incomplete or GitHub failed. Its `--help` shows the cron line and the systemd un
 
 ### `vault show`
 
-Synopsis: `rizzume vault show [--status STATUS] [--kind KIND]`
+Synopsis: `hirelight vault show [--status STATUS] [--kind KIND]`
 
 Lists what the vault holds: the last daily summary, the not-searchable warning, facts
 (`id | kind | status | text`, bullets indented, `(edited)` after edited text), the count of
@@ -1835,19 +1835,19 @@ is `proposed`, `confirmed` or `rejected`; `--kind` is any fact kind. With no mat
 `No facts.`
 
 ```bash
-uv run rizzume vault show --status confirmed --kind skill
+uv run hirelight vault show --status confirmed --kind skill
 ```
 
 ### `vault review`
 
-Synopsis: `rizzume vault review`. No options; needs a terminal.
+Synopsis: `hirelight vault review`. No options; needs a terminal.
 
 Walks orphans, entries with their bullets, skills by category, other facts, then pending
 rule suggestions; see "Review". Ends with the counts line.
 
 ### `vault search`
 
-Synopsis: `rizzume vault search QUERY [--kind KIND ...] [--limit N] [--min-score X]
+Synopsis: `hirelight vault search QUERY [--kind KIND ...] [--limit N] [--min-score X]
 [--rerank]`
 
 Searches confirmed facts by meaning, exactly as other components see them.
@@ -1863,8 +1863,8 @@ Searches confirmed facts by meaning, exactly as other components see them.
 Output: `rank  score  kind  id  text  (in <entry name>)`, or `No confirmed facts match.`
 
 ```bash
-uv run rizzume vault search "Python backend API job" --kind project --kind experience
-uv run rizzume vault search "C++ game developer" --rerank
+uv run hirelight vault search "Python backend API job" --kind project --kind experience
+uv run hirelight vault search "C++ game developer" --rerank
 ```
 
 Needs Ollama; when it is down: the error plus `fix: start Ollama ("ollama serve"), then run
@@ -1872,7 +1872,7 @@ Needs Ollama; when it is down: the error plus `fix: start Ollama ("ollama serve"
 
 ### `vault reindex`
 
-Synopsis: `rizzume vault reindex [--all]`
+Synopsis: `hirelight vault reindex [--all]`
 
 Embeds confirmed facts with no vector or a stale search text (confirmed before V-007, or
 while Ollama was down). `--all` re-embeds every confirmed fact (after changing
@@ -1883,14 +1883,14 @@ be found by its old text until this runs.
 
 ### `vault confirm`
 
-Synopsis: `rizzume vault confirm FACT_ID...`
+Synopsis: `hirelight vault confirm FACT_ID...`
 
 Confirms facts in the order given; give entries before their bullets. Prints
 `<id>: confirmed` or `<id>: <reason>` per id; exit 1 if any was refused.
 
 ### `vault reject`
 
-Synopsis: `rizzume vault reject FACT_ID [--move-bullets-to ENTRY_ID] [--with-bullets]`
+Synopsis: `hirelight vault reject FACT_ID [--move-bullets-to ENTRY_ID] [--with-bullets]`
 
 Rejects a fact (proposed or confirmed). For an entry, bullets said in the same words
 elsewhere give their evidence to that copy; other bullets need `--move-bullets-to`
@@ -1900,21 +1900,21 @@ no `--reason` option.
 
 ### `vault edit`
 
-Synopsis: `rizzume vault edit FACT_ID`. Needs a terminal.
+Synopsis: `hirelight vault edit FACT_ID`. Needs a terminal.
 
 Opens the fact's text and details in your editor (see "Review"). Prints `<id>: <text>`, or
 `Nothing changed.`
 
 ### `vault move`
 
-Synopsis: `rizzume vault move FACT_ID --to ENTRY_ID`
+Synopsis: `hirelight vault move FACT_ID --to ENTRY_ID`
 
 Moves a bullet under another live entry of the same kind. It stays confirmed only if it
 was confirmed and the new entry is confirmed. A same-words bullet there absorbs it.
 
 ### `vault merge`
 
-Synopsis: `rizzume vault merge FACT_ID --into FACT_ID`
+Synopsis: `hirelight vault merge FACT_ID --into FACT_ID`
 
 Merges a duplicate into the fact it repeats (same kind; entry into entry, bullet into
 bullet). The duplicate's evidence goes to the kept fact and it is rejected; an entry's
@@ -1922,7 +1922,7 @@ bullets move under the kept entry (or are absorbed by same-words bullets there).
 
 ### `vault questions`
 
-Synopsis: `rizzume vault questions [--list]`
+Synopsis: `hirelight vault questions [--list]`
 
 `--list` prints open questions without asking (works without a terminal; `No open
 questions.` if none). Without it, needs a terminal and walks each open question; see
@@ -1930,7 +1930,7 @@ questions.` if none). Without it, needs a terminal and walks each open question;
 
 ### `vault answer`
 
-Synopsis: `rizzume vault answer QUESTION_ID (--option N | --text TEXT)`
+Synopsis: `hirelight vault answer QUESTION_ID (--option N | --text TEXT)`
 
 Answers with an option number as listed (from 1; option 1 keeps the stored fact) or a typed
 answer (changes no fact). Exactly one of the two: `Give exactly one of --option and
@@ -1938,13 +1938,13 @@ answer (changes no fact). Exactly one of the two: `Give exactly one of --option 
 
 ### `vault dismiss`
 
-Synopsis: `rizzume vault dismiss QUESTION_ID [--reason TEXT]`
+Synopsis: `hirelight vault dismiss QUESTION_ID [--reason TEXT]`
 
 Closes a question without an answer; no fact changes. Prints `<id>: dismissed`.
 
 ### `vault remember`
 
-Synopsis: `rizzume vault remember NOTE`
+Synopsis: `hirelight vault remember NOTE`
 
 Saves a standing rule. Prints `Saved: <rule>`, or `Not saved: <reason>.` (empty, over 300
 characters, contains an email, phone or CNIC, already saved, or memory full at 4,000
@@ -1952,16 +1952,16 @@ characters).
 
 ### `vault memory`
 
-Synopsis: `rizzume vault memory`. Lists the rules numbered, or `No rules.`
+Synopsis: `hirelight vault memory`. Lists the rules numbered, or `No rules.`
 
 ### `vault forget`
 
-Synopsis: `rizzume vault forget NUMBER`. Removes rule `NUMBER` as numbered by `vault
+Synopsis: `hirelight vault forget NUMBER`. Removes rule `NUMBER` as numbered by `vault
 memory`; prints `Removed: <rule>` or `there is no rule N`.
 
 ### `vault prefs`
 
-Synopsis: `rizzume vault prefs [--role R ...] [--level L ...] [--city C ...] [--remote |
+Synopsis: `hirelight vault prefs [--role R ...] [--level L ...] [--city C ...] [--remote |
 --no-remote] [--salary-floor N] [--clear-salary-floor] [--daily-cap N]`
 
 With no flags, shows the preferences; with flags, changes them and then shows them. List
@@ -1981,7 +1981,7 @@ Invalid values print `Not saved: <field>: <problem>` and store nothing.
 
 ### `vault contact`
 
-Synopsis: `rizzume vault contact [--name N] [--email E] [--phone P] [--city C] [--link
+Synopsis: `hirelight vault contact [--name N] [--email E] [--phone P] [--city C] [--link
 key=url ...]`
 
 Shows the contact as JSON, or changes it with flags. Your typing always wins over any CV.
@@ -1990,7 +1990,7 @@ Shows the contact as JSON, or changes it with flags. Your typing always wins ove
 
 ### `vault eval`
 
-Synopsis: `rizzume vault eval [--dataset files|github | --all] [--case NAME] [--upload]`
+Synopsis: `hirelight vault eval [--dataset files|github | --all] [--case NAME] [--upload]`
 
 Runs the vault's evals and prints the pass/fail table; exit 1 on any failure.
 
@@ -2004,7 +2004,7 @@ Runs the vault's evals and prints the pass/fail table; exit 1 on any failure.
 | `--upload / --no-upload` | also sync the dataset and results to LangSmith (needs `LANGSMITH_API_KEY` in `.env`; the upload client masks PII) |
 
 ```bash
-LLM_EVAL_MODEL=cx/gpt-5.6-luna uv run rizzume vault eval --all
+LLM_EVAL_MODEL=cx/gpt-5.6-luna uv run hirelight vault eval --all
 ```
 
 Requirements: `LLM_EVAL_MODEL` set (every eval refuses to start without a pinned model);
@@ -2019,9 +2019,9 @@ a smoke check.
 
 # Configuration reference
 
-## `rizzume.toml` (product settings, committed)
+## `hirelight.toml` (product settings, committed)
 
-Read from `./rizzume.toml`, or the file named by `RIZZUME_CONFIG` (shell, then `.env`). A
+Read from `./hirelight.toml`, or the file named by `HIRELIGHT_CONFIG` (shell, then `.env`). A
 missing file means defaults; an invalid value prints `Invalid config: <file>: <field>:
 <problem>`. Environment variables and `.env` can never change these settings. Unknown
 top-level keys are errors.
@@ -2065,12 +2065,12 @@ max_tool_calls = 150
 | `EMBEDDINGS_MODEL` | `ollama:nomic-embed-text` | `llm.py`, store | `provider:model` |
 | `EMBEDDINGS_DIMS` | 768 | store | vector size |
 | `OLLAMA_BASE_URL` | `http://localhost:11434` | `llm.py`, doctor | |
-| `RIZZUME_DATA_DIR` | `data` | storage, lock | where everything user-specific lives |
-| `RIZZUME_CONFIG` | `rizzume.toml` | config | the shell's value wins over `.env` |
+| `HIRELIGHT_DATA_DIR` | `data` | storage, lock | where everything user-specific lives |
+| `HIRELIGHT_CONFIG` | `hirelight.toml` | config | the shell's value wins over `.env` |
 | `GITHUB_TOKEN` | unset | GitHub connector | `.env` only; else `gh auth token` |
-| `LANGSMITH_TRACING`, `_API_KEY`, `_PROJECT`, `_ENDPOINT` | false, unset, `rizzume`, the public API | logging, evals | `.env` only; shell values removed |
+| `LANGSMITH_TRACING`, `_API_KEY`, `_PROJECT`, `_ENDPOINT` | false, unset, `hirelight`, the public API | logging, evals | `.env` only; shell values removed |
 
-The `LLM_*`, `EMBEDDINGS_*`, `OLLAMA_*` and `RIZZUME_DATA_DIR` values can also come from the
+The `LLM_*`, `EMBEDDINGS_*`, `OLLAMA_*` and `HIRELIGHT_DATA_DIR` values can also come from the
 shell, which wins over `.env` (pydantic-settings).
 
 ## Constants in code (not settings)
@@ -2091,11 +2091,11 @@ shell, which wins over `.env` (pydantic-settings).
 
 ## The data folder
 
-Everything under `RIZZUME_DATA_DIR` (default `data/`, git-ignored):
+Everything under `HIRELIGHT_DATA_DIR` (default `data/`, git-ignored):
 
 | Path | What | Created by |
 |---|---|---|
-| `data/rizzume.db` | one SQLite file: the LangGraph store (all vault namespaces, vectors), plus the Foundation's job and approval tables and checkpoints | first use |
+| `data/hirelight.db` | one SQLite file: the LangGraph store (all vault namespaces, vectors), plus the Foundation's job and approval tables and checkpoints | first use |
 | `data/vault/sources/<doc_id>.txt` | the extracted text of each ingested document (a GitHub batch: the combined text) | each ingest |
 | `data/vault/sources/<doc_id>.<ext>` | the original image next to its transcript | image ingest |
 | `data/vault/run.lock` | the vault lock file (empty) | first locked run |
@@ -2105,7 +2105,7 @@ Everything under `RIZZUME_DATA_DIR` (default `data/`, git-ignored):
 | `data/daily.log` | only if your cron line redirects there | cron |
 
 Your rules (`AGENTS.md`), checklist ticks, the last daily report and the ingest records are
-inside `rizzume.db`, not separate files. `rizzume delete-my-data` removes all of it.
+inside `hirelight.db`, not separate files. `hirelight delete-my-data` removes all of it.
 
 # Evals and quality
 
@@ -2227,7 +2227,7 @@ is never a stale lock to delete.
 **`missing in .env: LLM_API_KEY, LLM_MODEL (copy .env.example to .env)`.** `.env` is
 missing or lacks a key. `vault ingest` builds the chat model before it reads any file, so
 this happens even for a file that would be skipped. `cp .env.example .env`, fill it in and
-run `uv run rizzume doctor`.
+run `uv run hirelight doctor`.
 
 **"already ingested on 2026-12-04".** The same bytes were ingested before (renaming does
 not change that). Use `--force` to read it again; existing facts then gain evidence or stay
@@ -2236,7 +2236,7 @@ unchanged.
 **A document is `incomplete`.** The reason line under it says why: a call limit
 (`[vault] max_model_calls` or `max_tool_calls`), a network or model error, or a timeout.
 What it proposed is kept, it is not recorded, and the command exits 1. Run the same ingest
-again; raise the limits in `rizzume.toml` only if a limit is the cause.
+again; raise the limits in `hirelight.toml` only if a limit is the cause.
 
 **"stored contact differs: email, links.portfolio".** The CV header disagrees with the
 stored contact. Nothing changed. If the new value is right, set it: `vault contact --email
@@ -2248,7 +2248,7 @@ empty pages is read, with an ignore line naming the pages.
 
 **"no readable text in the image" or an image `incomplete`.** The vision model found no
 text, or the call failed (for example a model that does not accept images). Set
-`LLM_MODEL_VISION` to a model that reads images; `rizzume doctor` shows the resolved vision
+`LLM_MODEL_VISION` to a model that reads images; `hirelight doctor` shows the resolved vision
 model.
 
 **"No GitHub token: set GITHUB_TOKEN in .env (read-only token) or run 'gh auth login'".**
@@ -2282,24 +2282,24 @@ preflight could not embed. Start Ollama.
 is ignored; `changeme` counts as unset).
 
 **LangSmith: "LANGSMITH_TRACING is on but LANGSMITH_API_KEY is not set; tracing is off".**
-Tracing is turned on in `.env` without a key. Rizzume removes `LANGSMITH_*` and
+Tracing is turned on in `.env` without a key. HireLight removes `LANGSMITH_*` and
 `LANGCHAIN_*` variables inherited from the shell at start-up, so other tools' setups never
-receive Rizzume data. For scratch Python runs outside the CLI, unset them yourself first.
+receive HireLight data. For scratch Python runs outside the CLI, unset them yourself first.
 
 **"Not a terminal: nothing was decided."** `vault review`, `vault edit` and interactive
 `vault questions` need a terminal. In scripts use `vault confirm`, `vault reject`, `vault
 answer`, `vault dismiss` and `vault questions --list`.
 
-**"Daily check is off: set [vault.daily] enabled = true in rizzume.toml".** Enable it, or
+**"Daily check is off: set [vault.daily] enabled = true in hirelight.toml".** Enable it, or
 use `vault sync`.
 
 **The daily check skipped GitHub with `not used: run "vault ingest github" once to choose
 repos`.** No checklist was ever confirmed. Run `vault ingest github` once.
 
-**"Component 'vault' is disabled in rizzume.toml."** Set `enabled = true` under
+**"Component 'vault' is disabled in hirelight.toml."** Set `enabled = true` under
 `[components.vault]`.
 
-**"Invalid config: rizzume.toml: ..."** A bad TOML value or an unknown key. `rizzume
+**"Invalid config: hirelight.toml: ..."** A bad TOML value or an unknown key. `hirelight
 doctor` still runs and reports it.
 
 **Not saved: the rule contains an email, phone number or CNIC; rules are not facts.**
@@ -2352,7 +2352,7 @@ From `research/SESSION.md` (carried over after V-008) and the specs:
 # Where the PRD and the code differ
 
 The code wins; these are the differences found while writing this guide. V-009 closed three
-more: export and import, `connect github` choosing repos, and `RIZZUME_CONFIG` from `.env`.
+more: export and import, `connect github` choosing repos, and `HIRELIGHT_CONFIG` from `.env`.
 
 1. **The Python API differs in names and shape.** The PRD's `ingest(source)` covers files
    only; GitHub is `ingest_github(repos=None)` (D49). `answer(question_id, option, text)`
@@ -2408,13 +2408,13 @@ more: export and import, `connect github` choosing repos, and `RIZZUME_CONFIG` f
 
 # File map
 
-Under `src/rizzume/components/vault/`:
+Under `src/hirelight/components/vault/`:
 
 | File | Role |
 |---|---|
 | `manifest.py` | the component's manifest: name, description, CLI, API and subagent entry points |
 | `api.py` | the public API: `ingest`, `ingest_github`, `sync`, `daily`, `reader`, `reindex`, report helpers, and re-exports |
-| `cli.py` | the `rizzume vault ...` commands (Typer), report printing, the GitHub checklist loop |
+| `cli.py` | the `hirelight vault ...` commands (Typer), report printing, the GitHub checklist loop |
 | `agent.py` | the deep agent: system prompt, backend routes, permissions, harness profile, memory template, repo-reader, first messages, `as_subagent()` |
 | `tools.py` | `VaultRun` and the nine tools; every write check (`_record`, guard, holder match, contact checks, withdrawal) |
 | `text.py` | quote finding with layout folding, evidence locations, `same_text`, `similarity` |
@@ -2442,16 +2442,16 @@ Foundation parts the vault uses:
 
 | File | Role |
 |---|---|
-| `src/rizzume/contracts/profile.py`, `vault.py`, `documents.py` | the shared models |
-| `src/rizzume/storage/profile.py`, `db.py` | store writes, `ProfileReader`, search, reindex, opening SQLite |
-| `src/rizzume/connectors/files.py`, `github.py` | the two connectors |
-| `src/rizzume/llm.py` | model roles, `NomicEmbeddings`, `track_usage`, `pinned_model` |
-| `src/rizzume/config.py` | settings classes (`.env`, `rizzume.toml`) |
-| `src/rizzume/log.py`, `privacy.py` | PII masking, LangSmith setup, safe deletion |
-| `src/rizzume/doctor.py`, `cli.py` | environment checks, the root CLI |
-| `src/rizzume/approvals.py` | `edit_text` (the editor helper) |
-| `src/rizzume/evals/harness.py` | the shared eval harness |
-| `rizzume.toml`, `.env.example` | settings |
+| `src/hirelight/contracts/profile.py`, `vault.py`, `documents.py` | the shared models |
+| `src/hirelight/storage/profile.py`, `db.py` | store writes, `ProfileReader`, search, reindex, opening SQLite |
+| `src/hirelight/connectors/files.py`, `github.py` | the two connectors |
+| `src/hirelight/llm.py` | model roles, `NomicEmbeddings`, `track_usage`, `pinned_model` |
+| `src/hirelight/config.py` | settings classes (`.env`, `hirelight.toml`) |
+| `src/hirelight/log.py`, `privacy.py` | PII masking, LangSmith setup, safe deletion |
+| `src/hirelight/doctor.py`, `cli.py` | environment checks, the root CLI |
+| `src/hirelight/approvals.py` | `edit_text` (the editor helper) |
+| `src/hirelight/evals/harness.py` | the shared eval harness |
+| `hirelight.toml`, `.env.example` | settings |
 | `fixtures/master/`, `fixtures/contracts/` | real CV and file fixtures, contract samples |
 | `prd/01-profile-vault.md`, `specs/vault/`, `research/` | the PRD, specs and decisions D42 to D52 |
 

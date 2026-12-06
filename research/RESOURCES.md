@@ -1,4 +1,4 @@
-# Rizzume: resources register
+# HireLight: resources register
 
 One place for every source, site, API, tool, project and reference found while researching and planning, with what we decided. Updated 24 Nov 2026.
 

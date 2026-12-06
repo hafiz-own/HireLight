@@ -6,8 +6,8 @@ from pathlib import Path
 from langchain.messages import AIMessage
 from langgraph.store.memory import InMemoryStore
 
-from rizzume.components.vault import memory
-from rizzume.components.vault.api import (
+from hirelight.components.vault import memory
+from hirelight.components.vault.api import (
     GITHUB_TIP,
     daily,
     daily_failed,
@@ -15,10 +15,10 @@ from rizzume.components.vault.api import (
     ingest,
     last_daily,
 )
-from rizzume.config import AppSettings, DailySettings, VaultSettings
-from rizzume.contracts import DocumentResult, IngestReport, SkippedFile
-from rizzume.storage import load_questions
-from rizzume.testing import tool_call
+from hirelight.config import AppSettings, DailySettings, VaultSettings
+from hirelight.contracts import DocumentResult, IngestReport, SkippedFile
+from hirelight.storage import load_questions
+from hirelight.testing import tool_call
 
 DONE = AIMessage(content="Done.")
 
@@ -49,11 +49,11 @@ def test_on_runs_the_sync_saves_the_report_and_decides_nothing(
     tmp_path: Path, store: InMemoryStore, github_replay: Callable, scripted: Callable
 ) -> None:
     note = tmp_path / "fyp.md"
-    note.write_text("# FYP\n\nI built Rizzume.\n")
+    note.write_text("# FYP\n\nI built HireLight.\n")
     first, _ = scripted(DONE)
     ingest(note, store=store, data_dir=tmp_path, model=first, settings=AppSettings())
-    note.write_text("# FYP\n\nI built Rizzume in 2026.\n")
-    question = {"question": "Was Rizzume a team project?", "context": "fyp.md does not say."}
+    note.write_text("# FYP\n\nI built HireLight in 2026.\n")
+    question = {"question": "Was HireLight a team project?", "context": "fyp.md does not say."}
     rule = {"note": "Word FYP facts in the past tense.", "reason": "fyp.md is finished work."}
     model, _ = scripted(
         tool_call("ask_question", question, "q1"), tool_call("suggest_memory", rule, "m1"), DONE

@@ -22,11 +22,11 @@ Keep the user's portfolio in step with what the Profile vault knows: new project
 ## 3. Standalone interface
 
 ```bash
-uv run rizzume portfolio connect --repo <owner/name> [--build "npm run build"]
-uv run rizzume portfolio check            # what is missing, outdated or unsupported
-uv run rizzume portfolio propose          # creates the branch + diff locally, shows the approval prompt
-uv run rizzume portfolio publish <change_id>
-uv run rizzume portfolio eval
+uv run hirelight portfolio connect --repo <owner/name> [--build "npm run build"]
+uv run hirelight portfolio check            # what is missing, outdated or unsupported
+uv run hirelight portfolio propose          # creates the branch + diff locally, shows the approval prompt
+uv run hirelight portfolio publish <change_id>
+uv run hirelight portfolio eval
 ```
 
 Python API: `analyse() -> PortfolioReport`, `propose() -> PortfolioChange`, `publish(change_id, decision)`.
@@ -57,7 +57,7 @@ Python API: `analyse() -> PortfolioReport`, `propose() -> PortfolioChange`, `pub
 | `P-004-publish` | PR or push after approval | Live test (marked) opens a PR on a test repo |
 | `P-005-eval` | Eval on fixture sites | Thresholds below |
 
-`PortfolioChange` is added to `src/rizzume/contracts/` at version 1 by the first Portfolio spec (v2, D31).
+`PortfolioChange` is added to `src/hirelight/contracts/` at version 1 by the first Portfolio spec (v2, D31).
 
 ## 7. Judgment criteria and thresholds
 
@@ -72,5 +72,5 @@ Redesigning the site, hosting or deploying it, any UI.
 
 ## 9. Decided
 
-- The user must connect GitHub and point Rizzume at the relevant portfolio repo (and give its build command, if any). Framework is detected, not assumed.
+- The user must connect GitHub and point HireLight at the relevant portfolio repo (and give its build command, if any). Framework is detected, not assumed.
 - Changes land as a pull request by default.

@@ -157,7 +157,7 @@ None new. python-docx, pypdf and rapidfuzz are already installed. ImageMagick an
    - one ingest of each of the 7 files;
    - per file: tokens, calls, type, facts, questions and ignore lines go to `research/notes/2026-12-04_v004_live_eval.md`;
    - **stop:** the budget numbers go to bitbyte for approval.
-3. `LLM_EVAL_MODEL=cx/gpt-5.6-luna uv run rizzume vault eval --dataset files`, then `LLM_EVAL_MODEL=cx/gpt-5.6-luna uv run rizzume vault eval`. Both tables go to bitbyte and are saved in the note.
+3. `LLM_EVAL_MODEL=cx/gpt-5.6-luna uv run hirelight vault eval --dataset files`, then `LLM_EVAL_MODEL=cx/gpt-5.6-luna uv run hirelight vault eval`. Both tables go to bitbyte and are saved in the note.
 4. Commit series on `feat/vault-v004-any-file` (no `.env`, no `data/`), then the handoff (overwrite `research/SESSION.md`) and the prompt to clear the session.
 
 ## Risks

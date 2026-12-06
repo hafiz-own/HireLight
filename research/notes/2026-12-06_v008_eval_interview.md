@@ -14,7 +14,7 @@ Findings and measurements behind D52 and `specs/vault/V-008-eval/spec.md`.
 - Verified with `FilesConnector().fetch(...)` (pypdf): the text has the labels but no URLs.
   `propose_contact` drops a link whose bare URL is not in the text (`tools.py` line 567), so
   the expected contact is name, email and phone with no links.
-- Gold list: `src/rizzume/components/vault/evals/abdullah_gold.json`, 48 facts drafted by
+- Gold list: `src/hirelight/components/vault/evals/abdullah_gold.json`, 48 facts drafted by
   Claude from the extracted text by hand (no model) for bitbyte to check line by line:
   1 education entry + 1 coursework bullet; 1 experience entry + 5 bullets (sub-headings folded
   away: `token_set_ratio` gives 100 when one token set contains the other, so a bullet with or
@@ -63,7 +63,7 @@ are weaker evidence.
 
 ## Eval harness facts checked
 
-- `src/rizzume/evals/harness.py` runs `langsmith.evaluate(..., max_concurrency=1)` once per
+- `src/hirelight/evals/harness.py` runs `langsmith.evaluate(..., max_concurrency=1)` once per
   example and saves only the summary report (`data/evals/<component>/<ts>.json`); per-case
   outputs are lost (V-004 note: the extra turns "could not be inspected").
 - The vault CV eval has per-document token budgets (`tokens_ok`) but no total gate; the

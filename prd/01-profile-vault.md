@@ -9,7 +9,7 @@
 
 ## 1. Purpose
 
-Rizzume's single, verified memory of the user. It knows everything about the user that can be backed by evidence, keeps it fresh, and serves it to every other component. It is the only writer of facts.
+HireLight's single, verified memory of the user. It knows everything about the user that can be backed by evidence, keeps it fresh, and serves it to every other component. It is the only writer of facts.
 
 ## 2. What it does
 
@@ -23,18 +23,18 @@ Rizzume's single, verified memory of the user. It knows everything about the use
 ## 3. Standalone interface
 
 ```bash
-uv run rizzume vault ingest <file-or-folder>     # any file type
-uv run rizzume vault connect github              # token, choose repos (saves the checklist ticks)
-uv run rizzume vault sync [--source github|files]  # on-demand refresh (V-006, D50)
-uv run rizzume vault daily [--last]             # the daily check, run by your scheduler
-uv run rizzume vault review                      # confirm / edit / reject proposed facts
-uv run rizzume vault questions                   # answer open questions
-uv run rizzume vault show [--kind project]       # what Rizzume knows
-uv run rizzume vault prefs                       # roles, city, remote, salary floor (unset by default)
-uv run rizzume vault export profile.json         # shared-format export (--confirmed-only: what components see)
-uv run rizzume vault import profile.json         # restore an export: every fact comes back as proposed (D53)
-uv run rizzume vault search "<query>"            # confirmed facts by meaning, as components see them (V-007)
-uv run rizzume vault reindex [--all]             # make confirmed facts searchable (V-007)
+uv run hirelight vault ingest <file-or-folder>     # any file type
+uv run hirelight vault connect github              # token, choose repos (saves the checklist ticks)
+uv run hirelight vault sync [--source github|files]  # on-demand refresh (V-006, D50)
+uv run hirelight vault daily [--last]             # the daily check, run by your scheduler
+uv run hirelight vault review                      # confirm / edit / reject proposed facts
+uv run hirelight vault questions                   # answer open questions
+uv run hirelight vault show [--kind project]       # what HireLight knows
+uv run hirelight vault prefs                       # roles, city, remote, salary floor (unset by default)
+uv run hirelight vault export profile.json         # shared-format export (--confirmed-only: what components see)
+uv run hirelight vault import profile.json         # restore an export: every fact comes back as proposed (D53)
+uv run hirelight vault search "<query>"            # confirmed facts by meaning, as components see them (V-007)
+uv run hirelight vault reindex [--all]             # make confirmed facts searchable (V-007)
 ```
 
 Python API: `ingest(source) -> IngestReport`, `sync(source=None) -> IngestReport`, `pending_facts()`, `confirm(fact_id, edits=None)`, `reject(fact_id)`, `open_questions()`, `answer(question_id, option=None, text=None)`, `dismiss(question_id, reason=None)`, `add_user_fact(kind, text, part_of=None)` (V-003, D47), `reader() -> ProfileReader`, `reindex()`, `file_proposal(component, kind, text, user_words, ...)` (V-007, D51).
@@ -114,7 +114,7 @@ Python API: `ingest(source) -> IngestReport`, `sync(source=None) -> IngestReport
 | `V-006-sync-and-daily` | On-demand sync and optional daily check producing proposals only | A new repo in the fixture produces one proposal and no confirmed change |
 | `V-007-reader-and-search` | `ProfileReader` API, embeddings, cross-component proposals (D51) | On bitbyte's real profile, "Python backend API job", "C++ game developer" and "SQL database design role" rank Text to Scene, Space Invaders and Inventory Management first (the PRD's React query had nothing to find, D51) |
 | `V-008-eval` | Vault eval dataset and evaluators, including the second sample CV (a classmate's, with consent), repeated runs (CV cases 3x), and a meaning-based second matching pass for unmatched bullets (nomic, cosine >= 0.82), all run by `vault eval --all` (D52) | Every section 7 row met with the pinned model: `research/notes/2026-12-06_v008_live_eval.md` |
-| `V-009-vault-gaps` | Gaps found writing `docs/vault-guide.md`: `vault export` / `vault import` (PV-11), `vault connect github` chooses repos, a pointer for a reworded entry at a stored organisation, `RIZZUME_CONFIG` from `.env`, one-line missing-key errors, `eval --case` (D53) | Offline tests; the planted case 3x still finds >= 0.9 of its conflicts; a `.tex` smoke ingest keeps recall and precision 1.00 |
+| `V-009-vault-gaps` | Gaps found writing `docs/vault-guide.md`: `vault export` / `vault import` (PV-11), `vault connect github` chooses repos, a pointer for a reworded entry at a stored organisation, `HIRELIGHT_CONFIG` from `.env`, one-line missing-key errors, `eval --case` (D53) | Offline tests; the planted case 3x still finds >= 0.9 of its conflicts; a `.tex` smoke ingest keeps recall and precision 1.00 |
 
 ## 7. Judgment criteria and thresholds
 

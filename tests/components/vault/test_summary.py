@@ -2,8 +2,8 @@
 
 from datetime import UTC, datetime
 
-from rizzume.components.vault.evals.summary import section7
-from rizzume.evals import CaseScores, EvalReport, MetricResult, Threshold
+from hirelight.components.vault.evals.summary import section7
+from hirelight.evals import CaseScores, EvalReport, MetricResult, Threshold
 
 GOOD_CV = {"recall": 1.0, "precision": 0.97, "case_passes": 1.0}
 

@@ -3,7 +3,7 @@
 Saved GitHub API responses of 14 of bitbyte's public repos, recorded on 5 Dec 2026 with
 `uv run python tests/fixtures/github/record.py` (GET requests only, through the connector's
 own client; a private repo is refused). Each `<repo>.json` maps `path?query` (query sorted)
-to `{status, body, headers?}`; `rizzume.testing.github_replay` serves them.
+to `{status, body, headers?}`; `hirelight.testing.github_replay` serves them.
 
 - Bodies keep only the fields the connector reads: no emails, permissions or draft releases.
 - `user.json` keeps only `login`; `user_repos.json` holds the 14 repos, cut to the

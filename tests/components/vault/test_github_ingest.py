@@ -12,13 +12,13 @@ import pytest
 from langchain.messages import AIMessage, HumanMessage
 from langgraph.store.memory import InMemoryStore
 
-from rizzume.components.vault.api import ingest_github, load_ticks, save_ticks, sources_dir
-from rizzume.config import AppSettings
-from rizzume.connectors import ConnectorError, github
-from rizzume.connectors.github import GitHubConnector
-from rizzume.contracts import IngestReport, Profile
-from rizzume.storage import load_facts, load_questions, put_fact
-from rizzume.testing import tool_call
+from hirelight.components.vault.api import ingest_github, load_ticks, save_ticks, sources_dir
+from hirelight.config import AppSettings
+from hirelight.connectors import ConnectorError, github
+from hirelight.connectors.github import GitHubConnector
+from hirelight.contracts import IngestReport, Profile
+from hirelight.storage import load_facts, load_questions, put_fact
+from hirelight.testing import tool_call
 
 Replay = Callable[..., tuple[GitHubConnector, httpx.MockTransport]]
 OWNER = "hafiz-own"

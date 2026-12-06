@@ -1,6 +1,6 @@
 """Quote finding that survives PDF line wraps, dash styles and LaTeX escapes."""
 
-from rizzume.components.vault.text import (
+from hirelight.components.vault.text import (
     bare_link,
     digits,
     find_quote,
@@ -8,7 +8,7 @@ from rizzume.components.vault.text import (
     normalise,
     repo_at,
 )
-from rizzume.contracts import SourceDocument
+from hirelight.contracts import SourceDocument
 
 WRAPPED = (
     "core data structures,\nproviding technical feedback to strengthen problem-solving skills."

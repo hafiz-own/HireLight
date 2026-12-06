@@ -62,7 +62,7 @@ Built backend APIs and a responsive web interface ... | Text to Scene Generator 
 
 - It takes the vault lock. It re-puts every confirmed fact whose `embedded` is not `true`, or whose stored `search_text` differs from the one built now (a parent was edited). With `--all`, it re-puts every confirmed fact (after the user changes the embeddings model).
 - It returns and prints `embedded N, already up to date M, failed K`. It exits 1 when K > 0. A second run embeds nothing new.
-- `count_unsearchable(store, user_id)` in `storage/profile.py` counts confirmed facts with `embedded` not `true`. `vault show` prints the warning line of section 3 first when the count is above 0. `doctor` adds the check `Search index: N facts not searchable` (warn, fix `uv run rizzume vault reindex`). It opens the database at `StorageSettings().db_path` read-only (`mode=ro`) and counts with one SQL query on the store table, so it never writes or migrates. With no database, the check is `ok`.
+- `count_unsearchable(store, user_id)` in `storage/profile.py` counts confirmed facts with `embedded` not `true`. `vault show` prints the warning line of section 3 first when the count is above 0. `doctor` adds the check `Search index: N facts not searchable` (warn, fix `uv run hirelight vault reindex`). It opens the database at `StorageSettings().db_path` read-only (`mode=ro`) and counts with one SQL query on the store table, so it never writes or migrates. With no database, the check is `ok`.
 
 ### 5. `ProfileReader.search()` (`storage/profile.py`)
 
@@ -104,7 +104,7 @@ class FactHit(ContractModel):
 
 ### 7. `reader()` (`api.py`)
 
-`reader(*, user_id="default", store=None, data_dir=None) -> ProfileReader` opens the store as in section 3 and returns a `ProfileReader`. This is the vault's public read entry. Other components import it from `rizzume.components.vault.api` (CLAUDE.md section 8). `ProfileReader.from_file(...)` stays for the fixture route; it builds search text the same way.
+`reader(*, user_id="default", store=None, data_dir=None) -> ProfileReader` opens the store as in section 3 and returns a `ProfileReader`. This is the vault's public read entry. Other components import it from `hirelight.components.vault.api` (CLAUDE.md section 8). `ProfileReader.from_file(...)` stays for the fixture route; it builds search text the same way.
 
 ### 8. `vault search` CLI
 
@@ -197,7 +197,7 @@ def file_proposal(
   - no leak: proposed, rejected, and bullets of unconfirmed entries never appear, with or without rerank;
   - an embeddings call that raises during `put_fact` stores the fact with `embedded: false`, and `count_unsearchable` counts it; a failing query embedding raises `SearchUnavailableError`;
   - `facts_for_skill`: "FastAPI" gives the skill, then Text to Scene; "Node" matches "Node.js"; "Java" does not match "JavaScript"; "C++" matches "C/C++" and Space Invaders; unconfirmed facts never appear.
-- [ ] Test setup (no real Ollama in unit tests, CLAUDE.md section 10): `KeywordEmbeddings` moves from `tests/storage/conftest.py` to `tests/conftest.py` as a fixture (no imports from conftest). An autouse fixture there replaces `rizzume.llm.get_embeddings` with it, so a vault path that opens its own store never reaches Ollama, even though Ollama runs on this machine.
+- [ ] Test setup (no real Ollama in unit tests, CLAUDE.md section 10): `KeywordEmbeddings` moves from `tests/storage/conftest.py` to `tests/conftest.py` as a fixture (no imports from conftest). An autouse fixture there replaces `hirelight.llm.get_embeddings` with it, so a vault path that opens its own store never reaches Ollama, even though Ollama runs on this machine.
 - [ ] `uv run pytest tests/components/vault/test_reader.py` (new):
   - confirming an entry in review embeds it and its confirmed bullets; editing it re-embeds the bullets;
   - confirm with embeddings raising still confirms the fact, and review reports `1 facts not searchable yet`;

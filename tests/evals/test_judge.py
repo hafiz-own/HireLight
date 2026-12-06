@@ -2,8 +2,8 @@
 
 from typing import Any
 
-from rizzume.evals import llm_judge
-from rizzume.testing import FakeChatModel, tool_call
+from hirelight.evals import llm_judge
+from hirelight.testing import FakeChatModel, tool_call
 
 
 class RecordingModel(FakeChatModel):

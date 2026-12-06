@@ -11,10 +11,10 @@ from pathlib import Path
 import pytest
 from langgraph.store.memory import InMemoryStore
 
-from rizzume.components.vault import conflicts
-from rizzume.components.vault.tools import Bullet, NewValue, SkillItem, VaultRun
-from rizzume.contracts import Evidence, Fact, Profile, SourceDocument, utc_now
-from rizzume.storage import load_facts, load_questions, put_fact, put_question
+from hirelight.components.vault import conflicts
+from hirelight.components.vault.tools import Bullet, NewValue, SkillItem, VaultRun
+from hirelight.contracts import Evidence, Fact, Profile, SourceDocument, utc_now
+from hirelight.storage import load_facts, load_questions, put_fact, put_question
 
 PROFILE = Path(__file__).parents[3] / "fixtures" / "contracts" / "profile.json"
 NOTE = """\

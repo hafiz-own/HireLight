@@ -6,10 +6,10 @@ from pathlib import Path
 
 import pytest
 
-from rizzume.connectors import ConnectorError
-from rizzume.connectors import files as files_module
-from rizzume.connectors.files import CONNECTOR
-from rizzume.contracts import SourceDocument
+from hirelight.connectors import ConnectorError
+from hirelight.connectors import files as files_module
+from hirelight.connectors.files import CONNECTOR
+from hirelight.contracts import SourceDocument
 
 
 def _one(target: Path) -> SourceDocument:

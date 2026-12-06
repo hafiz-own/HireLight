@@ -16,7 +16,7 @@ Overwritten at every session break. It holds the state and the prompt for the ne
   - `vault export FILE [--confirmed-only]` and `vault import FILE` (PV-11): an import proposes every non-rejected fact through the duplicate and conflict rules and never overwrites the contact;
   - `vault connect github [--yes]` chooses and saves the repos;
   - `propose_entry` needs org and role (degree); a reworded entry at the one stored entry of an organisation gets a pointer;
-  - `RIZZUME_CONFIG` from `.env`; a missing key is one line;
+  - `HIRELIGHT_CONFIG` from `.env`; a missing key is one line;
   - `eval --case NAME`;
   - the planted-conflict scorer matches in two passes: the old greedy match caused every "missed" conflict in V-008 and V-009. Re-scored, the planted case is 24/24 over 6 V-009 runs and 3/3 runs in V-008.
 - **V-008-eval: done and committed.** The **Profile vault component is done**: every PRD section 7 row passes on `cx/gpt-5.6-luna` (D52; `research/notes/2026-12-06_v008_live_eval.md`).
@@ -71,7 +71,7 @@ Overwritten at every session break. It holds the state and the prompt for the ne
 ## Prompt for the next session
 
 ```
-We are building Rizzume (PUCIT Agentic AI Lab). The Profile vault component is done:
+We are building HireLight (PUCIT Agentic AI Lab). The Profile vault component is done:
 V-009-vault-gaps is committed on branch feat/vault-v009-gaps and every PRD section 7 row passes
 (V-003 to V-009 are unmerged, each branched from the one before). Read, in order: CLAUDE.md,
 research/SESSION.md, PRD.md, prd/02-resume-tailor.md, and the vault contracts it touches

@@ -8,7 +8,7 @@ from langchain_core.embeddings import Embeddings
 from langgraph.store.base import BaseStore
 from langgraph.store.sqlite import SqliteStore
 
-from rizzume.components.vault.api import (
+from hirelight.components.vault.api import (
     ReindexCounts,
     VaultBusy,
     confirm,
@@ -17,9 +17,9 @@ from rizzume.components.vault.api import (
     reindex,
     unsearchable_line,
 )
-from rizzume.components.vault.review import FactEdit
-from rizzume.contracts import Evidence, Fact
-from rizzume.storage import connect, open_store, put_fact
+from hirelight.components.vault.review import FactEdit
+from hirelight.contracts import Evidence, Fact
+from hirelight.storage import connect, open_store, put_fact
 
 EVIDENCE = [Evidence(source_type="cv", source_ref="cv.tex", quote="Space Invaders")]
 
@@ -87,7 +87,7 @@ def test_confirm_works_when_embeddings_are_down(tmp_path: Path) -> None:
 
 
 def test_reindex_embeds_old_facts_once(tmp_path: Path, embeddings: Embeddings) -> None:
-    path = tmp_path / "rizzume.db"
+    path = tmp_path / "hirelight.db"
     old = open_store(connect(path))  # confirmed before V-007: no embeddings model
     seed(old)
     confirm("fact_e", store=old)
@@ -105,7 +105,7 @@ def test_reindex_embeds_old_facts_once(tmp_path: Path, embeddings: Embeddings) -
 
 def test_reader_opens_the_vault_store(tmp_path: Path) -> None:
     """With no store given, `reader()` opens the data folder's store with embeddings."""
-    store = open_store(connect(tmp_path / "rizzume.db"))  # confirmed before V-007
+    store = open_store(connect(tmp_path / "hirelight.db"))  # confirmed before V-007
     seed(store)
     confirm("fact_e", store=store)
     assert reader(data_dir=tmp_path).search("Space Invaders") == []

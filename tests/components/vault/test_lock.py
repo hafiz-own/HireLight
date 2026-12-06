@@ -9,9 +9,9 @@ from pathlib import Path
 import pytest
 from langgraph.store.memory import InMemoryStore
 
-from rizzume.components.vault.api import VaultBusy, ingest, ingest_github, sync
-from rizzume.components.vault.lock import vault_lock
-from rizzume.config import AppSettings
+from hirelight.components.vault.api import VaultBusy, ingest, ingest_github, sync
+from hirelight.components.vault.lock import vault_lock
+from hirelight.config import AppSettings
 
 
 @pytest.fixture

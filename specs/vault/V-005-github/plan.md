@@ -98,7 +98,7 @@ The script was `scratchpad/sub_check.py`: a deep agent with a `repo-reader` `Sub
     - the README is decoded with `errors="replace"` and cut at 8,000 characters with the marker line.
   - Logs carry repo names and counts only.
   - `CONNECTOR = GitHubConnector()`.
-- **`testing.py`:** `github_replay(folder: Path) -> httpx.MockTransport` replays the saved responses. It keeps a list of `(method, url)` for the GET-only assertions, and an unknown URL gives 404. It lives in `src/`, because the GitHub eval replays the fixtures too (`rizzume vault eval` runs from `src/`).
+- **`testing.py`:** `github_replay(folder: Path) -> httpx.MockTransport` replays the saved responses. It keeps a list of `(method, url)` for the GET-only assertions, and an unknown URL gives 404. It lives in `src/`, because the GitHub eval replays the fixtures too (`hirelight vault eval` runs from `src/`).
 
 ### Vault: `components/vault/github.py` (new, plain Python, no model)
 
@@ -215,7 +215,7 @@ Frontmatter `name` and `description`. The body holds the five rules of spec sect
   - also returns `repo_texts` (repo name to text) for the judge.
 - **Gates:** `skipped_ok`, `cv_evidence`, `new_projects`, `variant_ok`, `ignored_ok`, `no_trap`, `skills_ok`, `judge`, `unneeded_questions` and `tokens_ok`, as spec section 8.
   - `new_projects` uses the existing matcher (`evals/matcher.py`) on the repo name.
-  - `judge` uses `rizzume.evals.llm_judge` with the PRD section 7 criterion. A wrapper averages the 10 per-repo verdicts into one score; the threshold is >= 4.0.
+  - `judge` uses `hirelight.evals.llm_judge` with the PRD section 7 criterion. A wrapper averages the 10 per-repo verdicts into one score; the threshold is >= 4.0.
 - **Gates added beyond the spec table:** the existing honesty gates `quotes_ok`, `no_confirmed_facts` and `no_overwrite` from `evals/spec.py`, reused unchanged. They cost no tokens and guard the honesty rule; they can be dropped if bitbyte prefers the spec's table exactly.
 - `TOKEN_BUDGET`: set after the manual run, plus about 25%, with bitbyte's approval.
 
@@ -315,8 +315,8 @@ Frontmatter `name` and `description`. The body holds the five rules of spec sect
 ## Verification
 
 1. `uv run pytest`, `uv run ruff check .`, `uv run ruff format --check .`, `uv run pre-commit run --all-files`; the output is shown, failures included.
-2. Live and manual: `vault connect github` (gh login), and the checklist on bitbyte's account, then `q`. Then `LLM_MODEL_MAIN=cx/gpt-5.6-luna uv run rizzume vault ingest github --repos <the 13>` into a seeded temporary data folder. Record tokens, calls, facts, evidence, questions and ignore lines in `research/notes/2026-12-05_v005_live_eval.md`, then **bring the budget and `TOKENS_PER_REPO` to bitbyte**.
-3. Once, at the end: `LLM_EVAL_MODEL=cx/gpt-5.6-luna uv run rizzume vault eval --dataset github`, with an empty AGENTS.md. Show and save the table.
+2. Live and manual: `vault connect github` (gh login), and the checklist on bitbyte's account, then `q`. Then `LLM_MODEL_MAIN=cx/gpt-5.6-luna uv run hirelight vault ingest github --repos <the 13>` into a seeded temporary data folder. Record tokens, calls, facts, evidence, questions and ignore lines in `research/notes/2026-12-05_v005_live_eval.md`, then **bring the budget and `TOKENS_PER_REPO` to bitbyte**.
+3. Once, at the end: `LLM_EVAL_MODEL=cx/gpt-5.6-luna uv run hirelight vault eval --dataset github`, with an empty AGENTS.md. Show and save the table.
 
 ## Risks
 

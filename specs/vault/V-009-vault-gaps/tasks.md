@@ -1,6 +1,6 @@
 # Tasks V-009: vault gaps
 
-- [x] 1. Config and keys: `_ConfigPath` (`RIZZUME_CONFIG` from `.env`) and `LLMSettings.load`, used by `get_chat_model` and `pinned_model`; tests.
+- [x] 1. Config and keys: `_ConfigPath` (`HIRELIGHT_CONFIG` from `.env`) and `LLMSettings.load`, used by `get_chat_model` and `pinned_model`; tests.
 - [x] 2. Harness `--case` (refused with `--all`); tests.
 - [x] 3. Same-organisation pointer in `_record` (`conflicts.same_org` public, `pointers` set); tests.
 - [x] 4. `backup.py`: `export_profile`, `import_profile`, `ImportCounts`; `filing._conflict(said=)`; tests.

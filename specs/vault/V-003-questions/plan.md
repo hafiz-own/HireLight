@@ -26,7 +26,7 @@ Versions checked: deepagents 0.7.44, langchain 1.5.2, langchain-core 1.9.0, lang
 | `QuestionOption` (new, nested only) | `label`, `fact_id`, `text`, `details`, `evidence` | `contracts/profile.py`, exported in `__all__` (not in `CONTRACTS`: it has no fixture of its own) |
 | others | unchanged (`IngestReport` v3, `Fact` v2, `Profile` v1, `MemorySuggestion` v1) | |
 
-Then run `uv run python -m rizzume.contracts.export`. The fixture `fixtures/contracts/vault_question.json` becomes v2: `kind: "ambiguity"`, the existing Al-Hadi months question, `field: null`, `options: []`, `chosen_option: null`, `dismiss_reason: null`.
+Then run `uv run python -m hirelight.contracts.export`. The fixture `fixtures/contracts/vault_question.json` becomes v2: `kind: "ambiguity"`, the existing Al-Hadi months question, `field: null`, `options: []`, `chosen_option: null`, `dismiss_reason: null`.
 
 ## Files and functions
 
@@ -174,7 +174,7 @@ None new.
 1. `uv run pytest`, `uv run ruff check .`, `uv run ruff format --check .`, `uv run pre-commit run --all-files`; show the output.
 2. Measure the fixed prompt (the ceiling test prints it). Set `FIXED_PROMPT_CEILING` to the value rounded up to the next 50, plus 100, and record it in the spec, the PRD section 4.1 budget line and D47's outcome.
 3. Live, once, at the end. For any scratch run, first `unset LANGSMITH_TRACING LANGSMITH_ENDPOINT LANGSMITH_AGENT_ID LANGSMITH_AGENT_ENVIRONMENT LANGSMITH_API_KEY`.
-   - Run `LLM_EVAL_MODEL=cx/gpt-5.6-luna uv run rizzume vault eval`: every gate, the four new ones included, and a total of at most 300K. If it measures over, stop and ask.
+   - Run `LLM_EVAL_MODEL=cx/gpt-5.6-luna uv run hirelight vault eval`: every gate, the four new ones included, and a total of at most 300K. If it measures over, stop and ask.
    - Then the spec's manual steps in a temporary data folder, with `LLM_MODEL_MAIN=cx/gpt-5.6-luna`.
    - Write the results to `research/notes/2026-12-04_v003_live_eval.md` and show bitbyte the table.
 4. Branch `feat/vault-v003-questions`. Commits:

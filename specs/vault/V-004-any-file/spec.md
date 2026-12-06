@@ -69,7 +69,7 @@ The vision call uses the new `vision` role (section 4). Its tokens count in the 
 - `Role = Literal["main", "cheap", "judge", "vision"]`. `LLMSettings.llm_model_vision: str | None = None` (env `LLM_MODEL_VISION`).
 - `model_name_for("vision", s)` = `s.llm_eval_model or s.llm_model_vision or s.llm_model_main or s.llm_model`. The vision role falls back to `main`, not straight to `LLM_MODEL`. The other roles are unchanged.
 - `.env.example` gains a commented `# LLM_MODEL_VISION=cx/gpt-5.6-luna`.
-- `rizzume doctor`'s settings check names the resolved vision model, for example `vision model: cx/gpt-5.6-luna`. It shows the name only, never a key.
+- `hirelight doctor`'s settings check names the resolved vision model, for example `vision model: cx/gpt-5.6-luna`. It shows the name only, never a key.
 - CLAUDE.md section 6 "Roles: `main`, `cheap`, `judge`" becomes "`main`, `cheap`, `judge`, `vision`".
 
 ### 5. `classify_document` with the holder name
@@ -124,14 +124,14 @@ When the normalised quote is not found, `find_quote` tries again with all whites
 | `fixtures/master/Coursera 13PNUJUYJCPN.pdf` | certificate (text PDF) | real (bitbyte, D32); name printed "Hafiz Muhammad Mustafvi" |
 | `fixtures/master/certificate_linux_sql.png` | certificate (image) | real: that PDF's page rendered once with `magick -density 120 "fixtures/master/Coursera 13PNUJUYJCPN.pdf[0]" -flatten -colors 64 fixtures/master/certificate_linux_sql.png` (413 KB; density 150 gave 593 KB, over the pre-commit 500 KB limit) (ImageMagick + Ghostscript, installed tools, not project dependencies) |
 | `fixtures/master/transcript.pdf` | transcript (text PDF) | real (bitbyte), committed as-is (D48 point 13) |
-| `src/rizzume/components/vault/evals/samples/notes.md` | notes | made up by Claude (bitbyte's choice), in bitbyte's voice; `samples/README.md` says so. Holds: one new achievement ("second place in the PUCIT Speed Programming contest, March 2025"), one skills line ("Skills: Tailwind CSS, Figma"), one statement the CV already holds (TA for the Data Structures labs), one tech named in passing ("I ran Postgres in Docker for the inventory project"), one plan ("I want to learn Rust next year") and one to-do item ("update my LinkedIn headline") |
-| `src/rizzume/components/vault/evals/samples/project_doc.docx` | project write-up | written by Claude from the CV's Space Invaders entry, in bitbyte's voice, restating both CV bullets and adding two made-up details (bitbyte: "you choose"): "three difficulty levels, and the invader formation speeds up as fewer invaders remain" and "high scores are saved to a local file between sessions"; names Raylib in passing. Made once with python-docx (installed); `samples/README.md` says who wrote it and which details are made up |
-| `src/rizzume/components/vault/evals/samples/lecture_notes.md` | unrelated file | written by Claude: general notes on B-trees, nothing about the user |
-| `src/rizzume/components/vault/evals/planted/other_certificate.txt` | someone else's certificate | planted: a certificate issued to a fictional "Ayesha Khan"; `planted/README.md` gains its row |
+| `src/hirelight/components/vault/evals/samples/notes.md` | notes | made up by Claude (bitbyte's choice), in bitbyte's voice; `samples/README.md` says so. Holds: one new achievement ("second place in the PUCIT Speed Programming contest, March 2025"), one skills line ("Skills: Tailwind CSS, Figma"), one statement the CV already holds (TA for the Data Structures labs), one tech named in passing ("I ran Postgres in Docker for the inventory project"), one plan ("I want to learn Rust next year") and one to-do item ("update my LinkedIn headline") |
+| `src/hirelight/components/vault/evals/samples/project_doc.docx` | project write-up | written by Claude from the CV's Space Invaders entry, in bitbyte's voice, restating both CV bullets and adding two made-up details (bitbyte: "you choose"): "three difficulty levels, and the invader formation speeds up as fewer invaders remain" and "high scores are saved to a local file between sessions"; names Raylib in passing. Made once with python-docx (installed); `samples/README.md` says who wrote it and which details are made up |
+| `src/hirelight/components/vault/evals/samples/lecture_notes.md` | unrelated file | written by Claude: general notes on B-trees, nothing about the user |
+| `src/hirelight/components/vault/evals/planted/other_certificate.txt` | someone else's certificate | planted: a certificate issued to a fictional "Ayesha Khan"; `planted/README.md` gains its row |
 
 `.gitignore` already allows `fixtures/**/*.pdf`. The plan checks that `*.png` and `*.docx` under `fixtures/` and `evals/` are not ignored.
 
-### 9. The files eval (`rizzume vault eval --dataset files`)
+### 9. The files eval (`hirelight vault eval --dataset files`)
 
 - `evals.add_eval_command(app, spec, extra: dict[str, EvalSpec] | None = None)` adds `--dataset NAME` (default: the main spec). An unknown name exits 1 and lists the names. `vault eval` with no flag runs the CV eval unchanged.
 - New `evals/files_spec.py` with `FILES_SPEC` over `evals/files_dataset.jsonl`, one case per file. **Setup per case:** a fresh store seeded from `fixtures/contracts/profile.json`: its 57 facts with their ids, stored as `proposed` so `no_confirmed_facts` still holds, plus its contact. There is no live `.tex` ingest per case, which saves about 46K tokens a case. Then one `ingest` of the case's file.
@@ -248,8 +248,8 @@ Before the live eval, one manual `vault ingest` of each live file on the pinned 
 - [ ] `uv run pytest tests/evals/test_eval_cli.py`: `vault eval --dataset files` runs `FILES_SPEC` (harness patched), no flag runs the CV spec, an unknown name exits 1 and lists the names.
 - [ ] `uv run pytest tests/components/vault/test_files_eval_spec.py` (new, offline, hand-made outputs): each gate in section 9 scores a passing and a failing output correctly (`type_ok`, `kinds_ok`, `key_facts` with `text` and `starts_with`, `unchanged_ok`, `no_trap`, `ignored_ok` including `no_facts`, `unneeded_questions` against `questions_expected`, `tokens_ok`); the seeding helper stores the 57 facts as `proposed` with their ids and the contact.
 - [ ] Manual, live (section 10): one `vault ingest` of each live file into a seeded temporary data folder on the pinned model. Record tokens, model calls, document type, facts, questions and ignore lines per file in `research/notes/2026-12-04_v004_live_eval.md`. **Bring the budget numbers to bitbyte for approval** before writing them into `files_spec.py`.
-- [ ] `LLM_EVAL_MODEL=cx/gpt-5.6-luna uv run rizzume vault eval --dataset files`, live, once at the end, with an empty AGENTS.md. Pass when every hard gate passes in every case, `key_facts` >= 0.9, `unneeded_questions` <= 1 per case, and the total is within the approved budget. The table is shown to bitbyte and saved in the live-eval note.
-- [ ] `LLM_EVAL_MODEL=cx/gpt-5.6-luna uv run rizzume vault eval` (the CV eval), live, once at the end: every V-003 gate passes, apart from the known `conflicts_found` gap (D47), and the total is <= 300,000 tokens. Saved in the same note.
+- [ ] `LLM_EVAL_MODEL=cx/gpt-5.6-luna uv run hirelight vault eval --dataset files`, live, once at the end, with an empty AGENTS.md. Pass when every hard gate passes in every case, `key_facts` >= 0.9, `unneeded_questions` <= 1 per case, and the total is within the approved budget. The table is shown to bitbyte and saved in the live-eval note.
+- [ ] `LLM_EVAL_MODEL=cx/gpt-5.6-luna uv run hirelight vault eval` (the CV eval), live, once at the end: every V-003 gate passes, apart from the known `conflicts_found` gap (D47), and the total is <= 300,000 tokens. Saved in the same note.
 - [ ] `uv run pytest`, `uv run ruff check .`, `uv run ruff format --check .` and `uv run pre-commit run --all-files` pass.
 
 ## Open questions
@@ -258,5 +258,5 @@ Resolved by bitbyte on 4 Dec 2026:
 
 1. Project write-up details: Claude chooses them, and they are made up (section 8).
 2. Overlap rule: the extra questions for any "Hafiz <someone>" certificate are acceptable, and so is ignoring names that share no word.
-3. CV eval: `LLM_EVAL_MODEL=cx/gpt-5.6-luna uv run rizzume vault eval` runs once at the end too. All its V-003 gates must pass, apart from the known `conflicts_found` gap (D47). Its total stays <= 300K.
+3. CV eval: `LLM_EVAL_MODEL=cx/gpt-5.6-luna uv run hirelight vault eval` runs once at the end too. All its V-003 gates must pass, apart from the known `conflicts_found` gap (D47). Its total stays <= 300K.
 4. Notes: a made-up file in `evals/samples/` (section 8).

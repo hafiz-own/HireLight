@@ -1,4 +1,4 @@
-"""Offline tests for `rizzume.llm`. No network: building a model makes no request."""
+"""Offline tests for `hirelight.llm`. No network: building a model makes no request."""
 
 import logging
 from collections.abc import Callable
@@ -10,8 +10,8 @@ from langchain_core.language_models.fake_chat_models import GenericFakeChatModel
 from langchain_core.messages import AIMessage
 from langchain_ollama import OllamaEmbeddings
 
-from rizzume import llm
-from rizzume.config import ConfigError, LLMSettings
+from hirelight import llm
+from hirelight.config import ConfigError, LLMSettings
 
 SRC_DIR = Path(llm.__file__).parent
 
@@ -132,7 +132,7 @@ def test_track_usage_logs_token_totals(caplog: pytest.LogCaptureFixture) -> None
     )
     model = GenericFakeChatModel(messages=iter([reply]))
 
-    with caplog.at_level(logging.INFO, logger="rizzume.llm"):
+    with caplog.at_level(logging.INFO, logger="hirelight.llm"):
         with llm.track_usage("test-component") as usage:
             model.invoke("hello")
 

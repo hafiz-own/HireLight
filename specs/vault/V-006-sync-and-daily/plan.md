@@ -26,7 +26,7 @@ None bumped. `SourceDocument` v1 gains one metadata key on GitHub documents (`co
 ### Foundation
 
 - `config.py`: `DailySettings(BaseModel)` (`enabled: bool = False`, `max_tokens: int = Field(100_000, ge=1)`); `VaultSettings.daily: DailySettings = DailySettings()`.
-- `rizzume.toml`: a commented `[vault.daily]` section with both keys, the cron line, and a pointer to `vault daily --help` for the systemd timer.
+- `hirelight.toml`: a commented `[vault.daily]` section with both keys, the cron line, and a pointer to `vault daily --help` for the systemd timer.
 - `connectors/github.py` `_repo_document`: adds `"content_sha256"`, the sha256 of the text without the `<name> commits: ` line. A small module function `content_hash(text, name)` does it and is tested directly.
 
 ### Vault: `components/vault/lock.py` (new, about 30 lines)
@@ -148,7 +148,7 @@ These use the conftest fixtures `github_replay`, `scripted` and `store`, are nev
 ## Verification
 
 - `uv run pytest` (all offline), `uv run ruff check .`, `uv run ruff format --check .`, `uv run pre-commit run --all-files`.
-- Manual, offline: `uv run rizzume vault daily` prints the off line; `uv run rizzume vault daily --last` prints `No daily check has run yet`.
+- Manual, offline: `uv run hirelight vault daily` prints the off line; `uv run hirelight vault daily --last` prints `No daily check has run yet`.
 - Live, at the end: `unset LANGSMITH_*`, then `LLM_MODEL_MAIN=cx/gpt-5.6-luna uv run pytest -m live tests/components/vault/test_sync_live.py -s`. The tokens and model calls go into the live note.
 
 ## Risks

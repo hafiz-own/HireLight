@@ -7,8 +7,8 @@ from typing import Any
 
 import pytest
 
-from rizzume.approvals import payload_hash
-from rizzume.contracts import CONTRACTS, ApprovalRequest, Profile
+from hirelight.approvals import payload_hash
+from hirelight.contracts import CONTRACTS, ApprovalRequest, Profile
 
 Loader = Callable[[str], dict[str, Any]]
 

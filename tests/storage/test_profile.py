@@ -8,8 +8,8 @@ from langchain_core.embeddings import Embeddings
 from langgraph.store.memory import InMemoryStore
 from langgraph.store.sqlite import SqliteStore
 
-from rizzume.contracts import Contact, Evidence, Fact, Preferences, Profile, VaultQuestion
-from rizzume.storage import (
+from hirelight.contracts import Contact, Evidence, Fact, Preferences, Profile, VaultQuestion
+from hirelight.storage import (
     ProfileNotFoundError,
     ProfileReader,
     SearchUnavailableError,

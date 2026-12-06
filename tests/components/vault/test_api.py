@@ -7,13 +7,13 @@ from pathlib import Path
 from langchain.messages import AIMessage
 from langgraph.store.memory import InMemoryStore
 
-from rizzume.components.vault import api
-from rizzume.components.vault.api import SCANNED_PDF, SOURCES, ingest, sources_dir
-from rizzume.config import AppSettings
-from rizzume.connectors import FetchResult
-from rizzume.contracts import SourceDocument
-from rizzume.storage import ProfileReader, load_facts
-from rizzume.testing import tool_call
+from hirelight.components.vault import api
+from hirelight.components.vault.api import SCANNED_PDF, SOURCES, ingest, sources_dir
+from hirelight.config import AppSettings
+from hirelight.connectors import FetchResult
+from hirelight.contracts import SourceDocument
+from hirelight.storage import ProfileReader, load_facts
+from hirelight.testing import tool_call
 
 CLASSIFY = tool_call("classify_document", {"document_type": "cv", "reason": "a resume"}, "c1")
 KOTLIN = tool_call("propose_fact", {"kind": "skill", "text": "Kotlin", "quote": "Kotlin"}, "c2")

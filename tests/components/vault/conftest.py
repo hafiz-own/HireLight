@@ -10,10 +10,10 @@ from langchain_core.messages import BaseMessage
 from langchain_core.utils.function_calling import convert_to_openai_tool
 from langgraph.store.memory import InMemoryStore
 
-from rizzume.components.vault.tools import VaultRun
-from rizzume.connectors.files import FilesConnector
-from rizzume.contracts import SourceDocument
-from rizzume.testing import FakeChatModel
+from hirelight.components.vault.tools import VaultRun
+from hirelight.connectors.files import FilesConnector
+from hirelight.contracts import SourceDocument
+from hirelight.testing import FakeChatModel
 
 CV_DIR = Path(__file__).parents[3] / "fixtures" / "master"
 

@@ -6,8 +6,8 @@ from typing import Any
 
 import pytest
 
-from rizzume.components.vault.evals import spec
-from rizzume.components.vault.evals.spec import (
+from hirelight.components.vault.evals import spec
+from hirelight.components.vault.evals.spec import (
     case_passes,
     conflicts_found,
     contact_ok,
@@ -18,8 +18,8 @@ from rizzume.components.vault.evals.spec import (
     recall,
     unneeded_questions,
 )
-from rizzume.contracts import Evidence, Fact, QuestionOption, VaultQuestion
-from rizzume.evals import EvalError
+from hirelight.contracts import Evidence, Fact, QuestionOption, VaultQuestion
+from hirelight.evals import EvalError
 
 PLANTED = {
     "planted": [
@@ -288,7 +288,7 @@ def test_eval_store_survives_parallel_writes_and_reads() -> None:
     """The live GitHub crash (D52 part F): tool calls write while others read the store."""
     from concurrent.futures import ThreadPoolExecutor
 
-    from rizzume.storage import load_facts, put_fact
+    from hirelight.storage import load_facts, put_fact
 
     store = spec.eval_store()
 

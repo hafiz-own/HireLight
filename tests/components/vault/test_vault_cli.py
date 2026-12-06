@@ -1,4 +1,4 @@
-"""`rizzume vault ...`: ingest, show, review, script commands, rules, prefs, contact."""
+"""`hirelight vault ...`: ingest, show, review, script commands, rules, prefs, contact."""
 
 import json
 from collections.abc import Callable
@@ -11,13 +11,13 @@ from langchain_core.embeddings import Embeddings
 from langgraph.store.sqlite import SqliteStore
 from typer.testing import CliRunner
 
-from rizzume import approvals
-from rizzume.cli import build_app
-from rizzume.components.vault import api, cli, memory, questions, review
-from rizzume.components.vault import store as vault_store
-from rizzume.components.vault.conflicts import keep_option
-from rizzume.components.vault.store import resolve_store
-from rizzume.contracts import (
+from hirelight import approvals
+from hirelight.cli import build_app
+from hirelight.components.vault import api, cli, memory, questions, review
+from hirelight.components.vault import store as vault_store
+from hirelight.components.vault.conflicts import keep_option
+from hirelight.components.vault.store import resolve_store
+from hirelight.contracts import (
     Contact,
     Evidence,
     Fact,
@@ -28,8 +28,8 @@ from rizzume.contracts import (
     VaultQuestion,
     utc_now,
 )
-from rizzume.storage import get_contact, load_facts, put_contact, put_fact, put_question
-from rizzume.testing import tool_call
+from hirelight.storage import get_contact, load_facts, put_contact, put_fact, put_question
+from hirelight.testing import tool_call
 
 runner = CliRunner()
 GITHUB_FIXTURES = Path(__file__).parents[2] / "fixtures" / "github"
@@ -48,7 +48,7 @@ SCRIPT = [
 @pytest.fixture
 def use_model(isolated: Path, monkeypatch: pytest.MonkeyPatch) -> Callable[..., None]:
     """Make `ingest` use a scripted model, with data in a temporary folder."""
-    monkeypatch.setenv("RIZZUME_DATA_DIR", str(isolated / "data"))
+    monkeypatch.setenv("HIRELIGHT_DATA_DIR", str(isolated / "data"))
 
     def install(model) -> None:
         monkeypatch.setattr(api, "get_chat_model", lambda role: model)
@@ -144,7 +144,7 @@ def test_show_with_an_empty_vault(isolated: Path, use_model: Callable) -> None:
 @pytest.fixture
 def vault(isolated: Path, monkeypatch: pytest.MonkeyPatch) -> SqliteStore:
     """The store the CLI uses (temporary data folder), with a terminal attached."""
-    monkeypatch.setenv("RIZZUME_DATA_DIR", str(isolated / "data"))
+    monkeypatch.setenv("HIRELIGHT_DATA_DIR", str(isolated / "data"))
     monkeypatch.setattr(cli, "_is_interactive", lambda: True)
     return resolve_store(None)
 
@@ -1023,7 +1023,7 @@ def test_review_shows_where_a_filed_fact_came_from(vault: SqliteStore, isolated:
 @pytest.fixture
 def vault_data(isolated: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     """Data in a temporary folder; returns the folder export files go in."""
-    monkeypatch.setenv("RIZZUME_DATA_DIR", str(isolated / "data"))
+    monkeypatch.setenv("HIRELIGHT_DATA_DIR", str(isolated / "data"))
     return isolated
 
 

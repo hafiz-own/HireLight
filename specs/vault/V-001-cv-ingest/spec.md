@@ -11,11 +11,11 @@
 
 ## Goal
 
-The user runs `uv run rizzume vault ingest <cv.tex | cv.pdf | folder>`. The vault agent reads the CV and stores every fact in it as a `proposed` fact, each with evidence quoted from the CV. It saves the contact from the header and stores questions where the CV is unclear. Then it prints an `IngestReport`. `vault show` lists what was proposed. Nothing is confirmed (that is V-002).
+The user runs `uv run hirelight vault ingest <cv.tex | cv.pdf | folder>`. The vault agent reads the CV and stores every fact in it as a `proposed` fact, each with evidence quoted from the CV. It saves the contact from the header and stores questions where the CV is unclear. Then it prints an `IngestReport`. `vault show` lists what was proposed. Nothing is confirmed (that is V-002).
 
 ## User stories
 
-- As the user, I hand Rizzume my CV once, as `.tex`, PDF or both, and get the facts it found. Each fact comes with the exact line it came from, so I can check it.
+- As the user, I hand HireLight my CV once, as `.tex`, PDF or both, and get the facts it found. Each fact comes with the exact line it came from, so I can check it.
 - As the user, giving both formats of the same CV does not double my facts. Running the same file again costs no model call.
 - As the Tailor (T-001), I can read the user's contact from the vault after a CV ingest. Later, once the user has confirmed them in V-002, I can read facts down to single bullets.
 - As a student reading the code, I can see a deep agent whose only way to change anything is a few validated tools.
@@ -113,13 +113,13 @@ The JSON Schema is exported to `contracts/schemas/`, and a sample goes in `fixtu
 
 ### CLI and settings
 
-- `uv run rizzume vault ingest <path> [--force]` prints the report as a short table: document, type, status, proposed, unchanged, questions, ignored, contact, tokens. It exits 1 if any document is incomplete.
-- `uv run rizzume vault show [--status proposed|confirmed|rejected] [--kind <kind>]` lists facts as `id | kind | status | text`, with bullets indented under their parent, and then the contact. The default is every status.
-- `uv run rizzume vault eval` (F-008 harness, see below).
-- `rizzume.toml`: `[vault] max_model_calls = 40`, `max_tool_calls = 150`.
+- `uv run hirelight vault ingest <path> [--force]` prints the report as a short table: document, type, status, proposed, unchanged, questions, ignored, contact, tokens. It exits 1 if any document is incomplete.
+- `uv run hirelight vault show [--status proposed|confirmed|rejected] [--kind <kind>]` lists facts as `id | kind | status | text`, with bullets indented under their parent, and then the contact. The default is every status.
+- `uv run hirelight vault eval` (F-008 harness, see below).
+- `hirelight.toml`: `[vault] max_model_calls = 40`, `max_tool_calls = 150`.
 - The component is registered through `manifest.py`, the same as every other component.
 
-### Eval (`src/rizzume/components/vault/evals/`, plan edit C)
+### Eval (`src/hirelight/components/vault/evals/`, plan edit C)
 
 - `cv_gold.json` holds the 57 CV facts of `fixtures/contracts/profile.json` (kind, text, a parent key for bullets). Each dataset case carries its own expected contact: for the `.tex` cases, name, email, phone, linkedin, github and portfolio; for the PDF case, the same without portfolio, because the PDF text shows only the word "portfolio" and the URL exists only in the `.tex` href. `contact_ok` means the saved contact equals the expected one exactly, so an invented field fails it.
 - `dataset.jsonl` has three cases: `resume.tex`, `resume.pdf`, and `resume.tex` then `resume.pdf`. Each case runs on a fresh temporary store and data folder.
@@ -156,11 +156,11 @@ The JSON Schema is exported to `contracts/schemas/`, and a sample goes in `fixtu
 - GitHub: V-005. Sync and the daily check: V-006. Embeddings and semantic `find_facts`: V-007.
 - The second sample CV and the full vault eval: V-008.
 - Copying the `.tex` to `data/master/` for the Tailor: T-001.
-- Deleting vault data beyond what `rizzume delete-my-data` already removes (`data/` as a whole).
+- Deleting vault data beyond what `hirelight delete-my-data` already removes (`data/` as a whole).
 
 ## Judgment criteria
 
-- **CV extraction** (vault PRD section 7): recall >= 0.9 and precision >= 0.95 on bitbyte's CV, measured by `rizzume vault eval` on the pinned model. The second CV comes in V-008.
+- **CV extraction** (vault PRD section 7): recall >= 0.9 and precision >= 0.95 on bitbyte's CV, measured by `hirelight vault eval` on the pinned model. The second CV comes in V-008.
 - **No unconfirmed fact leaks:** the agent cannot set a status. A unit test checks that `ProfileReader.facts()` is empty after an ingest, and the eval's hard gate checks `confirmed_facts == 0`.
 - **Every fact has evidence that really occurs in its source:** checked by unit tests and the `bad_quotes` hard gate.
 - **Question quality:** at most 1 question per CV document in the eval.
@@ -188,15 +188,15 @@ The JSON Schema is exported to `contracts/schemas/`, and a sample goes in `fixtu
   - a second `ingest` of the same file makes no model call and reports `skipped`; with `force=True` it runs and stores no duplicate;
   - a fake model that raises midway keeps the facts already proposed, reports `incomplete`, does not record the source, and still runs the other files of a folder;
   - an empty-text document is skipped without a model call.
-- [ ] `uv run pytest tests/components/vault/test_vault_cli.py`: `rizzume vault ingest` prints the report table and exits 0, or 1 when a document is incomplete; `rizzume vault show --status proposed` lists facts with bullets indented under their parent, and the contact; `rizzume vault --help` lists `ingest`, `show` and `eval`.
+- [ ] `uv run pytest tests/components/vault/test_vault_cli.py`: `hirelight vault ingest` prints the report table and exits 0, or 1 when a document is incomplete; `hirelight vault show --status proposed` lists facts with bullets indented under their parent, and the contact; `hirelight vault --help` lists `ingest`, `show` and `eval`.
 - [ ] `uv run pytest tests/components/vault/test_eval_matcher.py`:
   - the gold list scored against itself gives recall and precision 1.0;
   - a copy with dashes and whitespace changed still matches fully;
   - a missing fact lowers recall, and an extra fact lowers precision;
   - a bullet under the wrong parent does not match;
   - `bad_quotes` and `confirmed_facts` count planted cases.
-- [ ] `uv run rizzume vault eval`, live on the pinned OmniRoute model: all three cases pass recall >= 0.90 and precision >= 0.95, the hard gates `confirmed_facts == 0`, `bad_quotes == 0` and `contact_ok == 1` pass, and questions per CV are <= 1. The table, with tokens, is shown to bitbyte.
-- [ ] Manual: `uv run rizzume vault ingest fixtures/master/` then `uv run rizzume vault show` against a temporary data folder shows about 57 proposed facts with bullets under their roles and projects, and the contact.
+- [ ] `uv run hirelight vault eval`, live on the pinned OmniRoute model: all three cases pass recall >= 0.90 and precision >= 0.95, the hard gates `confirmed_facts == 0`, `bad_quotes == 0` and `contact_ok == 1` pass, and questions per CV are <= 1. The table, with tokens, is shown to bitbyte.
+- [ ] Manual: `uv run hirelight vault ingest fixtures/master/` then `uv run hirelight vault show` against a temporary data folder shows about 57 proposed facts with bullets under their roles and projects, and the contact.
 - [ ] `uv run pytest`, `uv run ruff check .`, `uv run ruff format --check .` and `uv run pre-commit run --all-files` pass.
 
 ## Open questions

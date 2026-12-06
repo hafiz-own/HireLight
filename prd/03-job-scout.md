@@ -26,13 +26,13 @@ Salary floor comes from settings and is **unset by default**; when set, jobs bel
 ## 3. Standalone interface
 
 ```bash
-uv run rizzume scout run [--source jobspy,mustakbil]   # search, dedupe, triage, store
-uv run rizzume scout add --text job.txt                 # or --url <link>, or --chat-export chat.txt
-uv run rizzume scout list [--min-score 60] [--remote] [--city Lahore] [--show-knocked-out]
-uv run rizzume scout show <job_id>
-uv run rizzume scout pick <job_id>                      # mark as chosen (shortlisted) for tailoring
-uv run rizzume scout sources                            # enabled sources, last run, errors
-uv run rizzume scout eval
+uv run hirelight scout run [--source jobspy,mustakbil]   # search, dedupe, triage, store
+uv run hirelight scout add --text job.txt                 # or --url <link>, or --chat-export chat.txt
+uv run hirelight scout list [--min-score 60] [--remote] [--city Lahore] [--show-knocked-out]
+uv run hirelight scout show <job_id>
+uv run hirelight scout pick <job_id>                      # mark as chosen (shortlisted) for tailoring
+uv run hirelight scout sources                            # enabled sources, last run, errors
+uv run hirelight scout eval
 ```
 
 Python API: `run(sources=None) -> ScoutReport`, `add_job(text|url|file) -> list[JobPosting]`, `list_jobs(filters) -> list[TriagedJob]`, `pick(job_id)`.
@@ -73,7 +73,7 @@ Shared fetcher with three tiers for public pages: `requests`, then `curl_cffi` (
 | `S-009-more-sources` | ATS watchlist, WWR, Jobicy, RemoteOK, Telegram channels | One fixture test per adapter |
 | `S-010-eval` | Triage eval dataset + evaluators | Thresholds below |
 
-`TriageResult` is added to `src/rizzume/contracts/` at version 1 by the Scout spec that first needs it (D31). `JobPosting` and `JobRequirements` already exist (F-003).
+`TriageResult` is added to `src/hirelight/contracts/` at version 1 by the Scout spec that first needs it (D31). `JobPosting` and `JobRequirements` already exist (F-003).
 
 ## 7. Judgment criteria and thresholds
 

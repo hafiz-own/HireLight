@@ -7,15 +7,15 @@ from pathlib import Path
 import pytest
 from langgraph.store.sqlite import SqliteStore
 
-from rizzume.components.vault.api import (
+from hirelight.components.vault.api import (
     BackupError,
     ExportError,
     VaultBusy,
     export_profile,
     import_profile,
 )
-from rizzume.contracts import Contact, Evidence, Fact, Preferences, Profile
-from rizzume.storage import (
+from hirelight.contracts import Contact, Evidence, Fact, Preferences, Profile
+from hirelight.storage import (
     ProfileReader,
     get_contact,
     get_preferences,

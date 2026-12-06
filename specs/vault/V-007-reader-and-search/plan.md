@@ -22,12 +22,12 @@ Spec: `spec.md`. Plan approved by bitbyte in plan mode, 6 Dec 2026. Decisions: D
 
 ### Foundation
 
-1. **`src/rizzume/config.py`:** new `EmbeddingSettings(BaseSettings)` with `embeddings_model`, `embeddings_dims` and `ollama_base_url` (moved, same defaults and env names). `LLMSettings` now subclasses it, so nothing that reads `LLMSettings().embeddings_*` changes.
-2. **`src/rizzume/llm.py`:**
+1. **`src/hirelight/config.py`:** new `EmbeddingSettings(BaseSettings)` with `embeddings_model`, `embeddings_dims` and `ollama_base_url` (moved, same defaults and env names). `LLMSettings` now subclasses it, so nothing that reads `LLMSettings().embeddings_*` changes.
+2. **`src/hirelight/llm.py`:**
    - `NomicEmbeddings(Embeddings)`: wraps the Ollama model with `query_prefix = "search_query: "`. `embed_documents` adds `search_document: ` and `embed_query` adds `search_query: `; a text already starting with a known prefix is left alone.
    - `get_embeddings(settings: EmbeddingSettings | None = None)` wraps a model whose name (after `provider:`) starts with `nomic-embed-text`.
-3. **`src/rizzume/contracts/profile.py`:** `FactHit` v1 (`fact: Fact`, `score: float`). Also export it in `contracts/__init__.py`, add `"fact_hit"` to `CONTRACTS`, regenerate `contracts/schemas/fact_hit.schema.json`, and add `fixtures/contracts/fact_hit.json` (a real fact from `profile.json`).
-4. **`src/rizzume/storage/profile.py`:**
+3. **`src/hirelight/contracts/profile.py`:** `FactHit` v1 (`fact: Fact`, `score: float`). Also export it in `contracts/__init__.py`, add `"fact_hit"` to `CONTRACTS`, regenerate `contracts/schemas/fact_hit.schema.json`, and add `fixtures/contracts/fact_hit.json` (a real fact from `profile.json`).
+4. **`src/hirelight/storage/profile.py`:**
    - **Writes:**
      - `search_text(fact, parent)` builds the string from spec section 2.
      - `put_fact` of a confirmed fact reads the parent (for a bullet) and writes the value with `search_text` and `embedded`. It puts with `index=["search_text"]` when `store.index_config` is set. If that put raises, it logs one warning and re-puts with `index=False` and `embedded: false`; the catch is broad on purpose, with a comment, because any provider error must still let the confirm land. When an entry's `search_text` changed (or it just became confirmed), its confirmed bullets are re-put. Non-confirmed facts are written as today, without the two keys.
@@ -43,8 +43,8 @@ Spec: `spec.md`. Plan approved by bitbyte in plan mode, 6 Dec 2026. Decisions: D
      - Constants `SKILL_BOOST = 0.05` and `MAX_BOOST = 0.15`.
      - `RerankOrder(BaseModel)` (private): `ids: list[str]`. `_rerank` uses `(self._model or get_chat_model("cheap")).with_structured_output(RerankOrder, method="function_calling")` (the judge's pattern, `evals/judge.py:51`) inside `track_usage("reader")`. It sends only the query and each hit's id and search text, and falls back to the input order on any error.
      - `from_file` keeps its signature and uses the same `put_fact` path.
-5. **`src/rizzume/storage/__init__.py`:** export `count_unsearchable`, `reindex_facts`, `ReindexCounts`.
-6. **`src/rizzume/doctor.py`:** `check_search_index()`. It opens `StorageSettings().db_path` read-only (`sqlite3.connect(f"file:{path}?mode=ro", uri=True)`) and runs one `SELECT count(*)` with `json_extract` on `store` rows of the facts namespaces (confirmed, `embedded` not 1). The check warns with the count and the `uv run rizzume vault reindex` fix, is `ok` with no database, and is added to `run_checks()`.
+5. **`src/hirelight/storage/__init__.py`:** export `count_unsearchable`, `reindex_facts`, `ReindexCounts`.
+6. **`src/hirelight/doctor.py`:** `check_search_index()`. It opens `StorageSettings().db_path` read-only (`sqlite3.connect(f"file:{path}?mode=ro", uri=True)`) and runs one `SELECT count(*)` with `json_extract` on `store` rows of the facts namespaces (confirmed, `embedded` not 1). The check warns with the count and the `uv run hirelight vault reindex` fix, is `ok` with no database, and is added to `run_checks()`.
 
 ### Vault component
 
@@ -52,7 +52,7 @@ Spec: `spec.md`. Plan approved by bitbyte in plan mode, 6 Dec 2026. Decisions: D
    - `open_vault_store(db_path) -> BaseStore`: `open_store(connect(db_path), get_embeddings(settings), settings.embeddings_dims)` with `EmbeddingSettings()`.
    - `resolve_store` uses it.
 8. **`vault/api.py`:**
-   - The four `open_store(connect(data_dir / "rizzume.db"))` calls become `open_vault_store(...)`.
+   - The four `open_store(connect(data_dir / "hirelight.db"))` calls become `open_vault_store(...)`.
    - `reader(*, user_id, store, data_dir) -> ProfileReader`.
    - `reindex(*, everything=False, user_id, store, data_dir) -> ReindexCounts` runs under `vault_lock`.
    - Re-exports `file_proposal` and `ProposalError` and adds them to `__all__`.
@@ -89,7 +89,7 @@ None. `sqlite-vec`, `rapidfuzz` and `langchain-ollama` are already installed. Th
 
 Test setup, `tests/conftest.py`:
 - `KeywordEmbeddings`, `profile` and `profile_path` move here from `tests/storage/conftest.py` as fixtures. WORDS gains "api" and "database": worked by hand, the three acceptance targets then beat skill facts like "Python" on the vector score alone.
-- An autouse fixture replaces `rizzume.llm.get_embeddings` (and the name imported in `vault/store.py`) with `KeywordEmbeddings`, so no unit test reaches Ollama.
+- An autouse fixture replaces `hirelight.llm.get_embeddings` (and the name imported in `vault/store.py`) with `KeywordEmbeddings`, so no unit test reaches Ollama.
 - The live test opts out with a marker check.
 
 - `tests/test_config.py`: `EmbeddingSettings` loads without chat keys; `LLMSettings` still has the embedding fields.
@@ -120,7 +120,7 @@ Test setup, `tests/conftest.py`:
 
 1. `uv run pytest`, `uv run ruff check .`, `uv run ruff format --check .`, `uv run pre-commit run --all-files`.
 2. Live, once at the end (pytest's conftest already strips `LANGSMITH_*`). Run `LLM_MODEL_CHEAP=cx/gpt-5.6-luna uv run pytest -m live tests/storage/test_search_live.py` (Ollama at localhost:11434), and record ranks, scores and rerank tokens.
-3. Manual: `uv run rizzume vault reindex`, then `uv run rizzume vault search "C++ game developer"` on bitbyte's real `data/` store, which shows the confirmed facts from earlier specs ranked.
+3. Manual: `uv run hirelight vault reindex`, then `uv run hirelight vault search "C++ game developer"` on bitbyte's real `data/` store, which shows the confirmed facts from earlier specs ranked.
 
 ## Risks
 

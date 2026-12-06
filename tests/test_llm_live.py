@@ -2,7 +2,7 @@
 
 import pytest
 
-from rizzume import llm
+from hirelight import llm
 
 pytestmark = pytest.mark.live
 

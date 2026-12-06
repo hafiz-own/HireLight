@@ -46,15 +46,15 @@ The approved spec `specs/vault/V-001b-vault-cost/spec.md` (D45 and its addendum)
 
 ### Contract (`IngestReport` v1 -> v2)
 
-- `src/rizzume/contracts/base.py`: add `SchemaVersion2 = Literal[2]`.
-- `src/rizzume/contracts/vault.py`:
+- `src/hirelight/contracts/base.py`: add `SchemaVersion2 = Literal[2]`.
+- `src/hirelight/contracts/vault.py`:
   - `IngestReport.schema_version: SchemaVersion2 = 2`;
   - `DocumentResult` gains `model_calls`, `tool_calls`, `input_tokens` and `output_tokens`, each `int = Field(default=0, ge=0)`.
-- Regenerate the schemas with `uv run python -m rizzume.contracts.export` (`contracts/schemas/ingest_report.json`).
+- Regenerate the schemas with `uv run python -m hirelight.contracts.export` (`contracts/schemas/ingest_report.json`).
 - `fixtures/contracts/ingest_report.json`: `schema_version` 2, counts on the complete document (for example 6 / 14 / 41000 / 2500) and zeros on the skipped one.
 - The existing `tests/contracts/` tests iterate over the fixtures and schemas, so they cover the change.
 
-### `src/rizzume/components/vault/tools.py`
+### `src/hirelight/components/vault/tools.py`
 
 - `Bullet(BaseModel)`: `text` and `quote`, with `Field(description=...)`. `SkillItem(BaseModel)`: `text` and `proven_by: list[str] = []`.
 - `VaultRun._same_fact` and `VaultRun._record` (decisions 1 and 2).
@@ -71,14 +71,14 @@ The approved spec `specs/vault/V-001b-vault-cost/spec.md` (D45 and its addendum)
 - `@tool propose_entry` and `@tool propose_skills`, with docstrings as in the prototype (about 440 and 259 tokens). Add them to `TOOLS`.
 - A small `_reply(fact, added)` helper formats a line, reusing `_proposed`.
 
-### `src/rizzume/components/vault/agent.py`
+### `src/hirelight/components/vault/agent.py`
 
 - `HIDDEN_TOOLS = frozenset({"ls", "write_file", "edit_file", "delete", "glob"})`, with a one-line comment: schemas are resent every turn, and `FilesystemPermission` is still the guard.
 - `_disable_general_purpose` becomes `_register_profile(model)`, which sets both `general_purpose_subagent=...(enabled=False)` and `excluded_tools=HIDDEN_TOOLS`. Keep the existing shortcut comment.
 - `SYSTEM_PROMPT`: the drafted text (classify, load the skill, `find_facts`, propose with the three tools, independent calls in the same turn, ask, ignore, summary).
 - `task_message(document)`: `Below is the full text of /sources/<id>.txt (<name>, <media_type>); you do not need to read it. Record what it says about the user.\n\n<document>\n...\n</document>`.
 
-### `src/rizzume/components/vault/skills/read-cv/SKILL.md`
+### `src/hirelight/components/vault/skills/read-cv/SKILL.md`
 
 - **Entries:** one `propose_entry` per entry with all its bullets, and all entries may go in one turn. Drop the "finish one entry before the next" rule and the "check the id" note, since code now sets `part_of`.
 - **Skills:** one `propose_skills` per skills line, after the entries, using the entry ids from their replies for `proven_by`.
@@ -86,16 +86,16 @@ The approved spec `specs/vault/V-001b-vault-cost/spec.md` (D45 and its addendum)
 - **Second document:** `find_facts` first; for an entry already stored under other wording, pass `existing_fact_id` on `propose_entry`.
 - Keep the plain-text, skills-lists-only, header, questions and ignore sections.
 
-### `src/rizzume/components/vault/api.py`
+### `src/hirelight/components/vault/api.py`
 
 - `class RunCounter(UsageMetadataCallbackHandler)`: `model_calls` and `tool_calls`, incremented in `on_chat_model_start` and `on_tool_start`. Its token totals are summed over models.
 - `_ingest_one`: create a counter and pass `config={"configurable": {...}, "callbacks": [counter]}`. In a `finally`, fill `run.result`'s four fields through `_count(result, counter)`. The log line uses `counter.model_calls`, replacing the message count.
 
-### `src/rizzume/components/vault/cli.py`
+### `src/hirelight/components/vault/cli.py`
 
 - `_report_lines`: append `  calls {model}/{tool}  tokens {in}/{out}` to each document line. The final `tokens:` line stays.
 
-### `src/rizzume/components/vault/evals/spec.py`
+### `src/hirelight/components/vault/evals/spec.py`
 
 - `TOKEN_BUDGETS = {".tex": 80_000, ".pdf": 60_000}`.
 - `tokens_ok(outputs)`: lists each document whose `input_tokens + output_tokens` is over the budget for its name's suffix (`Path(name).suffix`). It reads with `.get(..., 0)`, so the existing test dicts still work. The comment names each document and its tokens.
@@ -147,8 +147,8 @@ The approved spec `specs/vault/V-001b-vault-cost/spec.md` (D45 and its addendum)
 
 1. `uv run pytest` (all offline), `uv run ruff check .`, `uv run ruff format --check .`, `uv run pre-commit run --all-files`. Show the output.
 2. `uv run pytest tests/components/vault/test_agent.py -k fixed_prompt -s` prints the measured fixed-prompt tokens; the number goes in the notes.
-3. Manual, against a temporary data folder (`RIZZUME_DATA_DIR=<scratch>`): `uv run rizzume vault ingest fixtures/master/` then `uv run rizzume vault show`. Check per-document calls and tokens and bullets under their entries.
-4. Once, at the end, the live eval: `LLM_EVAL_MODEL=cx/gpt-5.6-luna uv run rizzume vault eval`. All thresholds and hard gates (including `tokens_ok`) must pass, with the total <= 300,000. Show the table to bitbyte and save it to the notes.
+3. Manual, against a temporary data folder (`HIRELIGHT_DATA_DIR=<scratch>`): `uv run hirelight vault ingest fixtures/master/` then `uv run hirelight vault show`. Check per-document calls and tokens and bullets under their entries.
+4. Once, at the end, the live eval: `LLM_EVAL_MODEL=cx/gpt-5.6-luna uv run hirelight vault eval`. All thresholds and hard gates (including `tokens_ok`) must pass, with the total <= 300,000. Show the table to bitbyte and save it to the notes.
    - **If a gate fails:** stop and report with the failing comment. I change a prompt or skill only within the spec; a threshold or tool change comes back to bitbyte.
 5. Commit on branch `feat/vault-cost` as a series:
    - `build: add tiktoken dev dependency`

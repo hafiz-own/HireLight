@@ -2,7 +2,7 @@
 
 from pydantic import BaseModel
 
-from rizzume.testing import FakeChatModel, tool_call
+from hirelight.testing import FakeChatModel, tool_call
 
 
 class Answer(BaseModel):

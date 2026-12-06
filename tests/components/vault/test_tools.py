@@ -5,9 +5,9 @@ from collections.abc import Callable
 import pytest
 from langgraph.store.memory import InMemoryStore
 
-from rizzume.components.vault.tools import TOOLS, Bullet, SkillItem, VaultRun
-from rizzume.contracts import Contact, SourceDocument
-from rizzume.storage import get_contact, load_facts, load_questions, put_contact, put_fact
+from hirelight.components.vault.tools import TOOLS, Bullet, SkillItem, VaultRun
+from hirelight.contracts import Contact, SourceDocument
+from hirelight.storage import get_contact, load_facts, load_questions, put_contact, put_fact
 
 BULLET = "Conducted lab sessions and mentored 100+ students"
 TA = "Teaching Assistant, Data Structures"

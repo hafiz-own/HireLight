@@ -6,9 +6,9 @@ Spec: `spec.md` (approved 3 Dec 2026). Shape: plain Python (D27). Branch: `spec/
 
 | File | Change |
 |---|---|
-| `pyproject.toml` | Edit: description, authors without email, script `rizzume.cli:app`, `[tool.ruff]`, `[tool.ruff.lint]`, `[tool.pytest.ini_options]` |
-| `src/rizzume/__init__.py` | Edit: remove the generated `main()`; keep a one-line module docstring |
-| `src/rizzume/cli.py` | New: Typer app with `--version` |
+| `pyproject.toml` | Edit: description, authors without email, script `hirelight.cli:app`, `[tool.ruff]`, `[tool.ruff.lint]`, `[tool.pytest.ini_options]` |
+| `src/hirelight/__init__.py` | Edit: remove the generated `main()`; keep a one-line module docstring |
+| `src/hirelight/cli.py` | New: Typer app with `--version` |
 | `tests/test_cli.py` | New: two CLI tests |
 | `.gitignore` | New |
 | `.env.example` | New |
@@ -19,10 +19,10 @@ No `tests/__init__.py` or `conftest.py`: pytest's default rootdir discovery is e
 
 ## Code
 
-`src/rizzume/cli.py`:
+`src/hirelight/cli.py`:
 
-- `app = typer.Typer(no_args_is_help=True, help="Rizzume: personal AI job-hunting copilot.")`
-- `_print_version(value: bool) -> None`: eager option callback; prints `rizzume {version("rizzume")}` and raises `typer.Exit()`.
+- `app = typer.Typer(no_args_is_help=True, help="HireLight: personal AI job-hunting copilot.")`
+- `_print_version(value: bool) -> None`: eager option callback; prints `hirelight {version("hirelight")}` and raises `typer.Exit()`.
 - `@app.callback() def main(version: Annotated[bool, typer.Option("--version", callback=_print_version, is_eager=True, help=...)] = False) -> None`, with a docstring. The callback is the place F-005 later hangs subcommands under.
 
 Checked in a scratch run against the installed Typer 0.29.3: `--help` exits 0, `--version` exits 0 and prints, no arguments shows help and exits 2 (Click's usage-error convention). The spec allows this; the README and tests do not claim exit 0 for the no-argument case.
@@ -68,7 +68,7 @@ None.
 
 | Test | Proves |
 |---|---|
-| `tests/test_cli.py::test_version_prints_package_version` | `--version` exits 0 and output equals `rizzume {importlib.metadata.version("rizzume")}` (not a hard-coded `0.1.0`, so a version bump does not break it) |
+| `tests/test_cli.py::test_version_prints_package_version` | `--version` exits 0 and output equals `hirelight {importlib.metadata.version("hirelight")}` (not a hard-coded `0.1.0`, so a version bump does not break it) |
 | `tests/test_cli.py::test_help_exits_zero` | `--help` exits 0 and mentions `--version` |
 
 The private-file guard, markers and warning filter are checked by the acceptance commands, not by unit tests (they are config, not code).

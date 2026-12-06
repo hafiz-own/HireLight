@@ -9,11 +9,11 @@ from typing import Any
 import pytest
 from typer.testing import CliRunner
 
-from rizzume.cli import build_app
-from rizzume.components.vault.evals import github_spec
-from rizzume.contracts import Evidence, Fact
-from rizzume.evals import EvalError, harness, load_dataset
-from rizzume.testing import FakeChatModel, tool_call
+from hirelight.cli import build_app
+from hirelight.components.vault.evals import github_spec
+from hirelight.contracts import Evidence, Fact
+from hirelight.evals import EvalError, harness, load_dataset
+from hirelight.testing import FakeChatModel, tool_call
 
 OWNER = "hafiz-own"
 NEW = ["Coding-Agent", "feeder-24", "calculator-mcp-server", "carouself", "Vision-Voice"]

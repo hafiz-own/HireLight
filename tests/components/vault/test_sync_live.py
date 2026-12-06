@@ -13,10 +13,10 @@ import pytest
 from langchain.messages import AIMessage
 from langgraph.store.memory import InMemoryStore
 
-from rizzume.components.vault.api import ingest_github, save_ticks, sync
-from rizzume.config import AppSettings
-from rizzume.contracts import Profile
-from rizzume.storage import load_facts, load_questions, put_fact
+from hirelight.components.vault.api import ingest_github, save_ticks, sync
+from hirelight.config import AppSettings
+from hirelight.contracts import Profile
+from hirelight.storage import load_facts, load_questions, put_fact
 
 pytestmark = pytest.mark.live
 

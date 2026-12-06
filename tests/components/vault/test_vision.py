@@ -8,14 +8,14 @@ import pytest
 from langchain.messages import AIMessage
 from langgraph.store.memory import InMemoryStore
 
-from rizzume.components.vault import api
-from rizzume.components.vault.api import SOURCES, ingest, sources_dir
-from rizzume.components.vault.vision import transcribe
-from rizzume.config import AppSettings
-from rizzume.connectors import FetchResult
-from rizzume.connectors.files import FilesConnector
-from rizzume.storage import load_facts
-from rizzume.testing import tool_call
+from hirelight.components.vault import api
+from hirelight.components.vault.api import SOURCES, ingest, sources_dir
+from hirelight.components.vault.vision import transcribe
+from hirelight.config import AppSettings
+from hirelight.connectors import FetchResult
+from hirelight.connectors.files import FilesConnector
+from hirelight.storage import load_facts
+from hirelight.testing import tool_call
 
 IMAGE = b"\x89PNG fake image bytes"
 TRANSCRIPT = "Certificate of Completion\nAwarded to Hafiz Own\nTools of the Trade: Linux and SQL"

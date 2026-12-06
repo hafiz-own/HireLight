@@ -22,7 +22,7 @@ Every component gets its chat models and embeddings from one place, by role, con
 
 ## Behaviour
 
-### `src/rizzume/config.py` (new; F-005 extends it)
+### `src/hirelight/config.py` (new; F-005 extends it)
 
 `LLMSettings` (pydantic-settings `BaseSettings`), read from environment variables and `.env` in the current directory; unknown variables ignored.
 
@@ -38,14 +38,14 @@ Every component gets its chat models and embeddings from one place, by role, con
 | `embeddings_model` (`EMBEDDINGS_MODEL`) | `str`, `provider:model` | `ollama:nomic-embed-text` |
 | `ollama_base_url` (`OLLAMA_BASE_URL`) | `str` | `http://localhost:11434` |
 
-### `src/rizzume/llm.py` (new)
+### `src/hirelight/llm.py` (new)
 
 - `Role = Literal["main", "cheap", "judge"]`.
 - `model_name_for(role, settings) -> str`: `llm_eval_model` if set, else the role's own setting, else `llm_model`.
 - `get_chat_model(role="main", settings=None) -> BaseChatModel`: builds the model with `init_chat_model(model=..., model_provider="openai", base_url=..., api_key=..., stream_usage=True, timeout=..., max_retries=...)`. `judge` gets `temperature=0`; the other roles keep the provider default. `settings=None` means "load `LLMSettings()` now".
 - `get_embeddings(settings=None) -> Embeddings`: `init_embeddings(embeddings_model, base_url=ollama_base_url)`. For a non-Ollama provider string, `base_url` is not passed.
 - `pinned_model(settings=None) -> str`: returns `llm_eval_model`, or raises `ModelNotPinnedError` with a message telling the user to set `LLM_EVAL_MODEL`. The eval harness (F-008) calls it before any eval run.
-- `track_usage(component: str)`: context manager around `get_usage_metadata_callback()`. On exit it logs one INFO line per model on logger `rizzume.llm`: component, model, input, output and total tokens. It yields the callback so callers can read the numbers too.
+- `track_usage(component: str)`: context manager around `get_usage_metadata_callback()`. On exit it logs one INFO line per model on logger `hirelight.llm`: component, model, input, output and total tokens. It yields the callback so callers can read the numbers too.
 
 Building a model makes no network call; the first call to the model does.
 
@@ -58,18 +58,18 @@ Building a model makes no network call; the first call to the model does.
 - `LLM_MODEL` or `LLM_API_KEY` missing: pydantic-settings raises a validation error naming the missing variable. The message must not contain any secret value.
 - A role name not in `Role`: `ValueError` listing the valid roles (callers may pass strings at runtime).
 - The API key never appears in `repr()`, `str()` or logs of the settings or the model (`SecretStr`).
-- OmniRoute down or wrong model name: not handled here. The error from the first call reaches the caller; `rizzume doctor` (F-005) checks reachability.
+- OmniRoute down or wrong model name: not handled here. The error from the first call reaches the caller; `hirelight doctor` (F-005) checks reachability.
 - Tests must not read the developer's real `.env`: unit tests build `LLMSettings(_env_file=None)` with values set through `monkeypatch`.
 - Router-specific response fields (reasoning traces) are dropped by `ChatOpenAI` (D30). Accepted.
 
 ## Out of scope
 
 - Logging setup and PII masking (F-005).
-- `rizzume doctor` checks for OmniRoute and Ollama (F-005).
+- `hirelight doctor` checks for OmniRoute and Ollama (F-005).
 - Running evals, datasets, thresholds (F-008). F-002 only provides `pinned_model()`.
 - Providers other than OmniRoute and Ollama (later, through this same file).
 - Model fallback (`ModelFallbackMiddleware`) and rate limiting: agent-level concerns for the components.
-- `rizzume.toml` (F-005).
+- `hirelight.toml` (F-005).
 
 ## Judgment criteria
 

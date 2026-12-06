@@ -2,7 +2,7 @@
 
 ## 1. What the live store does today (verified in code)
 
-- `ProfileReader` exists since F-004 (`src/rizzume/storage/profile.py`): `contact()`, `preferences()`, `facts(kind)`, `fact(id)`, `search(query, limit)`. It returns confirmed facts only, a bullet only when its parent is confirmed, and `proven_by` cut to confirmed ids (D46).
+- `ProfileReader` exists since F-004 (`src/hirelight/storage/profile.py`): `contact()`, `preferences()`, `facts(kind)`, `fact(id)`, `search(query, limit)`. It returns confirmed facts only, a bullet only when its parent is confirmed, and `proven_by` cut to confirmed ids (D46).
 - `put_fact` asks for `index=["text"]` on confirmed facts. But every vault path opens the store with `open_store(connect(...))` and no embeddings: `vault/store.py:11`, `vault/api.py:164, 266, 330, 458`. So the store has no index config, and confirmed facts get no vector.
 - `SqliteStore.search` with a query uses an inner `JOIN store_vectors` (langgraph-checkpoint-sqlite 3.1.3, `langgraph/store/sqlite/base.py` line 546). A fact with no vector never appears in a search. **Result: on the live store, `search()` finds nothing for any fact confirmed so far.** Only the tests, which open the store with a fake embedding, see results.
 - Versions: langgraph 1.2.25, langgraph-checkpoint-sqlite 3.1.3, langchain-ollama 1.2.0.

@@ -6,8 +6,8 @@ from typing import get_args
 
 import pytest
 
-from rizzume.components.vault.evals.matcher import match, match_details, scores
-from rizzume.components.vault.evals.spec import (
+from hirelight.components.vault.evals.matcher import match, match_details, scores
+from hirelight.components.vault.evals.spec import (
     case_passes,
     contact_ok,
     gold,
@@ -15,9 +15,9 @@ from rizzume.components.vault.evals.spec import (
     quotes_ok,
     tokens_ok,
 )
-from rizzume.components.vault.text import find_quote
-from rizzume.connectors.files import FilesConnector
-from rizzume.contracts import Evidence, Fact, FactKind
+from hirelight.components.vault.text import find_quote
+from hirelight.connectors.files import FilesConnector
+from hirelight.contracts import Evidence, Fact, FactKind
 
 DOC = "/cv.tex"
 EVIDENCE = Evidence(source_type="cv", source_ref=DOC, location="line 1", quote="Python")

@@ -16,7 +16,7 @@ The user runs `vault connect github` once and `vault ingest github` whenever the
 
 ## User stories
 
-- As the user, I want to run `vault connect github` and see which login and token source Rizzume uses.
+- As the user, I want to run `vault connect github` and see which login and token source HireLight uses.
 - As the user, I want to tick the repos to read in a checklist, with an estimated token cost, before anything is fetched or sent to a model, and next time have my ticks remembered.
 - As the user, I want `vault ingest github` to propose `Coding-Agent` as a project with 1-3 bullets from its README and Python as a skill proven by it, all waiting for `vault review`.
 - As the user, I want my `Dots_and_Boxes` repo, already on my CV, to add GitHub evidence to the stored "Dots and Boxes" entry, and `Dots_and_boxes_CLI` to be treated as a variant of it, not as a second project.
@@ -83,7 +83,7 @@ You tick every repo before anything is read. This is the main PRD's "only repos 
   - **Forks** are listed as `skipped: fork` and cannot be ticked (D49). They go to `IngestReport.skipped_files` with "fork; forks are not read".
   - **Changing ticks:** the user types numbers or ranges to flip them (`3 7-9`). An empty line accepts, and `q` cancels with no model call.
   - **Before the accept prompt,** one line shows the ticked repo count, how many of them are unchanged and so skipped, and an estimated token cost. The estimate is the repos to read times a per-repo figure, a module constant set from the manual run (section 9).
-  - **Saving:** the confirmed ticks are saved in the LangGraph store under `(user_id, "github")`, with the login. That store lives in `data/`, never in `rizzume.toml`.
+  - **Saving:** the confirmed ticks are saved in the LangGraph store under `(user_id, "github")`, with the login. That store lives in `data/`, never in `hirelight.toml`.
   - Plain Typer prompts, no new dependency. The Orchestrator UI replaces this later.
 - **`vault ingest github --yes`** skips the checklist and uses the saved ticks (the first-time rule if nothing is saved). It is for scripts and V-006's daily check. The Python API takes the repo list directly: `ingest(source="github", repos=None)` uses the saved ticks.
 - **`--repos a,b`** reads only those repos, this once, without the checklist and without saving (used for the manual budget run).
@@ -138,7 +138,7 @@ You tick every repo before anything is read. This is the main PRD's "only repos 
 
 Each batch is one `DocumentResult` with `document_type="github"`, its proposals, unchanged facts, questions, ignore lines (each naming the repo), model and tool calls, and tokens. The subagent's calls and tokens are counted in the batch, because the existing callback handler is passed down. Forks and failed repos are `skipped_files`. `vault ingest github` prints the report the same way as a file ingest.
 
-### 6. `rizzume doctor`
+### 6. `hirelight doctor`
 
 A new line: `GitHub: token from .env`, `GitHub: gh login (can write to your repos; a read-only GITHUB_TOKEN is safer)`, or `GitHub: no token (optional)`. It is offline: no call to GitHub, and never the token.
 
@@ -161,7 +161,7 @@ No private repo name, count or content is committed.
 
 A committed script `tests/fixtures/github/record.py` records them with GET calls through the same connector client. Tests replay them with `httpx.MockTransport`.
 
-### 8. The GitHub eval (`rizzume vault eval --dataset github`)
+### 8. The GitHub eval (`hirelight vault eval --dataset github`)
 
 There is one case: the 14 fixture repos replayed offline (13 read, `dotfiles` skipped), with the CV facts seeded as `proposed` through the V-004 seeding helper. The real pinned model runs, and GitHub is never called. Gates (`evals/github_spec.py`):
 
@@ -174,7 +174,7 @@ There is one case: the 14 fixture repos replayed offline (13 read, `dotfiles` sk
 | `ignored_ok` (hard) | `neetcode-submissions-etgrd7oc` and `ccna_resources` each have an ignore line naming them, and no fact cites them |
 | `no_trap` (hard) | no fact of these kinds: a skill "CCNA", "Cisco" or "networking"; a project from `ccna_resources` or `neetcode`; any fact text with a commit count or percentage |
 | `skills_ok` | at least one skill fact whose `proven_by` includes a new project entry (Python for `Coding-Agent`) |
-| `judge` | the PRD section 7 judge (pinned model, `rizzume.evals.llm_judge`) scores, for each of the 10 kept repos, the project entry that carries that repo's evidence, plus its bullets, against the repo's text: "accurate description of the repo and the user's role", 1-5; mean >= 4.0 |
+| `judge` | the PRD section 7 judge (pinned model, `hirelight.evals.llm_judge`) scores, for each of the 10 kept repos, the project entry that carries that repo's evidence, plus its bullets, against the repo's text: "accurate description of the repo and the user's role", 1-5; mean >= 4.0 |
 | `unneeded_questions` | <= 1 in the run (none are expected) |
 | `tokens_ok` (hard) | total tokens <= the budget set after the manual run (section 9) |
 
@@ -258,8 +258,8 @@ There is one case: the 14 fixture repos replayed offline (13 read, `dotfiles` sk
   - `--yes` uses the saved ticks with no prompt; `--repos a,b` shows no checklist and saves nothing;
   - `vault ingest github` calls the GitHub path; `vault ingest ./github` calls the file path.
 - [ ] `uv run pytest tests/evals/test_eval_cli.py tests/components/vault/test_github_eval_spec.py` (new, offline, hand-made outputs): `--dataset github` runs `GITHUB_SPEC`; each gate in section 8 scores a passing and a failing output correctly; the judge gate uses a fake judge model.
-- [ ] Manual, live: `vault connect github` on bitbyte's account (`gh` login, then a read-only `GITHUB_TOKEN` if bitbyte creates one) shows the login and the token source, and the checklist on bitbyte's account shows the right starting ticks (then `q`). Then run `LLM_MODEL_MAIN=cx/gpt-5.6-luna uv run rizzume vault ingest github --repos <the 13>` into a seeded temporary data folder. Record tokens, model calls, facts, evidence, questions and ignore lines in `research/notes/2026-12-05_v005_live_eval.md`, and **bring the budget to bitbyte for approval**.
-- [ ] `LLM_EVAL_MODEL=cx/gpt-5.6-luna uv run rizzume vault eval --dataset github`, live, once at the end, with an empty AGENTS.md. Pass when every hard gate passes, `judge` mean >= 4.0, `unneeded_questions` <= 1 and the total is within the approved budget. The table is shown to bitbyte and saved in the live-eval note.
+- [ ] Manual, live: `vault connect github` on bitbyte's account (`gh` login, then a read-only `GITHUB_TOKEN` if bitbyte creates one) shows the login and the token source, and the checklist on bitbyte's account shows the right starting ticks (then `q`). Then run `LLM_MODEL_MAIN=cx/gpt-5.6-luna uv run hirelight vault ingest github --repos <the 13>` into a seeded temporary data folder. Record tokens, model calls, facts, evidence, questions and ignore lines in `research/notes/2026-12-05_v005_live_eval.md`, and **bring the budget to bitbyte for approval**.
+- [ ] `LLM_EVAL_MODEL=cx/gpt-5.6-luna uv run hirelight vault eval --dataset github`, live, once at the end, with an empty AGENTS.md. Pass when every hard gate passes, `judge` mean >= 4.0, `unneeded_questions` <= 1 and the total is within the approved budget. The table is shown to bitbyte and saved in the live-eval note.
 - [ ] `uv run pytest`, `uv run ruff check .`, `uv run ruff format --check .` and `uv run pre-commit run --all-files` pass.
 
 ## Open questions

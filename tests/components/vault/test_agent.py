@@ -15,7 +15,7 @@ from langchain_core.messages import BaseMessage
 from langchain_core.utils.function_calling import convert_to_openai_tool
 from langgraph.store.memory import InMemoryStore
 
-from rizzume.components.vault.agent import (
+from hirelight.components.vault.agent import (
     PERMISSIONS,
     READER_MODEL_CALLS,
     as_subagent,
@@ -24,13 +24,13 @@ from rizzume.components.vault.agent import (
     github_task_message,
     task_message,
 )
-from rizzume.components.vault.memory import AGENTS_FILE, add_rule, list_rules, pending_suggestions
-from rizzume.components.vault.tools import VaultRun
-from rizzume.config import LLMSettings, VaultSettings
-from rizzume.contracts import Profile, SourceDocument
-from rizzume.llm import get_chat_model
-from rizzume.storage import get_contact, load_facts, load_questions, put_contact, put_fact
-from rizzume.testing import FakeChatModel, tool_call
+from hirelight.components.vault.memory import AGENTS_FILE, add_rule, list_rules, pending_suggestions
+from hirelight.components.vault.tools import VaultRun
+from hirelight.config import LLMSettings, VaultSettings
+from hirelight.contracts import Profile, SourceDocument
+from hirelight.llm import get_chat_model
+from hirelight.storage import get_contact, load_facts, load_questions, put_contact, put_fact
+from hirelight.testing import FakeChatModel, tool_call
 
 LIMITS = VaultSettings()
 # Measured 4,499 with an empty AGENTS.md (V-004: two skills, longer step 1 and
@@ -419,7 +419,7 @@ def test_someone_elses_certificate_records_nothing(tmp_path: Path, store: InMemo
         put_fact(store, fact)
     put_contact(store, profile.contact)
     before = load_facts(store)
-    planted = Path(__file__).parents[3] / "src/rizzume/components/vault/evals/planted"
+    planted = Path(__file__).parents[3] / "src/hirelight/components/vault/evals/planted"
     text = (planted / "other_certificate.txt").read_text()
     document = SourceDocument(
         connector="files",

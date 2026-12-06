@@ -2,9 +2,9 @@
 
 ## Context
 
-Spec `specs/foundation/F-009-langsmith-env/spec.md` (approved by "plan it", 4 Dec 2026; D40, D41). The `LANGSMITH_*` lines in `.env` do nothing today, because langsmith reads only `os.environ` and nothing exports `.env`. Meanwhile the shell's LangSmith variables (other tooling) leak into Rizzume.
+Spec `specs/foundation/F-009-langsmith-env/spec.md` (approved by "plan it", 4 Dec 2026; D40, D41). The `LANGSMITH_*` lines in `.env` do nothing today, because langsmith reads only `os.environ` and nothing exports `.env`. Meanwhile the shell's LangSmith variables (other tooling) leak into HireLight.
 
-After F-009, Rizzume's LangSmith config comes only from `.env`. It is applied at startup, and `doctor` reports on it. Shape: plain Python. Branch: `spec/F-009-langsmith-env` (already created off `main`).
+After F-009, HireLight's LangSmith config comes only from `.env`. It is applied at startup, and `doctor` reports on it. Shape: plain Python. Branch: `spec/F-009-langsmith-env` (already created off `main`).
 
 First step after approval: copy this plan to `specs/foundation/F-009-langsmith-env/plan.md`, mark the spec Approved, and write `tasks.md`.
 
@@ -18,11 +18,11 @@ First step after approval: copy this plan to `specs/foundation/F-009-langsmith-e
 
 | File | Change |
 |---|---|
-| `src/rizzume/config.py` | `LangSmithSettings`, plus a shared `_validation_reason()` helper reused by `AppSettings.load` |
-| `src/rizzume/log.py` | `apply_langsmith_settings()` |
-| `src/rizzume/cli.py` | The callback calls `apply_langsmith_settings()` instead of `configure_tracing()`; a `ConfigError` there is logged and tracing stays off, so `doctor` still runs |
-| `src/rizzume/evals/harness.py` | `run_eval` applies the settings; the upload key check uses `LangSmithSettings` |
-| `src/rizzume/doctor.py` | `check_langsmith()`, added to `run_checks` after Ollama |
+| `src/hirelight/config.py` | `LangSmithSettings`, plus a shared `_validation_reason()` helper reused by `AppSettings.load` |
+| `src/hirelight/log.py` | `apply_langsmith_settings()` |
+| `src/hirelight/cli.py` | The callback calls `apply_langsmith_settings()` instead of `configure_tracing()`; a `ConfigError` there is logged and tracing stays off, so `doctor` still runs |
+| `src/hirelight/evals/harness.py` | `run_eval` applies the settings; the upload key check uses `LangSmithSettings` |
+| `src/hirelight/doctor.py` | `check_langsmith()`, added to `run_checks` after Ollama |
 | `.env.example` | LangSmith block comment plus `# LANGSMITH_ENDPOINT=...` |
 | `tests/test_config.py`, `tests/test_log.py`, `tests/test_doctor.py`, `tests/evals/test_harness.py` | New tests; doctor line count goes from 7 to 8; the `services` fixture routes `/settings` |
 | `tests/conftest.py` | The `no_langsmith` fixture also clears `get_tracer_project`'s cache |
@@ -42,14 +42,14 @@ class LangSmithSettings(BaseSettings):
 
     langsmith_tracing: bool = False
     langsmith_api_key: SecretStr | None = None
-    langsmith_project: str = "rizzume"
+    langsmith_project: str = "hirelight"
     langsmith_endpoint: str = "https://api.smith.langchain.com"
 
     @classmethod
     def settings_customise_sources(
         cls, settings_cls, init_settings, env_settings, dotenv_settings, file_secret_settings
     ):
-        # Shell LANGSMITH_* belong to other tools; Rizzume must never send with them.
+        # Shell LANGSMITH_* belong to other tools; HireLight must never send with them.
         return (init_settings, dotenv_settings)
 
     @property
@@ -150,7 +150,7 @@ None.
 3. `apply_langsmith_settings` and its log tests; CLI callback.
 4. Harness changes and tests.
 5. `check_langsmith`, doctor tests and the line counts; `.env.example`.
-6. Real run: `uv run rizzume doctor` in this repo shows `LangSmith: off`, even with the shell's `LANGSMITH_TRACING=true`. Also `uv run rizzume --help` prints no 401 noise.
+6. Real run: `uv run hirelight doctor` in this repo shows `LangSmith: off`, even with the shell's `LANGSMITH_TRACING=true`. Also `uv run hirelight --help` prints no 401 noise.
 7. Full suite, ruff, format, pre-commit.
 8. Commits:
    - `docs(foundation): F-009 spec, plan and tasks; D41`;
@@ -160,7 +160,7 @@ None.
 ## Verification
 
 - `uv run pytest tests/test_config.py tests/test_log.py tests/test_doctor.py tests/evals -k "langsmith or upload" -v`
-- `uv run rizzume doctor` (real run)
+- `uv run hirelight doctor` (real run)
 - `uv run pytest && uv run ruff check . && uv run ruff format --check . && uv run pre-commit run --all-files`
 
 ## Risks

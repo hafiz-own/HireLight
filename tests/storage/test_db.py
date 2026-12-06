@@ -6,8 +6,8 @@ from typing import TypedDict
 import pytest
 from langgraph.graph import END, START, StateGraph
 
-from rizzume.config import StorageSettings
-from rizzume.storage import connect, open_checkpointer
+from hirelight.config import StorageSettings
+from hirelight.storage import connect, open_checkpointer
 
 
 class CounterState(TypedDict):
@@ -15,7 +15,7 @@ class CounterState(TypedDict):
 
 
 def test_connect_creates_missing_folder(tmp_path: Path) -> None:
-    db_path = tmp_path / "new" / "folder" / "rizzume.db"
+    db_path = tmp_path / "new" / "folder" / "hirelight.db"
 
     connect(db_path).execute("SELECT 1")
 
@@ -27,7 +27,7 @@ def test_checkpointer_saves_and_loads(tmp_path: Path) -> None:
     builder.add_node("increment", lambda state: {"count": state["count"] + 1})
     builder.add_edge(START, "increment")
     builder.add_edge("increment", END)
-    graph = builder.compile(checkpointer=open_checkpointer(connect(tmp_path / "rizzume.db")))
+    graph = builder.compile(checkpointer=open_checkpointer(connect(tmp_path / "hirelight.db")))
     config = {"configurable": {"thread_id": "thread-1"}}
 
     graph.invoke({"count": 1}, config)
@@ -36,8 +36,8 @@ def test_checkpointer_saves_and_loads(tmp_path: Path) -> None:
 
 
 def test_storage_settings_read_data_dir(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-    monkeypatch.setenv("RIZZUME_DATA_DIR", str(tmp_path))
+    monkeypatch.setenv("HIRELIGHT_DATA_DIR", str(tmp_path))
 
     settings = StorageSettings(_env_file=None)
 
-    assert settings.db_path == tmp_path / "rizzume.db"
+    assert settings.db_path == tmp_path / "hirelight.db"

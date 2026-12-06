@@ -1,4 +1,4 @@
-"""Tests for `rizzume doctor`, with HTTP, PATH lookups and subprocesses faked."""
+"""Tests for `hirelight doctor`, with HTTP, PATH lookups and subprocesses faked."""
 
 import json
 import subprocess
@@ -9,11 +9,11 @@ from urllib.error import URLError
 import pytest
 from typer.testing import CliRunner
 
-from rizzume import doctor
-from rizzume.cli import build_app
-from rizzume.connectors import github
-from rizzume.contracts import Evidence, Fact
-from rizzume.storage import connect, open_store, put_fact
+from hirelight import doctor
+from hirelight.cli import build_app
+from hirelight.connectors import github
+from hirelight.contracts import Evidence, Fact
+from hirelight.storage import connect, open_store, put_fact
 
 runner = CliRunner()
 API_KEY = "sk-very-distinctive-test-key-123"
@@ -168,7 +168,7 @@ def test_tex_missing_warns(services: dict[str, object]) -> None:
 
 
 def test_texlive_checks_pdflatex(isolated: Path, services: dict[str, object]) -> None:
-    (isolated / "rizzume.toml").write_text('[tex]\nengine = "texlive"\n')
+    (isolated / "hirelight.toml").write_text('[tex]\nengine = "texlive"\n')
     services["binaries"] = {"uv", "tectonic"}
 
     _, lines = _run()
@@ -194,7 +194,7 @@ def test_data_dir_not_writable_fails(
 ) -> None:
     blocker = isolated / "a_file"
     blocker.write_text("")
-    monkeypatch.setenv("RIZZUME_DATA_DIR", str(blocker / "data"))
+    monkeypatch.setenv("HIRELIGHT_DATA_DIR", str(blocker / "data"))
 
     code, lines = _run()
 
@@ -219,14 +219,14 @@ def test_api_key_never_printed(
 
 
 def test_invalid_toml_reported_not_blocking(isolated: Path, services: dict[str, object]) -> None:
-    (isolated / "rizzume.toml").write_text('[tex]\nengine = "miktex"\n')
+    (isolated / "hirelight.toml").write_text('[tex]\nengine = "miktex"\n')
 
     code, lines = _run()
 
     assert code == 1
     assert len(lines) == 10
     assert _line(lines, "TeX engine").startswith("[fail]")
-    assert "rizzume.toml invalid" in _line(lines, "TeX engine")
+    assert "hirelight.toml invalid" in _line(lines, "TeX engine")
 
 
 def test_invalid_env_value_reported(
@@ -255,7 +255,7 @@ LANGSMITH_KEY = "lsv2-distinctive-langsmith-key"
             f"LANGSMITH_TRACING=true\nLANGSMITH_API_KEY={LANGSMITH_KEY}",
             {},
             "ok",
-            "project rizzume",
+            "project hirelight",
             True,
         ),
         (
@@ -335,7 +335,7 @@ def test_github_rows(
 
 @pytest.fixture
 def data_dir(isolated: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
-    monkeypatch.setenv("RIZZUME_DATA_DIR", str(isolated / "data"))
+    monkeypatch.setenv("HIRELIGHT_DATA_DIR", str(isolated / "data"))
     return isolated / "data"
 
 
@@ -352,20 +352,20 @@ def test_search_index_ok_without_a_database(data_dir: Path) -> None:
     result = doctor.check_search_index()
 
     assert (result.status, result.detail) == ("ok", "no database yet")
-    assert not (data_dir / "rizzume.db").exists()  # doctor creates nothing
+    assert not (data_dir / "hirelight.db").exists()  # doctor creates nothing
 
 
 def test_search_index_warns_with_the_count(data_dir: Path) -> None:
-    _facts(open_store(connect(data_dir / "rizzume.db")), "confirmed", "confirmed", "proposed")
+    _facts(open_store(connect(data_dir / "hirelight.db")), "confirmed", "confirmed", "proposed")
 
     result = doctor.check_search_index()
 
     assert result.status == "warn"
     assert result.detail == "2 facts not searchable"
-    assert result.fix == "uv run rizzume vault reindex"
+    assert result.fix == "uv run hirelight vault reindex"
 
 
 def test_search_index_ok_when_every_fact_is_embedded(data_dir: Path, embeddings) -> None:
-    _facts(open_store(connect(data_dir / "rizzume.db"), embeddings, dims=768), "confirmed")
+    _facts(open_store(connect(data_dir / "hirelight.db"), embeddings, dims=768), "confirmed")
 
     assert doctor.check_search_index().status == "ok"

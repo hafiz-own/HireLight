@@ -5,25 +5,25 @@
 | Status | Approved (4 Dec 2026) |
 | Component | foundation (`prd/00-foundation.md`) |
 | Spec ID | F-008 |
-| PRD refs | Main PRD section 11 (evals and judgment); Foundation section 2 (eval harness, test helpers), section 3 item 5 (`evals/`), section 5 (F-008 acceptance); CLAUDE.md sections 6 (pinning, tokens, tracing), 10 (fake model), 11 (`rizzume <component> eval`); D35 (trace masking deferred here) |
+| PRD refs | Main PRD section 11 (evals and judgment); Foundation section 2 (eval harness, test helpers), section 3 item 5 (`evals/`), section 5 (F-008 acceptance); CLAUDE.md sections 6 (pinning, tokens, tracing), 10 (fake model), 11 (`hirelight <component> eval`); D35 (trace masking deferred here) |
 | Contracts touched | None. `EvalSpec`, `Threshold` and `EvalReport` are harness types in `evals/`, not data exchanged between components |
 | Decisions | D39; research in `research/notes/2026-12-04_langsmith_evals.md` |
 
 ## Goal
 
-Every component can prove it meets its judgment criteria with one command, `uv run rizzume <component> eval`. The command runs the component's committed dataset through LangSmith's `evaluate()` (offline by default), compares each metric to its threshold, prints a pass/fail table, saves the report and exits 1 on any failure. Shared test helpers and PII-masked LangSmith traces come with it.
+Every component can prove it meets its judgment criteria with one command, `uv run hirelight <component> eval`. The command runs the component's committed dataset through LangSmith's `evaluate()` (offline by default), compares each metric to its threshold, prints a pass/fail table, saves the report and exits 1 on any failure. Shared test helpers and PII-masked LangSmith traces come with it.
 
 ## User stories
 
-- As a component author, I write `evals/<component>/dataset.jsonl`, a target function, evaluators and thresholds in one `EvalSpec`, then call `add_eval_command(app, SPEC)`, and `rizzume <component> eval` works.
+- As a component author, I write `evals/<component>/dataset.jsonl`, a target function, evaluators and thresholds in one `EvalSpec`, then call `add_eval_command(app, SPEC)`, and `hirelight <component> eval` works.
 - As the user, I run the eval without any LangSmith key and see a table. With `--upload`, the same run appears in LangSmith for comparison.
 - As the Tailor, I use `llm_judge("recruiter", criteria=...)` to score outputs with the `judge` model, and the run refuses to start unless one model is pinned.
-- As any component's tests, I use `rizzume.testing.FakeChatModel` instead of writing my own fake.
+- As any component's tests, I use `hirelight.testing.FakeChatModel` instead of writing my own fake.
 - As the user, when LangSmith tracing is on, my email, phone and CNIC never reach LangSmith.
 
 ## Behaviour
 
-### Types (`src/rizzume/evals/`)
+### Types (`src/hirelight/evals/`)
 
 `evals/` is a package: `harness.py`, `judge.py` and an `__init__.py` that re-exports them.
 
@@ -51,14 +51,14 @@ Every component can prove it meets its judgment criteria with one command, `uv r
 1. If `spec.uses_model`, `pinned_model(settings)` must succeed (else `ModelNotPinnedError`, raised before anything runs). The pinned name goes into the report.
 2. `configure_tracing()`.
 3. Loads the dataset and calls `langsmith.evaluate(spec.target, data=examples, evaluators=spec.evaluators, upload_runs=upload, experiment_prefix=spec.component, max_concurrency=1)`, inside `track_usage(spec.component)` so token totals are recorded.
-   - With `upload=True`, it first creates the LangSmith dataset `rizzume-<component>` if missing and adds any examples whose ids are not there yet. The run then uses that dataset name, so LangSmith links the experiment to it.
+   - With `upload=True`, it first creates the LangSmith dataset `hirelight-<component>` if missing and adds any examples whose ids are not there yet. The run then uses that dataset name, so LangSmith links the experiment to it.
    - `upload=True` without `LANGSMITH_API_KEY` raises `EvalError("--upload needs LANGSMITH_API_KEY")` before running.
 4. Collects every row's evaluation results:
    - a `True`/`False` score counts as 1/0;
    - a metric named in thresholds but returned by no evaluator fails with `score=None` and the comment "no scores";
    - an evaluator or target error on an example counts as a failure (score 0) for each of that spec's metrics on that example, with the error as the comment.
 5. Computes each `MetricResult` and `passed` (all thresholds pass).
-6. Saves the report as JSON to `<RIZZUME_DATA_DIR>/evals/<component>/<UTC timestamp>.json` and returns it.
+6. Saves the report as JSON to `<HIRELIGHT_DATA_DIR>/evals/<component>/<UTC timestamp>.json` and returns it.
 
 ### Report (`format_report(report) -> str`)
 
@@ -78,7 +78,7 @@ Saved: data/evals/toy/20261204T101500Z.json
 - Adds `eval` to a component's Typer app, with an `--upload` option.
 - Runs `run_eval`, prints `format_report`, and exits 1 if the report failed.
 - `ModelNotPinnedError` and `EvalError` print one line and exit 1.
-- So a component's `cli.py` needs one line to get `uv run rizzume <component> eval`.
+- So a component's `cli.py` needs one line to get `uv run hirelight <component> eval`.
 
 ### LLM judge (`evals/judge.py`)
 
@@ -90,7 +90,7 @@ Saved: data/evals/toy/20261204T101500Z.json
 - The model is created lazily on first call, so building a spec never needs keys.
 - An `EvalSpec` that uses a judge must set `uses_model=True`, and the harness then enforces pinning. `llm_judge` marks its evaluator with `uses_model = True`, and `run_eval` treats any such evaluator as `uses_model`, so pinning cannot be forgotten.
 
-### Test helpers (`src/rizzume/testing.py`)
+### Test helpers (`src/hirelight/testing.py`)
 
 - `FakeChatModel(GenericFakeChatModel)`: `bind_tools` returns `self` (CLAUDE.md section 10).
 - `tool_call(name, args, id="call_1") -> AIMessage`: an AI message carrying one tool call, for scripting agents and structured output.
@@ -109,7 +109,7 @@ Saved: data/evals/toy/20261204T101500Z.json
 - Evaluators: `exact_match` (code), plus an `llm_judge` backed by `FakeChatModel` (scripted verdicts).
 - Thresholds: `exact_match >= 0.6`; a hard `no_empty_answer == 0`.
 - The test pins a fake model name via `LLM_EVAL_MODEL`, because the judge marks the spec `uses_model`.
-- A dummy component in the test (the F-005 `make_component` fixture) wires it with `add_eval_command`, so `rizzume dummy eval` is exercised end to end.
+- A dummy component in the test (the F-005 `make_component` fixture) wires it with `add_eval_command`, so `hirelight dummy eval` is exercised end to end.
 
 ## Edge cases and errors
 
@@ -148,7 +148,7 @@ Saved: data/evals/toy/20261204T101500Z.json
   - an empty dataset raises;
   - `--upload` without `LANGSMITH_API_KEY` raises `EvalError` before running.
 - [ ] `uv run pytest tests/evals/test_judge.py`: with a `FakeChatModel` scripted to return a `Verdict` tool call, the judge returns `{"key", "score", "comment"}`; the prompt includes the criteria, outputs and reference.
-- [ ] `uv run pytest tests/evals/test_eval_cli.py`: a dummy component with `add_eval_command` gives `rizzume dummy eval`, which prints the table with PASS/FAIL and exits 0 when passing, 1 when a threshold fails, and 1 with one line when the model is not pinned.
+- [ ] `uv run pytest tests/evals/test_eval_cli.py`: a dummy component with `add_eval_command` gives `hirelight dummy eval`, which prints the table with PASS/FAIL and exits 0 when passing, 1 when a threshold fails, and 1 with one line when the model is not pinned.
 - [ ] `uv run pytest tests/test_log.py::test_tracing_masks_pii`: with `LANGSMITH_TRACING=true`, `configure_tracing()` sets a client whose anonymizer masks an email and phone in a nested payload, and `LangChainTracer().client` is that client. With tracing off, no client is configured.
 - [ ] `uv run pytest tests/test_testing.py`: `FakeChatModel.bind_tools` returns itself; `tool_call()` builds a parseable tool call. `tests/test_approvals.py` uses the shared fake.
 - [ ] `uv run pytest -m live tests/evals/test_judge_live.py`: `llm_judge` on the pinned OmniRoute model returns a score between 0 and 1 for one example. `tests/evals/test_upload_live.py` uploads the toy dataset and experiment, and skips without a real `LANGSMITH_API_KEY`.

@@ -1,4 +1,4 @@
-"""`rizzume <component> eval` through `add_eval_command`, on a temporary dummy component."""
+"""`hirelight <component> eval` through `add_eval_command`, on a temporary dummy component."""
 
 from collections.abc import Callable
 from pathlib import Path
@@ -6,19 +6,19 @@ from pathlib import Path
 import pytest
 from typer.testing import CliRunner
 
-from rizzume.cli import build_app
+from hirelight.cli import build_app
 
 _MANIFEST = """\
 import typer
 
-from rizzume.evals import EvalError, EvalSpec, Threshold, add_eval_command
-from rizzume.registry import ComponentManifest
+from hirelight.evals import EvalError, EvalSpec, Threshold, add_eval_command
+from hirelight.registry import ComponentManifest
 
 MANIFEST = ComponentManifest(
     name="dummy",
     description="Dummy component with an eval.",
     version="0.1.0",
-    cli="rizzume.components.dummy.manifest:app",
+    cli="hirelight.components.dummy.manifest:app",
 )
 
 app = typer.Typer()
@@ -73,7 +73,7 @@ DATASET = Path(__file__).parent / "toy" / "dataset.jsonl"
 
 @pytest.fixture
 def dummy_eval(make_component: Callable[..., Path], model_env: Path) -> Callable[..., object]:
-    """Install the dummy component with the given threshold, then run `rizzume dummy eval`."""
+    """Install the dummy component with the given threshold, then run `hirelight dummy eval`."""
 
     def run(
         minimum: float = 0.6,

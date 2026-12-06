@@ -7,7 +7,7 @@
 | Spec ID | V-006 |
 | PRD refs | Vault PRD sections 2.5 (keep fresh), 3 (`vault sync`), 4 (daily check), 4.1 (unattended suggestions wait for `vault review`), 5 (PV-3, PV-7), 6 (`V-006-sync-and-daily`) |
 | Contracts touched | None. `IngestReport` v5, `SourceDocument` v1 (one new metadata key, `content_sha256`, on GitHub documents), `Fact` v2, `VaultQuestion` v2 unchanged |
-| Foundation touched | `config.py`: `DailySettings` under `VaultSettings` (`[vault.daily]`); `rizzume.toml` gains the commented section; `connectors/github.py`: `content_sha256` in repo metadata |
+| Foundation touched | `config.py`: `DailySettings` under `VaultSettings` (`[vault.daily]`); `hirelight.toml` gains the commented section; `connectors/github.py`: `content_sha256` in repo metadata |
 | Decisions | D50 (this interview; part B lists the details Claude chose); D49 (checklist, saved ticks, sha256 skip), D45 (same text adds evidence), D47 (a clash becomes a question) |
 
 ## Goal
@@ -25,7 +25,7 @@ The user runs `vault sync` whenever they like, or turns on the daily check and l
 
 ## Behaviour
 
-### 1. Settings (`config.py`, `rizzume.toml`)
+### 1. Settings (`config.py`, `hirelight.toml`)
 
 ```python
 class DailySettings(BaseModel):
@@ -41,7 +41,7 @@ class VaultSettings(BaseModel):
     daily: DailySettings = DailySettings()
 ```
 
-`rizzume.toml` gets a commented `[vault.daily]` section with both keys and the scheduler lines of section 6.
+`hirelight.toml` gets a commented `[vault.daily]` section with both keys and the scheduler lines of section 6.
 
 ### 2. What changed: the reread rule
 
@@ -67,7 +67,7 @@ class VaultSettings(BaseModel):
 
 ### 4. `daily()` (`api.py`) and `vault daily`
 
-- **Off** (`enabled = false`): it prints `Daily check is off: set [vault.daily] enabled = true in rizzume.toml` and exits 0. It does not fetch, lock or save anything.
+- **Off** (`enabled = false`): it prints `Daily check is off: set [vault.daily] enabled = true in hirelight.toml` and exits 0. It does not fetch, lock or save anything.
 - **On:** it runs `sync(max_tokens=settings.vault.daily.max_tokens)` and saves the report in the store under `(user_id, "daily")`, key `"last"`, as `IngestReport` JSON.
   - It is never interactive: memory suggestions stay pending for `vault review` (PRD 4.1), and questions stay open.
   - Exit code: 1 when a run is incomplete or the GitHub part failed with an error, so the scheduler logs it; 0 otherwise. Nothing is retried in the same run (D50 answer 9).
@@ -89,26 +89,26 @@ class VaultSettings(BaseModel):
 
 ### 6. Scheduling (documentation only, no code)
 
-`vault daily --help` and the `[vault.daily]` comment in `rizzume.toml` show both ways to schedule it. Rizzume writes no timer itself (D50 answer 1).
+`vault daily --help` and the `[vault.daily]` comment in `hirelight.toml` show both ways to schedule it. HireLight writes no timer itself (D50 answer 1).
 
 ```text
 # cron (crontab -e): every day at 09:00
-0 9 * * * cd /path/to/rizzume && uv run rizzume vault daily >> data/daily.log 2>&1
+0 9 * * * cd /path/to/hirelight && uv run hirelight vault daily >> data/daily.log 2>&1
 
-# systemd user timer: ~/.config/systemd/user/rizzume-daily.service
+# systemd user timer: ~/.config/systemd/user/hirelight-daily.service
 [Service]
 Type=oneshot
-WorkingDirectory=/path/to/rizzume
-ExecStart=/usr/bin/env uv run rizzume vault daily
+WorkingDirectory=/path/to/hirelight
+ExecStart=/usr/bin/env uv run hirelight vault daily
 
-# ~/.config/systemd/user/rizzume-daily.timer
+# ~/.config/systemd/user/hirelight-daily.timer
 [Timer]
 OnCalendar=daily
 Persistent=true
 [Install]
 WantedBy=timers.target
 
-# then: systemctl --user enable --now rizzume-daily.timer
+# then: systemctl --user enable --now hirelight-daily.timer
 ```
 
 `Persistent=true` makes a laptop that was off at the time run the check when it next wakes.

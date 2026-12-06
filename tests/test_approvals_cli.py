@@ -1,4 +1,4 @@
-"""Tests for `rizzume approvals list` and `rizzume approvals review`."""
+"""Tests for `hirelight approvals list` and `hirelight approvals review`."""
 
 import json
 from collections.abc import Callable
@@ -7,11 +7,11 @@ from pathlib import Path
 import pytest
 from typer.testing import CliRunner
 
-from rizzume import approvals, cli
-from rizzume.approvals import ApprovalStore
-from rizzume.cli import build_app
-from rizzume.contracts import ApprovalDecision, ApprovalRequest
-from rizzume.storage import connect
+from hirelight import approvals, cli
+from hirelight.approvals import ApprovalStore
+from hirelight.cli import build_app
+from hirelight.contracts import ApprovalDecision, ApprovalRequest
+from hirelight.storage import connect
 
 runner = CliRunner()
 EMAIL = {"to": "hr@example.com", "subject": "Application", "body": "Hello"}
@@ -20,9 +20,9 @@ EMAIL = {"to": "hr@example.com", "subject": "Application", "body": "Hello"}
 @pytest.fixture
 def store(isolated: Path, monkeypatch: pytest.MonkeyPatch) -> ApprovalStore:
     """The approvals table the CLI reads, in a temporary data folder, with a fake terminal."""
-    monkeypatch.setenv("RIZZUME_DATA_DIR", str(isolated / "data"))
+    monkeypatch.setenv("HIRELIGHT_DATA_DIR", str(isolated / "data"))
     monkeypatch.setattr(cli, "_is_interactive", lambda: True)
-    return ApprovalStore(connect(isolated / "data" / "rizzume.db"))
+    return ApprovalStore(connect(isolated / "data" / "hirelight.db"))
 
 
 @pytest.fixture

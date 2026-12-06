@@ -5,7 +5,7 @@ from collections.abc import Callable
 import pytest
 from langgraph.store.memory import InMemoryStore
 
-from rizzume.components.vault.review import (
+from hirelight.components.vault.review import (
     EDITED,
     FactEdit,
     ReviewError,
@@ -18,9 +18,9 @@ from rizzume.components.vault.review import (
     pending_facts,
     reject,
 )
-from rizzume.components.vault.tools import VaultRun
-from rizzume.contracts import Evidence, Fact, SourceDocument
-from rizzume.storage import load_facts, put_fact
+from hirelight.components.vault.tools import VaultRun
+from hirelight.contracts import Evidence, Fact, SourceDocument
+from hirelight.storage import load_facts, put_fact
 
 BULLET = "Conducted lab sessions and mentored 100+ students"
 

@@ -1,6 +1,6 @@
 """The committed JSON Schemas match the models (rerun the export after changing a contract)."""
 
-from rizzume.contracts.export import SCHEMA_DIR, schema_files
+from hirelight.contracts.export import SCHEMA_DIR, schema_files
 
 
 def test_committed_schemas_match_models() -> None:
@@ -9,4 +9,4 @@ def test_committed_schemas_match_models() -> None:
 
     assert committed.keys() == expected.keys()
     for name, text in expected.items():
-        assert committed[name] == text, f"{name} is stale: run python -m rizzume.contracts.export"
+        assert committed[name] == text, f"{name} is stale: run python -m hirelight.contracts.export"

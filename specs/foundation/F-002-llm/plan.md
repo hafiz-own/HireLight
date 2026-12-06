@@ -6,8 +6,8 @@ Spec: `spec.md` (approved 4 Dec 2026). Shape: plain Python (D27). Branch: `spec/
 
 | File | Change |
 |---|---|
-| `src/rizzume/config.py` | New: `LLMSettings` |
-| `src/rizzume/llm.py` | New: roles, factories, pinning, usage tracking |
+| `src/hirelight/config.py` | New: `LLMSettings` |
+| `src/hirelight/llm.py` | New: roles, factories, pinning, usage tracking |
 | `tests/test_config.py` | New |
 | `tests/test_llm.py` | New: offline tests incl. FD-3 |
 | `tests/test_llm_live.py` | New: two `@pytest.mark.live` tests |
@@ -48,7 +48,7 @@ Field names map to env vars case-insensitively (pydantic-settings default), so `
 - `get_chat_model(role="main", settings=None) -> BaseChatModel`: the only `init_chat_model` call; keyword arguments built as a dict, `temperature=0` added for `judge`; `api_key=settings.llm_api_key.get_secret_value()` at the call only.
 - `get_embeddings(settings=None) -> Embeddings`: the only `init_embeddings` call; passes `base_url` only when the provider prefix is `ollama`.
 - `pinned_model(settings=None) -> str`.
-- `@contextmanager track_usage(component: str) -> Iterator[UsageMetadataCallbackHandler]`: `with get_usage_metadata_callback() as cb: yield cb`, then in `finally` logs one line per model: `"%s used %s: %d in, %d out, %d total"`. Uses `logger = logging.getLogger(__name__)` (`rizzume.llm`).
+- `@contextmanager track_usage(component: str) -> Iterator[UsageMetadataCallbackHandler]`: `with get_usage_metadata_callback() as cb: yield cb`, then in `finally` logs one line per model: `"%s used %s: %d in, %d out, %d total"`. Uses `logger = logging.getLogger(__name__)` (`hirelight.llm`).
 
 Verified in a scratch run (4 Dec 2026): `GenericFakeChatModel` returning an `AIMessage` with `usage_metadata` and `response_metadata={"model_name": "fake"}` is captured by `get_usage_metadata_callback` as `{"fake": {...}}`; the built `ChatOpenAI` exposes `request_timeout`, `max_retries`, `stream_usage`, and its `repr()` does not contain the key.
 

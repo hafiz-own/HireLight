@@ -5,17 +5,17 @@ from datetime import timedelta
 import pytest
 from langgraph.store.memory import InMemoryStore
 
-from rizzume.components.vault import review
-from rizzume.components.vault.conflicts import is_stale, keep_option
-from rizzume.components.vault.questions import (
+from hirelight.components.vault import review
+from hirelight.components.vault.conflicts import is_stale, keep_option
+from hirelight.components.vault.questions import (
     QuestionError,
     add_user_fact,
     answer,
     dismiss,
     open_questions,
 )
-from rizzume.contracts import Evidence, Fact, QuestionOption, VaultQuestion, utc_now
-from rizzume.storage import load_facts, put_fact, put_question
+from hirelight.contracts import Evidence, Fact, QuestionOption, VaultQuestion, utc_now
+from hirelight.storage import load_facts, put_fact, put_question
 
 CV = Evidence(source_type="cv", source_ref="resume.tex", location="line 140", quote="Jan 2026")
 NOTE = Evidence(source_type="file", source_ref="notes.md", location="line 2", quote="Sep 2025")

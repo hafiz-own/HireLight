@@ -11,14 +11,14 @@
 
 ## Goal
 
-Any component can turn a file or a folder of files into `SourceDocument`s through one connector interface. The user can list the connectors, switch them on or off in `rizzume.toml`, and preview what a connector extracts with `uv run rizzume connectors fetch files <path>`.
+Any component can turn a file or a folder of files into `SourceDocument`s through one connector interface. The user can list the connectors, switch them on or off in `hirelight.toml`, and preview what a connector extracts with `uv run hirelight connectors fetch files <path>`.
 
 ## User stories
 
 - As the vault, I call `get_connector("files").fetch("data/master/resume.pdf")` and get a `SourceDocument` with the CV's text, its page count and a content hash, plus a list of anything skipped and why.
 - As the vault, I re-fetch a folder later and compare `metadata["sha256"]` to tell unchanged files apart (PV-7).
 - As the vault, I see `needs_vision` on an image or `needs_ocr` on a scanned PDF and send it to the vision model myself.
-- As a connector author (GitHub in V-005), I add `src/rizzume/connectors/github.py` with a `Connector` subclass and a `CONNECTOR` instance, and it shows up in `rizzume connectors list` without editing any Foundation file.
+- As a connector author (GitHub in V-005), I add `src/hirelight/connectors/github.py` with a `Connector` subclass and a `CONNECTOR` instance, and it shows up in `hirelight connectors list` without editing any Foundation file.
 - As the user, I set `enabled = false` under `[connectors.files]` and no component can use the file connector.
 
 ## Behaviour
@@ -40,16 +40,16 @@ Any component can turn a file or a folder of files into `SourceDocument`s throug
 
 ### Registry (`connectors/registry.py`)
 
-- `discover_connectors() -> list[Connector]` imports each module in the `rizzume.connectors` package except `base` and `registry`. It then takes the module's `CONNECTOR` attribute, which must be a `Connector` instance whose `name` equals the module name. A broken module is skipped with a warning, the same way `discover()` handles components (F-005). The list is sorted by name.
-- `enabled_connectors(settings: AppSettings | None = None) -> list[Connector]` filters by `[connectors.<name>] enabled` (default true). Like components, it re-reads `rizzume.toml` on every call.
+- `discover_connectors() -> list[Connector]` imports each module in the `hirelight.connectors` package except `base` and `registry`. It then takes the module's `CONNECTOR` attribute, which must be a `Connector` instance whose `name` equals the module name. A broken module is skipped with a warning, the same way `discover()` handles components (F-005). The list is sorted by name.
+- `enabled_connectors(settings: AppSettings | None = None) -> list[Connector]` filters by `[connectors.<name>] enabled` (default true). Like components, it re-reads `hirelight.toml` on every call.
 - `get_connector(name: str, settings: AppSettings | None = None) -> Connector` raises `ConnectorError`:
   - for an unknown name: `Unknown connector 'x'. Available: files`;
-  - for a disabled one: `Connector 'files' is disabled in rizzume.toml`.
+  - for a disabled one: `Connector 'files' is disabled in hirelight.toml`.
 
 ### Settings (`config.py`)
 
 - `AppSettings` gains `connectors: dict[str, ConnectorSettings]`, where `ConnectorSettings` has `enabled: bool = True`.
-- The committed `rizzume.toml` keeps no `[connectors.*]` table, because the default is enabled. Its header comment shows how to switch a connector off.
+- The committed `hirelight.toml` keeps no `[connectors.*]` table, because the default is enabled. Its header comment shows how to switch a connector off.
 
 ### File connector (`connectors/files.py`)
 
@@ -87,11 +87,11 @@ Text files are decoded as UTF-8 (`utf-8-sig`, which drops a BOM) with `errors="r
 
 The connector never logs document text, only counts and file names, because CVs carry contact details.
 
-### CLI (`rizzume connectors ...`)
+### CLI (`hirelight connectors ...`)
 
 - A built-in `connectors` Typer group in `cli.py`. `connectors` is added to the registry's `RESERVED_NAMES`, so no component can take it.
-- `rizzume connectors list`: one line per discovered connector, showing its name, `enabled` or `disabled`, its capabilities and its description.
-- `rizzume connectors fetch <name> <target>`: runs `get_connector(name).fetch(target)` and prints, for each document, its name, media type, character count and metadata, then the first 300 characters of text. `--full` prints all of the text. Skipped items are printed as `skipped: <uri>: <reason>`.
+- `hirelight connectors list`: one line per discovered connector, showing its name, `enabled` or `disabled`, its capabilities and its description.
+- `hirelight connectors fetch <name> <target>`: runs `get_connector(name).fetch(target)` and prints, for each document, its name, media type, character count and metadata, then the first 300 characters of text. `--full` prints all of the text. Skipped items are printed as `skipped: <uri>: <reason>`.
   - A `ConnectorError` prints one line and exits 1.
   - Exit 0 otherwise, even when some files were skipped.
 
@@ -135,7 +135,7 @@ The connector never logs document text, only counts and file names, because CVs 
 
 - Foundation section 5: "A PDF, a .tex and a .docx fixture become `SourceDocument`s". Checked by tests.
 - PV-1 (file types) and PV-2 (skipped items carry reasons). Checked by tests.
-- OR-5 (connector toggles): a toggle in `rizzume.toml` is seen without a restart. Checked by a test.
+- OR-5 (connector toggles): a toggle in `hirelight.toml` is seen without a restart. Checked by a test.
 
 ## Acceptance checks
 
@@ -152,7 +152,7 @@ The connector never logs document text, only counts and file names, because CVs 
   - every document validates as `SourceDocument` and every metadata value is a string.
 - [x] `uv run pytest tests/connectors/test_connector_registry.py`:
   - `discover_connectors()` finds `files`;
-  - a temp module added to `rizzume.connectors.__path__` with a valid `CONNECTOR` appears without editing Foundation files;
+  - a temp module added to `hirelight.connectors.__path__` with a valid `CONNECTOR` appears without editing Foundation files;
   - broken modules are skipped with a warning: an import error, no `CONNECTOR`, the wrong type, or a name that does not match;
   - `[connectors.files] enabled = false` removes it from `enabled_connectors()`, and `get_connector("files")` raises the disabled message;
   - re-enabling it in the same process brings it back (OR-5);
@@ -164,7 +164,7 @@ The connector never logs document text, only counts and file names, because CVs 
   - a missing path, an unknown connector and a disabled connector exit 1 with one line;
   - a component named `connectors` is skipped as reserved.
 - [x] `git check-ignore fixtures/master/resume.pdf` prints nothing (the file can be committed), while `git check-ignore data/x.pdf` and `git check-ignore out.pdf` still match. `uv run pre-commit run --all-files` passes with the PDF staged.
-- [x] Manual: `uv run rizzume connectors fetch files fixtures/master/resume.pdf` shows the CV text, and `uv run rizzume connectors fetch files fixtures/master` lists both CV files.
+- [x] Manual: `uv run hirelight connectors fetch files fixtures/master/resume.pdf` shows the CV text, and `uv run hirelight connectors fetch files fixtures/master` lists both CV files.
 - [x] `uv run pytest`, `uv run ruff check .`, `uv run ruff format --check .`, `uv run pre-commit run --all-files` pass.
 
 ## Open questions

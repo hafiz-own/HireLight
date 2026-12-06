@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 from pydantic import ValidationError
 
-from rizzume.config import (
+from hirelight.config import (
     AppSettings,
     ConfigError,
     EmbeddingSettings,
@@ -60,7 +60,7 @@ def test_app_settings_defaults_when_file_missing(tmp_path: Path) -> None:
 
 
 def test_app_settings_reads_toml(tmp_path: Path) -> None:
-    path = tmp_path / "rizzume.toml"
+    path = tmp_path / "hirelight.toml"
     path.write_text('[components.tailor]\nenabled = false\n\n[tex]\nengine = "texlive"\n')
 
     settings = AppSettings.load(path)
@@ -70,7 +70,7 @@ def test_app_settings_reads_toml(tmp_path: Path) -> None:
 
 
 def test_vault_limits_read_from_toml(tmp_path: Path) -> None:
-    path = tmp_path / "rizzume.toml"
+    path = tmp_path / "hirelight.toml"
     path.write_text("[vault]\nmax_model_calls = 5\nmax_tool_calls = 9\n")
 
     settings = AppSettings.load(path)
@@ -79,7 +79,7 @@ def test_vault_limits_read_from_toml(tmp_path: Path) -> None:
 
 
 def test_vault_limit_below_one_raises_config_error(tmp_path: Path) -> None:
-    path = tmp_path / "rizzume.toml"
+    path = tmp_path / "hirelight.toml"
     path.write_text("[vault]\nmax_model_calls = 0\n")
 
     with pytest.raises(ConfigError, match=r"vault\.max_model_calls"):
@@ -93,7 +93,7 @@ def test_daily_check_is_off_with_a_100k_cap_by_default(tmp_path: Path) -> None:
 
 
 def test_daily_check_read_from_toml(tmp_path: Path) -> None:
-    path = tmp_path / "rizzume.toml"
+    path = tmp_path / "hirelight.toml"
     path.write_text("[vault.daily]\nenabled = true\nmax_tokens = 50000\n")
 
     daily = AppSettings.load(path).vault.daily
@@ -102,7 +102,7 @@ def test_daily_check_read_from_toml(tmp_path: Path) -> None:
 
 
 def test_daily_cap_below_one_raises_config_error(tmp_path: Path) -> None:
-    path = tmp_path / "rizzume.toml"
+    path = tmp_path / "hirelight.toml"
     path.write_text("[vault.daily]\nmax_tokens = 0\n")
 
     with pytest.raises(ConfigError, match=r"vault\.daily\.max_tokens"):
@@ -110,25 +110,25 @@ def test_daily_cap_below_one_raises_config_error(tmp_path: Path) -> None:
 
 
 def test_bad_engine_raises_config_error(tmp_path: Path) -> None:
-    path = tmp_path / "rizzume.toml"
+    path = tmp_path / "hirelight.toml"
     path.write_text('[tex]\nengine = "miktex"\n')
 
-    with pytest.raises(ConfigError, match=r"rizzume\.toml.*tex\.engine"):
+    with pytest.raises(ConfigError, match=r"hirelight\.toml.*tex\.engine"):
         AppSettings.load(path)
 
 
 def test_bad_toml_syntax_raises_config_error(tmp_path: Path) -> None:
-    path = tmp_path / "rizzume.toml"
+    path = tmp_path / "hirelight.toml"
     path.write_text("[tex\n")
 
-    with pytest.raises(ConfigError, match=r"rizzume\.toml"):
+    with pytest.raises(ConfigError, match=r"hirelight\.toml"):
         AppSettings.load(path)
 
 
-def test_rizzume_config_env_picks_file(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_hirelight_config_env_picks_file(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     path = tmp_path / "other.toml"
     path.write_text('[tex]\nengine = "texlive"\n')
-    monkeypatch.setenv("RIZZUME_CONFIG", str(path))
+    monkeypatch.setenv("HIRELIGHT_CONFIG", str(path))
 
     assert AppSettings.load().tex.engine == "texlive"
 
@@ -140,7 +140,7 @@ def test_app_settings_ignore_env(tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 
 
 def test_app_settings_reads_connectors(tmp_path: Path) -> None:
-    path = tmp_path / "rizzume.toml"
+    path = tmp_path / "hirelight.toml"
     path.write_text("[connectors.files]\nenabled = false\n")
 
     assert AppSettings.load(path).connectors["files"].enabled is False
@@ -150,7 +150,7 @@ def test_langsmith_defaults(isolated: Path) -> None:
     settings = LangSmithSettings.load()
     assert settings.langsmith_tracing is False
     assert settings.api_key is None
-    assert settings.langsmith_project == "rizzume"
+    assert settings.langsmith_project == "hirelight"
     assert settings.langsmith_endpoint == "https://api.smith.langchain.com"
 
 
@@ -221,17 +221,17 @@ def test_embedding_settings_need_no_chat_key(isolated: Path) -> None:
     assert issubclass(LLMSettings, EmbeddingSettings)
 
 
-def test_rizzume_config_read_from_dotenv(isolated: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.delenv("RIZZUME_CONFIG")
+def test_hirelight_config_read_from_dotenv(isolated: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("HIRELIGHT_CONFIG")
     (isolated / "other.toml").write_text('[tex]\nengine = "texlive"\n')
-    (isolated / ".env").write_text("RIZZUME_CONFIG=other.toml\n")
+    (isolated / ".env").write_text("HIRELIGHT_CONFIG=other.toml\n")
 
     assert AppSettings.load().tex.engine == "texlive"
 
 
-def test_shell_rizzume_config_wins_over_dotenv(isolated: Path) -> None:
+def test_shell_hirelight_config_wins_over_dotenv(isolated: Path) -> None:
     (isolated / "other.toml").write_text('[tex]\nengine = "texlive"\n')
-    (isolated / ".env").write_text("RIZZUME_CONFIG=other.toml\n")
+    (isolated / ".env").write_text("HIRELIGHT_CONFIG=other.toml\n")
 
     assert AppSettings.load().tex.engine == "tectonic"
 

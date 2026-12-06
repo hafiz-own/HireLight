@@ -15,7 +15,7 @@ First step after approval: copy this plan to `specs/foundation/F-006-connectors-
   - encrypted PDFs report `is_encrypted`, and extracting from them raises `FileNotDecryptedError`;
   - corrupt files raise `PdfStreamError`, a subclass of `PyPdfError`.
 - **python-docx 1.2.0:** paragraphs and table rows come back in order. A file that is not a docx raises `zipfile.BadZipFile`.
-- **`ComponentGroup`:** a group added with `root.add_typer(sub, name="connectors")` appears in `typer.main.get_command(root).commands`. So the F-005 rule that built-ins skip `rizzume.toml` covers `connectors` too.
+- **`ComponentGroup`:** a group added with `root.add_typer(sub, name="connectors")` appears in `typer.main.get_command(root).commands`. So the F-005 rule that built-ins skip `hirelight.toml` covers `connectors` too.
 - **`.gitignore`:** `*.pdf` plus `!fixtures/**/*.pdf` stops ignoring `fixtures/master/resume.pdf` while `data/x.pdf` and `out.pdf` stay ignored (checked with `git check-ignore -v` in a scratch repo).
 - **`pkgutil.iter_modules(package.__path__)`** lists the package's module files, which is how connectors will be discovered.
 
@@ -23,14 +23,14 @@ First step after approval: copy this plan to `specs/foundation/F-006-connectors-
 
 | File | Change |
 |---|---|
-| `src/rizzume/connectors/__init__.py` | New: docstring, re-exports `Connector`, `ConnectorError`, `FetchResult`, `SkippedItem`, `discover_connectors`, `enabled_connectors`, `get_connector` |
-| `src/rizzume/connectors/base.py` | New: `AuthType`, `Capability`, `SkippedItem`, `FetchResult`, `ConnectorError`, `Connector` |
-| `src/rizzume/connectors/registry.py` | New: `discover_connectors`, `enabled_connectors`, `get_connector` |
-| `src/rizzume/connectors/files.py` | New: `FilesConnector`, `CONNECTOR`, extractors |
-| `src/rizzume/config.py` | `ConnectorSettings`; `AppSettings.connectors` |
-| `src/rizzume/registry.py` | `RESERVED_NAMES` gains `"connectors"` |
-| `src/rizzume/cli.py` | `connectors` Typer group: `list`, `fetch` |
-| `rizzume.toml` | Header comment shows `[connectors.<name>] enabled = false` |
+| `src/hirelight/connectors/__init__.py` | New: docstring, re-exports `Connector`, `ConnectorError`, `FetchResult`, `SkippedItem`, `discover_connectors`, `enabled_connectors`, `get_connector` |
+| `src/hirelight/connectors/base.py` | New: `AuthType`, `Capability`, `SkippedItem`, `FetchResult`, `ConnectorError`, `Connector` |
+| `src/hirelight/connectors/registry.py` | New: `discover_connectors`, `enabled_connectors`, `get_connector` |
+| `src/hirelight/connectors/files.py` | New: `FilesConnector`, `CONNECTOR`, extractors |
+| `src/hirelight/config.py` | `ConnectorSettings`; `AppSettings.connectors` |
+| `src/hirelight/registry.py` | `RESERVED_NAMES` gains `"connectors"` |
+| `src/hirelight/cli.py` | `connectors` Typer group: `list`, `fetch` |
+| `hirelight.toml` | Header comment shows `[connectors.<name>] enabled = false` |
 | `fixtures/master/resume.tex`, `fixtures/master/resume.pdf` | New: copy of `data/resume.tex`; PDF compiled with `pdflatex` in the scratchpad, then copied |
 | `.gitignore` | Add `!fixtures/**/*.pdf` after `*.pdf` |
 | `.pre-commit-config.yaml` | `block-private-files` regex: `(^\.env$\|^data/\|^(?!fixtures/).*\.pdf$)` |
@@ -88,17 +88,17 @@ class Connector(ABC):
 
 ### `connectors/registry.py`
 
-- `_load(module_name) -> Connector`: imports `rizzume.connectors.<module_name>` and takes its `CONNECTOR`. It must be a `Connector` whose `name` matches the module name, otherwise `ValueError` with the reason.
+- `_load(module_name) -> Connector`: imports `hirelight.connectors.<module_name>` and takes its `CONNECTOR`. It must be a `Connector` whose `name` matches the module name, otherwise `ValueError` with the reason.
 - `discover_connectors()`:
-  - loops over `pkgutil.iter_modules(rizzume.connectors.__path__)`, skipping `base`, `registry` and packages;
-  - wraps `_load` in `try/except Exception` and logs a warning `Skipping connector '<name>': <reason>`, the same pattern as `rizzume.registry.discover`;
+  - loops over `pkgutil.iter_modules(hirelight.connectors.__path__)`, skipping `base`, `registry` and packages;
+  - wraps `_load` in `try/except Exception` and logs a warning `Skipping connector '<name>': <reason>`, the same pattern as `hirelight.registry.discover`;
   - returns the connectors sorted by name.
 - `enabled_connectors(settings=None)`: `settings or AppSettings.load()`, then filters by `settings.connectors.get(c.name, ConnectorSettings()).enabled`.
 - `get_connector(name, settings=None)`:
   - finds the name in `discover_connectors()`;
   - an unknown name raises `ConnectorError(f"Unknown connector '{name}'. Available: {', '.join(names) or 'none'}")`;
-  - a disabled one raises `ConnectorError(f"Connector '{name}' is disabled in rizzume.toml")`.
-- I'm not sharing a discovery helper with `rizzume.registry`. Components are folders and connectors are modules, so a shared helper would need more parameters than it saves lines.
+  - a disabled one raises `ConnectorError(f"Connector '{name}' is disabled in hirelight.toml")`.
+- I'm not sharing a discovery helper with `hirelight.registry`. Components are folders and connectors are modules, so a shared helper would need more parameters than it saves lines.
 
 ### `connectors/files.py`
 
@@ -167,8 +167,8 @@ None (`SourceDocument` v1 unchanged).
 - `make_docx(path)`: heading `Experience`, paragraph `Built a FastAPI service.`, an empty paragraph, and a table row `Python | 5 years`.
 - `make_png(path)`: a valid 1x1 PNG from a bytes literal.
 - `make_pdf(path, encrypted=False)`: a `PdfWriter` blank page.
-- `make_connector(name, source)`: writes a temp module into a folder appended to `rizzume.connectors.__path__` (monkeypatch), calls `importlib.invalidate_caches()`, and drops the module from `sys.modules` at teardown.
-- Tests that touch `rizzume.toml` use the F-005 `isolated` fixture.
+- `make_connector(name, source)`: writes a temp module into a folder appended to `hirelight.connectors.__path__` (monkeypatch), calls `importlib.invalidate_caches()`, and drops the module from `sys.modules` at teardown.
+- Tests that touch `hirelight.toml` use the F-005 `isolated` fixture.
 
 `tests/connectors/test_files.py`
 
@@ -233,9 +233,9 @@ None (pypdf, python-docx already installed, D28).
 - `git check-ignore fixtures/master/resume.pdf` (no output); `git check-ignore data/x.pdf out.pdf` (both listed)
 - `uv run pytest && uv run ruff check . && uv run ruff format --check . && uv run pre-commit run --all-files`
 - Manual:
-  - `uv run rizzume connectors list`;
-  - `uv run rizzume connectors fetch files fixtures/master/resume.pdf`;
-  - `uv run rizzume connectors fetch files fixtures/master`.
+  - `uv run hirelight connectors list`;
+  - `uv run hirelight connectors fetch files fixtures/master/resume.pdf`;
+  - `uv run hirelight connectors fetch files fixtures/master`.
 
 ## Risks
 

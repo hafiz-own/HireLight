@@ -12,7 +12,7 @@ from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.types import Command
 from pydantic import ValidationError
 
-from rizzume.approvals import (
+from hirelight.approvals import (
     ApprovalError,
     ApprovalStore,
     NotApprovedError,
@@ -20,9 +20,9 @@ from rizzume.approvals import (
     request_from_action,
     to_hitl_decision,
 )
-from rizzume.contracts import ApprovalDecision, ApprovalRequest
-from rizzume.storage import connect
-from rizzume.testing import FakeChatModel
+from hirelight.contracts import ApprovalDecision, ApprovalRequest
+from hirelight.storage import connect
+from hirelight.testing import FakeChatModel
 
 APPROVE = ApprovalDecision(type="approve")
 EMAIL = {"to": "hr@example.com", "subject": "Application", "body": "Hello"}
@@ -276,7 +276,7 @@ def test_decision_validation(fields: dict[str, Any]) -> None:
 
 
 def test_survives_reopen(tmp_path: Path) -> None:
-    db = tmp_path / "rizzume.db"
+    db = tmp_path / "hirelight.db"
     request = _file(ApprovalStore(connect(db)))
 
     reopened = ApprovalStore(connect(db))
