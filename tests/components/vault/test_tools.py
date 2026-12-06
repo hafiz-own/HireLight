@@ -315,6 +315,17 @@ def test_propose_contact_refuses_values_not_in_the_text(
     assert get_contact(store) is None
 
 
+def test_propose_contact_refuses_a_bare_handle_as_a_link(
+    run_for: RunFor, cv_tex: SourceDocument, store: InMemoryStore
+) -> None:
+    """A handle occurs in the text but is not a link (D52, the second CV's 'LinkedIn: name')."""
+    reply = run_for(cv_tex).propose_contact(**(HEADER | {"links": {"linkedin": "hafiz-own"}}))
+
+    assert reply.startswith("Error:")
+    assert "links.linkedin (not a URL)" in reply
+    assert get_contact(store) is None
+
+
 def test_pdf_has_no_portfolio_url(
     run_for: RunFor, cv_pdf: SourceDocument, store: InMemoryStore
 ) -> None:

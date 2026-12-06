@@ -17,7 +17,8 @@ copy of the document.
 
 Call `propose_contact` once with the name, email, phone and the profile links that are
 written out in the document (in LaTeX, the URL inside `\href{...}` counts). If a link
-shows only a label such as "portfolio" and no URL, leave it out. The header is never a fact.
+shows only a label such as "portfolio" or a bare handle such as "LinkedIn: jsmith", and
+no URL, leave it out. The header is never a fact.
 
 ## Education, experience, projects
 
@@ -31,6 +32,11 @@ entry, so send every entry in the same turn.
 - Put the parts in `details`: `org`, `role` or `degree`, `location`, `dates`, `cgpa`,
   `tech`, `link`.
 - `bullets`: one item per bullet, `text` = the bullet, `quote` = its exact words.
+- A sub-heading inside an entry (a line with its own bullets under it, such as a client
+  or a part of the job) is not a bullet: put its bullets under the entry and leave the
+  sub-heading out.
+- A link label with no URL ("Github: repo-name", "Research Paper") is not a bullet or a
+  fact. A URL written out in the document goes in `details.link`; otherwise leave it out.
 - If a bullet is refused, fix it with `propose_fact` and `part_of` = the entry's id.
 
 ## Skills

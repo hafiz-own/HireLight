@@ -566,6 +566,12 @@ class VaultRun:
         missing += [
             f"links.{key}" for key, url in contact.links.items() if bare_link(url) not in text
         ]
+        # A bare handle ("LinkedIn: jsmith") occurs in the text but is not a link (D52).
+        missing += [
+            f"links.{key} (not a URL)"
+            for key, url in contact.links.items()
+            if "." not in bare_link(url).split("/")[0]
+        ]
         return missing
 
 
