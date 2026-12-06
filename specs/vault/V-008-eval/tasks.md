@@ -11,4 +11,4 @@ From `plan.md`. Tests first where practical.
 - [x] 7. `summary.py` (PRD section 7 table) and CLI wiring
 - [x] 8. Offline verify (`uv run pytest`, `ruff check`, `ruff format --check`, `pre-commit`), commit
 - [x] 9. Live `vault eval --all` on `cx/gpt-5.6-luna`; live note, PRD numbers, eval table to bitbyte, commit
-- [ ] 10. Handoff: `research/SESSION.md`
+- [x] 10. Handoff: `research/SESSION.md`
