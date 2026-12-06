@@ -25,7 +25,8 @@ Rizzume's single, verified memory of the user. It knows everything about the use
 ```bash
 uv run rizzume vault ingest <file-or-folder>     # any file type
 uv run rizzume vault connect github              # token, choose repos
-uv run rizzume vault sync [--source github]      # on-demand refresh
+uv run rizzume vault sync [--source github|files]  # on-demand refresh (V-006, D50)
+uv run rizzume vault daily [--last]             # the daily check, run by your scheduler
 uv run rizzume vault review                      # confirm / edit / reject proposed facts
 uv run rizzume vault questions                   # answer open questions
 uv run rizzume vault show [--kind project]       # what Rizzume knows
@@ -43,7 +44,7 @@ Python API: `ingest(source) -> IngestReport`, `sync(source=None) -> IngestReport
 - **LaTeX CV:** the Overleaf `.tex` (Jake's Resume) is parsed for structure and bullets; it is also kept as the master resume for the Tailor.
 - **Skills (deep-agent skills):** `read-cv`, `read-github-repo`, `read-certificate` (certificates and transcripts), `read-document` (project write-ups and notes, V-004, D48), `conflict-check`. Each describes how to read that source and what a good fact looks like (`read-github-repo` belongs to the repo-reader subagent, section 4.1).
 - **Embeddings:** confirmed facts are embedded (local Ollama) so other components can ask "facts relevant to this job".
-- **Daily check:** off by default; enabled in settings; runs from the CLI scheduler now and the Orchestrator later.
+- **Daily check:** off by default; enabled in settings; runs from the CLI scheduler now and the Orchestrator later. V-006 (D50): `vault daily` runs one check and exits, started by the user's own cron or systemd timer; it does what `vault sync` does (GitHub: saved ticks plus new public non-forks, skipped with a tip when no checklist was ever confirmed; files: recorded paths whose bytes changed) under a token cap (`[vault.daily] max_tokens`, 100,000) counted on tokens spent. A repo is read again only when its text changes outside the commits line. The last daily report is saved and summarised in `vault review` and `vault show`. One vault run at a time (a lock in `data/`). Measured: a batch of one repo costs about 63K tokens on the pinned model, so the cap covers about one GitHub batch a day; evidence on confirmed facts may grow, their status, text and details never change.
 
 ### 4.1 Agent shape (D42)
 
