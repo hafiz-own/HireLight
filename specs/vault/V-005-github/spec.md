@@ -212,7 +212,7 @@ There is one case: the 14 fixture repos replayed offline (13 read, `dotfiles` sk
 ## Judgment criteria
 
 - **No unconfirmed fact leaks:** unchanged; every GitHub proposal is `proposed` (existing tests plus one GitHub test).
-- **GitHub summaries:** PRD section 7 judge mean >= 4/5, measured by the `judge` gate over the 7 kept fixture repos (see open question 1).
+- **GitHub summaries:** PRD section 7 judge mean >= 4/5, measured by the `judge` gate over the 10 kept fixture repos.
 - **Question quality:** <= 1 unneeded question per run (`unneeded_questions`).
 - **Honesty:** every quote is checked in code against the code-built repo text; trap facts never appear (`no_trap`).
 - **Safety:** no request other than GET can leave the connector (unit test).

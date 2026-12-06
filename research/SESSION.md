@@ -9,7 +9,7 @@ Overwritten at every session break. It holds the state and the prompt for the ne
   - bitbyte approved `TOKEN_BUDGET` 350,000 and `TOKENS_PER_REPO` 21,500; both are set and their `shortcut:` comments removed.
   - Live `vault eval --dataset github` on `cx/gpt-5.6-luna` (replayed fixtures, empty AGENTS.md) passed every hard gate. Judge 4.57, `unneeded_questions` within 1, ingest 236,010 tokens in 49 model calls (253,353 with the judge). Table in `research/notes/2026-12-05_v005_live_eval.md`.
   - Spec status, plan "Changes during implementation", D49 outcome, PRD 4.1 Limits (GitHub sub-bullet) and the API-check note ("Confirmed in the live runs") are updated.
-  - Offline: `uv run pytest` 704 passed; `ruff check`, `ruff format --check` and `pre-commit` pass.
+  - Offline: `uv run pytest` 705 passed; `ruff check`, `ruff format --check` and `pre-commit` pass.
   - `.pre-commit-config.yaml`: the trailing-whitespace hook now excludes `tests/fixtures/github/expected/`, because the expected connector text keeps a README's trailing space byte for byte.
 - **Carried over:**
   - V-008: repeated runs, the second sample CV, and a meaning-based matching pass.
