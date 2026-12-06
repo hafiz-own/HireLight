@@ -5,6 +5,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 import pytest
+from langchain_core.embeddings import Embeddings
 from langchain_core.language_models.fake_chat_models import GenericFakeChatModel
 from langchain_core.messages import AIMessage
 from langchain_ollama import OllamaEmbeddings
@@ -72,9 +73,55 @@ def test_embeddings_use_ollama_settings(llm_settings: Callable[..., LLMSettings]
 
     embeddings = llm.get_embeddings(settings)
 
+    assert isinstance(embeddings, llm.NomicEmbeddings)
+    assert isinstance(embeddings.model, OllamaEmbeddings)
+    assert embeddings.model.model == "nomic-embed-text"
+    assert embeddings.model.base_url == "http://ollama.test:11434"
+
+
+def test_other_embeddings_models_are_not_wrapped(
+    llm_settings: Callable[..., LLMSettings],
+) -> None:
+    embeddings = llm.get_embeddings(llm_settings(embeddings_model="ollama:mxbai-embed-large"))
+
     assert isinstance(embeddings, OllamaEmbeddings)
-    assert embeddings.model == "nomic-embed-text"
-    assert embeddings.base_url == "http://ollama.test:11434"
+    assert not hasattr(embeddings, "query_prefix")
+
+
+def test_embeddings_need_no_chat_key(isolated: Path) -> None:
+    assert isinstance(llm.get_embeddings(), llm.NomicEmbeddings)
+
+
+class RecordingEmbeddings(Embeddings):
+    """Records the texts it is asked to embed."""
+
+    def __init__(self) -> None:
+        self.texts: list[str] = []
+
+    def embed_documents(self, texts: list[str]) -> list[list[float]]:
+        self.texts += texts
+        return [[1.0] for _ in texts]
+
+    def embed_query(self, text: str) -> list[float]:
+        self.texts.append(text)
+        return [1.0]
+
+
+def test_nomic_prefixes_documents_and_queries() -> None:
+    inner = RecordingEmbeddings()
+    nomic = llm.NomicEmbeddings(inner)
+
+    nomic.embed_documents(["Built a game", "search_query: C++ game"])
+    nomic.embed_query("C++ game")
+    nomic.embed_query("search_document: already marked")
+
+    assert inner.texts == [
+        "search_document: Built a game",
+        "search_query: C++ game",
+        "search_query: C++ game",
+        "search_document: already marked",
+    ]
+    assert nomic.query_prefix == "search_query: "
 
 
 def test_track_usage_logs_token_totals(caplog: pytest.LogCaptureFixture) -> None:

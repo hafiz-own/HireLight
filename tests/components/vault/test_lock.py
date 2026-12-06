@@ -1,6 +1,8 @@
 """One vault run at a time (V-006, D50): a second run steps aside before any work."""
 
 import fcntl
+import threading
+import time
 from collections.abc import Callable, Iterator
 from pathlib import Path
 
@@ -58,3 +60,23 @@ def test_the_lock_is_free_after_the_holder_raises(tmp_path: Path) -> None:
     path = tmp_path / "vault" / "run.lock"
     with path.open("a") as handle:
         fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)  # would raise if still held
+
+
+def test_wait_gets_the_lock_once_it_is_freed(tmp_path: Path) -> None:
+    path = tmp_path / "vault" / "run.lock"
+    path.parent.mkdir(parents=True)
+    handle = path.open("a")
+    fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    threading.Timer(0.2, handle.close).start()  # closing frees the lock
+
+    with vault_lock(tmp_path, wait=5):
+        pass
+
+
+def test_wait_gives_up_after_its_time(held: None, tmp_path: Path) -> None:
+    started = time.monotonic()
+
+    with pytest.raises(VaultBusy), vault_lock(tmp_path, wait=0.3):
+        pass
+
+    assert 0.3 <= time.monotonic() - started < 2

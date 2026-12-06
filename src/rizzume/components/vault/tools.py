@@ -295,7 +295,7 @@ class VaultRun:
         unknown = [i for i in [part_of, *(proven_by or [])] if i is not None and i not in facts]
         if unknown:
             return f"Error: unknown fact id(s) {', '.join(unknown)}; use ids returned to you."
-        same = _same_fact(facts.values(), kind, text, part_of)
+        same = same_fact(facts.values(), kind, text, part_of)
         if same is not None:
             # The same statement from another format or a rerun: one fact, more evidence (D45).
             return self._add_evidence(facts, same.id, evidence, proven_by)
@@ -606,7 +606,7 @@ def _reply(fact: Fact, evidence_added: bool) -> str:
     return f"{fact.id}: {fact.text[:60]}" + (" (evidence added)" if evidence_added else "")
 
 
-def _same_fact(facts: Iterable[Fact], kind: str, text: str, part_of: str | None) -> Fact | None:
+def same_fact(facts: Iterable[Fact], kind: str, text: str, part_of: str | None) -> Fact | None:
     """A stored fact of the same kind and parent whose text (or pre-edit text) is the same."""
     return next(
         (

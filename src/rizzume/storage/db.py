@@ -19,8 +19,15 @@ def connect(path: Path | str) -> sqlite3.Connection:
 def open_store(
     conn: sqlite3.Connection, embeddings: Embeddings | None = None, dims: int = 768
 ) -> SqliteStore:
-    """Open the LangGraph store. With `embeddings`, facts' `text` can be searched by meaning."""
-    index = {"embed": embeddings, "dims": dims, "fields": ["text"]} if embeddings else None
+    """Open the LangGraph store. With `embeddings`, confirmed facts can be searched by meaning.
+
+    Only an item's `search_text` is embedded, so the contact and every other item never go
+    to the embeddings model. `SqliteStore` names this key `text_fields` (`InMemoryStore`:
+    `fields`); with no match it would embed every item whole.
+    """
+    index = (
+        {"embed": embeddings, "dims": dims, "text_fields": ["search_text"]} if embeddings else None
+    )
     store = SqliteStore(conn, index=index)
     store.setup()
     return store

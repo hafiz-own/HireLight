@@ -15,7 +15,7 @@ from langchain_core.callbacks import UsageMetadataCallbackHandler, get_usage_met
 from langchain_core.embeddings import Embeddings
 from langchain_core.language_models import BaseChatModel
 
-from rizzume.config import LLMSettings
+from rizzume.config import EmbeddingSettings, LLMSettings
 
 logger = logging.getLogger(__name__)
 
@@ -65,13 +65,45 @@ def get_chat_model(role: Role = "main", settings: LLMSettings | None = None) -> 
     return init_chat_model(**options)
 
 
-def get_embeddings(settings: LLMSettings | None = None) -> Embeddings:
-    """Build the embeddings model from `EMBEDDINGS_MODEL` (`provider:model`)."""
-    settings = settings or LLMSettings()
-    provider = settings.embeddings_model.split(":", 1)[0]
+class NomicEmbeddings(Embeddings):
+    """nomic-embed-text with the task prefixes its model card requires (D51).
+
+    Stored texts get `search_document: ` and queries `search_query: `. `SqliteStore` embeds
+    queries with `embed_documents` too, so callers put `query_prefix` before a query
+    themselves; a text that already starts with a task prefix is passed on unchanged.
+    """
+
+    query_prefix = "search_query: "
+    document_prefix = "search_document: "
+
+    def __init__(self, model: Embeddings) -> None:
+        self.model = model
+
+    def embed_documents(self, texts: list[str]) -> list[list[float]]:
+        """Embed stored texts, each marked as a document unless already marked."""
+        return self.model.embed_documents([self._mark(t, self.document_prefix) for t in texts])
+
+    def embed_query(self, text: str) -> list[float]:
+        """Embed a query, marked as a query unless already marked."""
+        return self.model.embed_query(self._mark(text, self.query_prefix))
+
+    def _mark(self, text: str, prefix: str) -> str:
+        marked = text.startswith((self.query_prefix, self.document_prefix))
+        return text if marked else prefix + text
+
+
+def get_embeddings(settings: EmbeddingSettings | None = None) -> Embeddings:
+    """Build the embeddings model from `EMBEDDINGS_MODEL` (`provider:model`).
+
+    Needs no chat key. nomic-embed-text comes wrapped in `NomicEmbeddings`.
+    """
+    settings = settings or EmbeddingSettings()
+    provider, _, name = settings.embeddings_model.partition(":")
     if provider == "ollama":
-        return init_embeddings(settings.embeddings_model, base_url=settings.ollama_base_url)
-    return init_embeddings(settings.embeddings_model)
+        model = init_embeddings(settings.embeddings_model, base_url=settings.ollama_base_url)
+    else:
+        model = init_embeddings(settings.embeddings_model)
+    return NomicEmbeddings(model) if name.startswith("nomic-embed-text") else model
 
 
 def pinned_model(settings: LLMSettings | None = None) -> str:

@@ -9,14 +9,18 @@ from pathlib import Path
 
 import httpx
 import pytest
+from langchain_core.embeddings import Embeddings
+from langgraph.store.sqlite import SqliteStore
 from langsmith import run_trees
 from langsmith.utils import get_env_var, get_tracer_project
 
 import rizzume.components
+import rizzume.components.vault.store as vault_store
 from rizzume.approvals import ApprovalStore
 from rizzume.config import LLMSettings
 from rizzume.connectors import github
-from rizzume.storage import connect
+from rizzume.contracts import Profile
+from rizzume.storage import connect, open_store
 from rizzume.testing import github_replay as replay
 
 _MODEL_ENV_VARS = (
@@ -212,3 +216,75 @@ def github_replay(
         return github.GitHubConnector(transport=transport), transport
 
     return make
+
+
+PROFILE_FIXTURE = Path(__file__).parent.parent / "fixtures" / "contracts" / "profile.json"
+
+
+class KeywordEmbeddings(Embeddings):
+    """Offline stand-in for a real embeddings model: one dimension per keyword.
+
+    Texts sharing keywords get similar vectors, which is enough to test ranking. Texts with
+    no keyword use a dimension of their own, so they never look similar to a query. Vectors
+    are padded to nomic's 768 dimensions, so a store opened with the real size accepts them.
+    """
+
+    WORDS = (
+        "python",
+        "fastapi",
+        "langchain",
+        "backend",
+        "api",
+        "c++",
+        "game",
+        "sql",
+        "database",
+        "teaching",
+    )
+    DIMS = 768
+
+    def embed_documents(self, texts: list[str]) -> list[list[float]]:
+        return [self.embed_query(text) for text in texts]
+
+    def embed_query(self, text: str) -> list[float]:
+        lowered = text.lower()
+        vector = [float(word in lowered) for word in self.WORDS]
+        vector.append(0.0 if any(vector) else 1.0)
+        return vector + [0.0] * (self.DIMS - len(vector))
+
+
+@pytest.fixture
+def embeddings() -> KeywordEmbeddings:
+    """The keyword embedding: offline, deterministic, 768 dimensions."""
+    return KeywordEmbeddings()
+
+
+@pytest.fixture
+def profile_path() -> Path:
+    """Path of bitbyte's profile fixture."""
+    return PROFILE_FIXTURE
+
+
+@pytest.fixture
+def profile() -> Profile:
+    """bitbyte's real profile (D32), 57 confirmed facts."""
+    return Profile.model_validate_json(PROFILE_FIXTURE.read_text())
+
+
+@pytest.fixture
+def sqlite_store(tmp_path: Path, embeddings: KeywordEmbeddings) -> SqliteStore:
+    """A SQLite store in a temporary folder, with semantic search."""
+    return open_store(connect(tmp_path / "rizzume.db"), embeddings, dims=KeywordEmbeddings.DIMS)
+
+
+@pytest.fixture(autouse=True)
+def no_ollama(request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Unit tests never reach Ollama, even though it runs here (CLAUDE.md section 10).
+
+    A vault path that opens its own store gets the keyword embedding at nomic's size.
+    Live tests keep the real model.
+    """
+    if request.node.get_closest_marker("live"):
+        return
+    monkeypatch.setenv("EMBEDDINGS_DIMS", str(KeywordEmbeddings.DIMS))
+    monkeypatch.setattr(vault_store, "get_embeddings", lambda settings=None: KeywordEmbeddings())

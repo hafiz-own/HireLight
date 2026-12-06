@@ -9,6 +9,7 @@ from pydantic import ValidationError
 from rizzume.config import (
     AppSettings,
     ConfigError,
+    EmbeddingSettings,
     GitHubSettings,
     LangSmithSettings,
     LLMSettings,
@@ -210,3 +211,11 @@ def test_github_placeholder_token_is_unset(isolated: Path, line: str) -> None:
     (isolated / ".env").write_text(line + "\n")
 
     assert GitHubSettings.load().token is None
+
+
+def test_embedding_settings_need_no_chat_key(isolated: Path) -> None:
+    settings = EmbeddingSettings()
+
+    assert settings.embeddings_model == "ollama:nomic-embed-text"
+    assert settings.embeddings_dims == 768
+    assert issubclass(LLMSettings, EmbeddingSettings)

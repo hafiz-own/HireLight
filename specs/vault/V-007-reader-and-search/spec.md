@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | Approved by bitbyte 6 Dec 2026 (with part B) |
+| Status | Done (6 Dec 2026): every offline acceptance check passes (`uv run pytest` 824 passed, ruff, pre-commit). The live check on Ollama nomic-embed-text passed: each acceptance query ranks its target entry's family first (scores 0.71 to 0.82, ahead of the nearest skill by 0.11 to 0.19), and stays first with `rerank=True` on `cx/gpt-5.6-luna` (about 1,000 tokens per search) (`research/notes/2026-12-06_v007_live_check.md`). Approved by bitbyte 6 Dec 2026 (with part B). Changes during implementation are listed in `plan.md` |
 | Component | vault (`prd/01-profile-vault.md`) |
 | Spec ID | V-007 |
 | PRD refs | Vault PRD sections 2.6 (serve), 3 (`reader()`), 4 (embeddings), 5 (PV-8, PV-9), 6 (`V-007-reader-and-search`); main PRD "Profile vault is the only writer of facts" |

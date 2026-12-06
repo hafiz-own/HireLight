@@ -2,29 +2,53 @@
 
 Layout, all under the user id: `(user, "profile")` holds `contact`, `preferences` and `meta`,
 `(user, "facts")` one item per fact, `(user, "questions")` one item per vault question.
+
+A confirmed fact's item also holds two store-only keys (V-007, D51): `search_text`, the
+text that is embedded (the fact, its parent entry and the tech), and `embedded`, true once
+its vector is stored. Reads drop both, so they never leave this module.
 """
 
+import logging
+import re
 from pathlib import Path
+from typing import NamedTuple
 
+from langchain.messages import HumanMessage, SystemMessage
 from langchain_core.embeddings import Embeddings
+from langchain_core.language_models import BaseChatModel
 from langgraph.store.base import BaseStore
 from langgraph.store.memory import InMemoryStore
+from pydantic import BaseModel, Field
 
 from rizzume.contracts import (
     Contact,
     Fact,
+    FactHit,
     FactKind,
     Preferences,
     Profile,
     VaultQuestion,
     utc_now,
 )
+from rizzume.llm import get_chat_model, track_usage
+
+logger = logging.getLogger(__name__)
 
 PROFILE = "profile"
 FACTS = "facts"
 QUESTIONS = "questions"
 # shortcut: reads one page of results; page with `offset` if a profile ever grows past this.
 MAX_ITEMS = 10_000
+STORE_ONLY = ("search_text", "embedded")
+ENTRY_KINDS = ("education", "experience", "project")
+# Each query term naming a fact's skill or tech adds this, capped (D51 part B).
+SKILL_BOOST = 0.05
+MAX_BOOST = 0.15
+MIN_CANDIDATES = 15
+RERANK_PROMPT = (
+    "You rank facts about a job seeker for a search. Order the facts by how relevant each "
+    "is to the query, most relevant first, and return their ids. Use only the ids given."
+)
 
 
 class ProfileNotFoundError(LookupError):
@@ -32,7 +56,21 @@ class ProfileNotFoundError(LookupError):
 
 
 class SearchUnavailableError(RuntimeError):
-    """Raised when semantic search is asked of a store opened without an embeddings model."""
+    """Raised when semantic search cannot run: no embeddings model, or it is unreachable."""
+
+
+class ReindexCounts(NamedTuple):
+    """What `reindex_facts` did."""
+
+    embedded: int
+    up_to_date: int
+    failed: int
+
+
+class RerankOrder(BaseModel):
+    """The given fact ids, most relevant to the query first."""
+
+    ids: list[str] = Field(description="Fact ids, most relevant first; only ids given.")
 
 
 def _ns(user_id: str, name: str) -> tuple[str, str]:
@@ -48,7 +86,8 @@ def save_profile(store: BaseStore, profile: Profile) -> None:
     store.put(namespace, "contact", profile.contact.model_dump(mode="json"))
     store.put(namespace, "meta", {"updated_at": profile.updated_at.isoformat()})
     put_preferences(store, profile.preferences, profile.user_id)
-    for fact in profile.facts:
+    # Entries first, so each bullet finds its parent for its search text.
+    for fact in sorted(profile.facts, key=lambda f: f.part_of is not None):
         put_fact(store, fact, profile.user_id)
 
 
@@ -65,9 +104,76 @@ def put_contact(store: BaseStore, contact: Contact, user_id: str = "default") ->
 
 
 def put_fact(store: BaseStore, fact: Fact, user_id: str = "default") -> None:
-    """Add or replace a fact. Only confirmed facts are embedded, so proposals never need Ollama."""
-    index = ["text"] if fact.status == "confirmed" else False
-    store.put(_ns(user_id, FACTS), fact.id, fact.model_dump(mode="json"), index=index)
+    """Add or replace a fact. Only confirmed facts are embedded, so proposals never need Ollama.
+
+    A confirmed fact is stored even when embedding fails; it is then marked not embedded
+    for `reindex_facts`. When an entry's search text changes, its confirmed bullets are
+    embedded again, because their search text holds the entry's.
+    """
+    namespace = _ns(user_id, FACTS)
+    if fact.status != "confirmed":
+        store.put(namespace, fact.id, fact.model_dump(mode="json"), index=False)
+        return
+    old = store.get(namespace, fact.id)
+    text = search_text(fact, _stored_fact(store, user_id, fact.part_of))
+    _put_searchable(store, namespace, fact, text)
+    if fact.part_of is None and (old is None or old.value.get("search_text") != text):
+        for bullet in load_facts(store, user_id, status="confirmed"):
+            if bullet.part_of == fact.id:
+                _put_searchable(store, namespace, bullet, search_text(bullet, fact))
+
+
+def search_text(fact: Fact, parent: Fact | None) -> str:
+    """What is embedded for a fact: its text, its parent entry's text and the tech (D51)."""
+    tech = fact.details.get("tech") or (parent.details.get("tech") if parent else None)
+    parts = [fact.text, parent.text if parent else None, f"tech: {tech}" if tech else None]
+    return " | ".join(part for part in parts if part)
+
+
+def _put_searchable(store: BaseStore, namespace: tuple[str, str], fact: Fact, text: str) -> bool:
+    """Store a confirmed fact with its search text and, if possible, its vector."""
+    value = {**fact.model_dump(mode="json"), "search_text": text}
+    if store.index_config is None:  # the store would skip the vector silently
+        store.put(namespace, fact.id, {**value, "embedded": False}, index=False)
+        return False
+    try:
+        store.put(namespace, fact.id, {**value, "embedded": True}, index=["search_text"])
+    except Exception as error:  # any provider's failure: the confirm must still land (D51)
+        logger.warning("fact %s stored without a vector (%s)", fact.id, error)
+        store.put(namespace, fact.id, {**value, "embedded": False}, index=False)
+        return False
+    return True
+
+
+def count_unsearchable(store: BaseStore, user_id: str = "default") -> int:
+    """How many confirmed facts have no current vector, so search cannot find them."""
+    items = store.search(_ns(user_id, FACTS), filter={"status": "confirmed"}, limit=MAX_ITEMS)
+    return sum(1 for item in items if item.value.get("embedded") is not True)
+
+
+def reindex_facts(
+    store: BaseStore, user_id: str = "default", everything: bool = False
+) -> ReindexCounts:
+    """Embed confirmed facts with no vector or a stale search text; `everything` redoes all.
+
+    Running it twice embeds nothing new.
+    """
+    namespace = _ns(user_id, FACTS)
+    facts = {fact.id: fact for fact in load_facts(store, user_id)}
+    items = store.search(namespace, filter={"status": "confirmed"}, limit=MAX_ITEMS)
+    embedded = up_to_date = failed = 0
+    for item in sorted(items, key=lambda i: i.key):
+        fact = facts[item.key]
+        text = search_text(fact, facts.get(fact.part_of) if fact.part_of else None)
+        if not everything and item.value.get("embedded") is True:
+            if item.value.get("search_text") == text:
+                up_to_date += 1
+                continue
+        if _put_searchable(store, namespace, fact, text):
+            embedded += 1
+        else:
+            failed += 1
+    return ReindexCounts(embedded, up_to_date, failed)
 
 
 def put_preferences(store: BaseStore, preferences: Preferences, user_id: str = "default") -> None:
@@ -97,7 +203,17 @@ def load_facts(store: BaseStore, user_id: str = "default", status: str | None = 
     """
     filter_ = {"status": status} if status else None
     items = store.search(_ns(user_id, FACTS), filter=filter_, limit=MAX_ITEMS)
-    return sorted((Fact.model_validate(item.value) for item in items), key=lambda f: f.id)
+    return sorted((_fact(item.value) for item in items), key=lambda f: f.id)
+
+
+def _fact(value: dict) -> Fact:
+    """A stored item's value as a `Fact`, without the store-only keys."""
+    return Fact.model_validate({k: v for k, v in value.items() if k not in STORE_ONLY})
+
+
+def _stored_fact(store: BaseStore, user_id: str, fact_id: str | None) -> Fact | None:
+    item = store.get(_ns(user_id, FACTS), fact_id) if fact_id else None
+    return None if item is None else _fact(item.value)
 
 
 def get_contact(store: BaseStore, user_id: str = "default") -> Contact | None:
@@ -136,9 +252,13 @@ def load_questions(
 class ProfileReader:
     """Read-only view of a profile for every component. Returns only confirmed facts."""
 
-    def __init__(self, store: BaseStore, user_id: str = "default") -> None:
+    def __init__(
+        self, store: BaseStore, user_id: str = "default", model: BaseChatModel | None = None
+    ) -> None:
+        """`model` reranks when `search(rerank=True)`; by default the `cheap` role, built then."""
         self._store = store
         self._user_id = user_id
+        self._model = model
 
     @classmethod
     def from_file(
@@ -149,7 +269,9 @@ class ProfileReader:
         The file is loaded into an in-memory store, so file and live reads share one code path.
         """
         profile = Profile.model_validate_json(Path(path).read_text())
-        index = {"embed": embeddings, "dims": dims, "fields": ["text"]} if embeddings else None
+        index = (
+            {"embed": embeddings, "dims": dims, "fields": ["search_text"]} if embeddings else None
+        )
         store = InMemoryStore(index=index)
         save_profile(store, profile)
         return cls(store, profile.user_id)
@@ -173,19 +295,100 @@ class ProfileReader:
         item = self._store.get(_ns(self._user_id, FACTS), fact_id)
         if item is None or item.value["status"] != "confirmed":
             return None
-        return _visible(Fact.model_validate(item.value), self._confirmed())
+        return _visible(_fact(item.value), self._confirmed())
 
-    def search(self, query: str, limit: int = 5) -> list[Fact]:
-        """Confirmed facts ranked by how well their text matches the meaning of `query`."""
+    def search(
+        self,
+        query: str,
+        limit: int = 5,
+        *,
+        kind: FactKind | list[FactKind] | None = None,
+        min_score: float | None = None,
+        rerank: bool = False,
+    ) -> list[FactHit]:
+        """Confirmed facts ranked by how well they match the meaning of `query`, with scores.
+
+        The score is the vector similarity plus a small boost for each query term that names
+        the fact's skill or tech. `kind` keeps only those kinds, `min_score` drops weak
+        hits, and `rerank` lets the `cheap` model reorder the hits (scores stay).
+        """
+        if not query.strip():
+            raise ValueError("query is empty")
+        if limit < 1:
+            raise ValueError("limit must be at least 1")
+        if min_score is not None and not -1 <= min_score <= 2:
+            raise ValueError("min_score must be between -1 and 2")
+        confirmed = self._confirmed()
+        hits = []
+        for item in self._candidates(query, kind, max(limit * 3, MIN_CANDIDATES)):
+            fact = _visible(_fact(item.value), confirmed)
+            if fact is not None:
+                parent = confirmed.get(fact.part_of) if fact.part_of else None
+                hits.append(
+                    FactHit(fact=fact, score=(item.score or 0.0) + _boost(query, fact, parent))
+                )
+        hits.sort(key=lambda hit: (-hit.score, hit.fact.id))
+        if min_score is not None:
+            hits = [hit for hit in hits if hit.score >= min_score]
+        hits = hits[:limit]
+        return self._rerank(query, hits, confirmed) if rerank and hits else hits
+
+    def facts_for_skill(self, name: str) -> list[Fact]:
+        """The confirmed facts behind a skill: the skill, the facts proving it, and entries
+        whose tech names it, in that order. Needs no embeddings."""
+        facts = {fact.id: fact for fact in self.facts()}
+        skills = [f for f in facts.values() if f.kind == "skill" and skills_match(name, f.text)]
+        proving = sorted({i for skill in skills for i in skill.proven_by})
+        entries = [
+            f
+            for f in facts.values()
+            if f.part_of is None
+            and f.kind in ENTRY_KINDS
+            and any(skills_match(name, item) for item in _tech_items(f, None))
+        ]
+        found = {f.id: f for f in [*skills, *(facts[i] for i in proving), *entries]}
+        return list(found.values())
+
+    def _candidates(self, query: str, kind: FactKind | list[FactKind] | None, pool: int) -> list:
+        """The store's vector matches among confirmed facts, one search per kind."""
         if self._store.index_config is None:
             raise SearchUnavailableError("the store was opened without an embeddings model")
-        # Filtering on status too means a stale vector can never surface a rejected fact.
-        items = self._store.search(
-            _ns(self._user_id, FACTS), query=query, filter={"status": "confirmed"}, limit=limit
+        kinds = [kind] if isinstance(kind, str) else (kind or [None])
+        # The store embeds queries like documents, so the query's task prefix is added here.
+        prefix = getattr(getattr(self._store, "embeddings", None), "query_prefix", "")
+        items = []
+        try:
+            for one in kinds:
+                # Filtering on status too means a stale vector can never surface a rejected fact.
+                filter_ = {"status": "confirmed"} | ({"kind": one} if one else {})
+                items += self._store.search(
+                    _ns(self._user_id, FACTS), query=prefix + query, filter=filter_, limit=pool
+                )
+        except Exception as error:  # any provider's failure, e.g. Ollama not running
+            raise SearchUnavailableError(f"embeddings model unreachable: {error}") from error
+        return items
+
+    def _rerank(self, query: str, hits: list[FactHit], confirmed: dict[str, Fact]) -> list[FactHit]:
+        """Let the `cheap` model reorder `hits`; on any failure keep the order as it is."""
+        lines = "\n".join(
+            f"{hit.fact.id}: {search_text(hit.fact, confirmed.get(hit.fact.part_of or ''))}"
+            for hit in hits
         )
-        confirmed = self._confirmed()
-        facts = (_visible(Fact.model_validate(item.value), confirmed) for item in items)
-        return [fact for fact in facts if fact]
+        messages = [
+            SystemMessage(RERANK_PROMPT),
+            HumanMessage(f"Query: {query}\n\nFacts:\n{lines}"),
+        ]
+        try:
+            model = self._model or get_chat_model("cheap")
+            ranker = model.with_structured_output(RerankOrder, method="function_calling")
+            with track_usage("reader"):
+                order = ranker.invoke(messages)
+        except Exception as error:  # rerank is optional: the search order still stands
+            logger.warning("rerank failed, keeping the search order (%s)", error)
+            return hits
+        by_id = {hit.fact.id: hit for hit in hits}
+        ranked = list(dict.fromkeys(i for i in order.ids if i in by_id))
+        return [by_id[i] for i in ranked] + [hit for hit in hits if hit.fact.id not in ranked]
 
     def _confirmed(self) -> dict[str, Fact]:
         """Confirmed facts that may be shown: a bullet only when its parent is confirmed too."""
@@ -203,3 +406,33 @@ def _visible(fact: Fact, confirmed: dict[str, Fact]) -> Fact | None:
         return None
     proven_by = [fact_id for fact_id in fact.proven_by if fact_id in confirmed]
     return fact if proven_by == fact.proven_by else fact.model_copy(update={"proven_by": proven_by})
+
+
+def skill_tokens(name: str) -> frozenset[str]:
+    """A skill name as lowercase tokens, split on spaces, `.`, `/`, `-` and `,`."""
+    return frozenset(token for token in re.split(r"[\s./,-]+", name.lower()) if token)
+
+
+def skills_match(a: str, b: str) -> bool:
+    """Whether two skill names match: one's tokens all occur in the other's (D51 part B).
+
+    "Node" ~ "Node.js" and "C++" ~ "C/C++" match, "Java" and "JavaScript" do not.
+    shortcut: a single word matches any longer name holding it ("design" ~ "Relational
+    Database Design"); add an alias list if that misleads a component.
+    """
+    first, second = skill_tokens(a), skill_tokens(b)
+    return bool(first and second) and (first <= second or second <= first)
+
+
+def _tech_items(fact: Fact, parent: Fact | None) -> list[str]:
+    """The fact's tech, else its parent's, as items: "Python, FastAPI" -> two items."""
+    tech = fact.details.get("tech") or (parent.details.get("tech") if parent else "") or ""
+    return [item.strip() for item in tech.split(",") if item.strip()]
+
+
+def _boost(query: str, fact: Fact, parent: Fact | None) -> float:
+    """`SKILL_BOOST` per query term naming the fact's tech or (for a skill) itself, capped."""
+    names = _tech_items(fact, parent) + ([fact.text] if fact.kind == "skill" else [])
+    terms = [term for term in re.split(r"[\s,]+", query.lower()) if term]
+    matched = sum(1 for term in terms if any(skills_match(term, name) for name in names))
+    return min(matched * SKILL_BOOST, MAX_BOOST)

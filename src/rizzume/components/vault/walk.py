@@ -335,9 +335,8 @@ class Walk:
             typer.echo(f"\n{category}:")
             for skill in skills:
                 links = ", ".join(_link(facts, target) for target in skill.proven_by)
-                typer.echo(
-                    f"  {skill.id}  {skill.text}" + (f"  (used in {links})" if links else "")
-                )
+                used = f"  (used in {links})" if links else ""
+                typer.echo(f"  {skill.id}  {skill.text}{used}{_origin(skill)}")
             choice = ask("[c]onfirm all, [o]ne by one, [r]eject all, [s]kip, [q]uit", "corsq")
             if choice == "c":
                 for skill in skills:

@@ -24,6 +24,7 @@ from langgraph.graph.state import CompiledStateGraph
 from langgraph.store.base import BaseStore
 
 from rizzume.components.vault.agent import build_agent, github_task_message, task_message
+from rizzume.components.vault.filing import ProposalError, file_proposal
 from rizzume.components.vault.github import (
     TOKENS_PER_REPO,
     batches,
@@ -54,6 +55,7 @@ from rizzume.components.vault.review import (
     pending_facts,
     reject,
 )
+from rizzume.components.vault.store import open_vault_store
 from rizzume.components.vault.tools import VaultRun
 from rizzume.components.vault.vision import transcribe
 from rizzume.config import AppSettings, StorageSettings
@@ -69,14 +71,23 @@ from rizzume.contracts import (
 )
 from rizzume.llm import get_chat_model, track_usage
 from rizzume.log import mask_pii
-from rizzume.storage import connect, load_facts, open_store
+from rizzume.storage import (
+    ProfileReader,
+    ReindexCounts,
+    count_unsearchable,
+    load_facts,
+    reindex_facts,
+)
 
 logger = logging.getLogger(__name__)
 
 __all__ = [
     "TOKENS_PER_REPO",
     "FactEdit",
+    "ProfileReader",
+    "ProposalError",
     "QuestionError",
+    "ReindexCounts",
     "VaultBusy",
     "add_rule",
     "add_user_fact",
@@ -88,6 +99,7 @@ __all__ = [
     "daily_line",
     "dismiss",
     "edit",
+    "file_proposal",
     "forget_rule",
     "get_preferences",
     "ingest",
@@ -99,12 +111,15 @@ __all__ = [
     "move",
     "open_questions",
     "pending_facts",
+    "reader",
+    "reindex",
     "reject",
     "save_ticks",
     "set_contact",
     "set_preferences",
     "starting_ticks",
     "sync",
+    "unsearchable_line",
 ]
 
 SOURCES = "sources"
@@ -161,7 +176,7 @@ def ingest(
     """
     settings = settings or AppSettings.load()
     data_dir = data_dir or StorageSettings().rizzume_data_dir
-    store = store or open_store(connect(data_dir / "rizzume.db"))
+    store = store or open_vault_store(data_dir / "rizzume.db")
     with vault_lock(data_dir):
         report = IngestReport(user_id=user_id, target=str(target))
         fetched = get_connector("files", settings).fetch(str(target))
@@ -263,7 +278,7 @@ def ingest_github(
     """
     settings = settings or AppSettings.load()
     data_dir = data_dir or StorageSettings().rizzume_data_dir
-    store = store or open_store(connect(data_dir / "rizzume.db"))
+    store = store or open_vault_store(data_dir / "rizzume.db")
     with vault_lock(data_dir):
         github = connector or get_connector("github", settings)
         login = github.login()
@@ -327,7 +342,7 @@ def sync(
     """
     settings = settings or AppSettings.load()
     data_dir = data_dir or StorageSettings().rizzume_data_dir
-    store = store or open_store(connect(data_dir / "rizzume.db"))
+    store = store or open_vault_store(data_dir / "rizzume.db")
     with vault_lock(data_dir):
         report = IngestReport(user_id=user_id, target=f"sync:{source}" if source else "sync")
         if source != "files":
@@ -455,7 +470,7 @@ def daily(
     if not settings.vault.daily.enabled:
         return None
     data_dir = data_dir or StorageSettings().rizzume_data_dir
-    store = store or open_store(connect(data_dir / "rizzume.db"))
+    store = store or open_vault_store(data_dir / "rizzume.db")
     report = sync(
         max_tokens=settings.vault.daily.max_tokens,
         user_id=user_id,
@@ -509,6 +524,46 @@ def daily_line(report: IngestReport) -> str:
     )
     error = _github_error(report)
     return f"{line}; GitHub: {error}" if error else line
+
+
+def reader(
+    *, user_id: str = "default", store: BaseStore | None = None, data_dir: Path | None = None
+) -> ProfileReader:
+    """The vault's public read entry: confirmed facts, search by meaning, facts by skill.
+
+    Other components call this instead of opening the store themselves (CLAUDE.md section 8).
+    """
+    data_dir = data_dir or StorageSettings().rizzume_data_dir
+    return ProfileReader(store or open_vault_store(data_dir / "rizzume.db"), user_id)
+
+
+def reindex(
+    *,
+    everything: bool = False,
+    user_id: str = "default",
+    store: BaseStore | None = None,
+    data_dir: Path | None = None,
+) -> ReindexCounts:
+    """Embed confirmed facts that have no vector or a stale one; `everything` redoes all.
+
+    For facts confirmed before V-007, or while Ollama was down. Holds the vault lock.
+    """
+    data_dir = data_dir or StorageSettings().rizzume_data_dir
+    store = store or open_vault_store(data_dir / "rizzume.db")
+    with vault_lock(data_dir):
+        return reindex_facts(store, user_id, everything=everything)
+
+
+def unsearchable_line(store: BaseStore, user_id: str = "default") -> str | None:
+    """A warning line when confirmed facts cannot be found by search yet, else `None`."""
+    count = count_unsearchable(store, user_id)
+    if count == 0:
+        return None
+    verb = "is" if count == 1 else "are"
+    return (
+        f"{_plural(count, 'fact')} {verb} not searchable yet: start Ollama, "
+        'then run "vault reindex"'
+    )
 
 
 def _ingest_batch(

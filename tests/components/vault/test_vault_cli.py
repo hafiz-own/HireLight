@@ -7,12 +7,14 @@ from pathlib import Path
 
 import pytest
 from langchain.messages import AIMessage
+from langchain_core.embeddings import Embeddings
 from langgraph.store.sqlite import SqliteStore
 from typer.testing import CliRunner
 
 from rizzume import approvals
 from rizzume.cli import build_app
 from rizzume.components.vault import api, cli, memory, questions, review
+from rizzume.components.vault import store as vault_store
 from rizzume.components.vault.conflicts import keep_option
 from rizzume.components.vault.store import resolve_store
 from rizzume.contracts import (
@@ -873,3 +875,97 @@ def test_show_and_review_print_the_daily_line_first(vault: SqliteStore, command:
     result = _vault(command)
 
     assert result.output.startswith("Daily check ")
+
+
+# --- V-007: search, reindex, the not-searchable line, filed proposals in review ---
+
+
+class _DownEmbeddings(Embeddings):
+    """Ollama is not running."""
+
+    def embed_documents(self, texts: list[str]) -> list[list[float]]:
+        raise ConnectionError("ollama not running")
+
+    def embed_query(self, text: str) -> list[float]:
+        raise ConnectionError("ollama not running")
+
+
+@pytest.fixture
+def ollama_down(vault: SqliteStore, monkeypatch: pytest.MonkeyPatch) -> None:
+    """From now on, every store the CLI opens cannot embed."""
+    monkeypatch.setattr(vault_store, "get_embeddings", lambda settings=None: _DownEmbeddings())
+
+
+@pytest.fixture
+def game(vault: SqliteStore) -> SqliteStore:
+    """A confirmed C++ game entry with one confirmed bullet, embedded."""
+    _put(vault, "fact_g", "Space Invaders", status="confirmed", details={"name": "Space Invaders"})
+    _put(vault, "fact_g1", "Built a C++ game loop", part_of="fact_g", status="confirmed")
+    return vault
+
+
+def test_search_prints_ranked_hits_with_scores(game: SqliteStore) -> None:
+    result = _vault("search", "C++ game developer", "--limit", "2")
+
+    assert result.exit_code == 0, result.output
+    lines = result.output.splitlines()
+    assert lines[0].startswith("1  ") and "project  fact_g1  Built a C++ game loop" in lines[0]
+    assert lines[0].endswith("(in Space Invaders)")
+    assert float(lines[0].split()[1]) >= float(lines[1].split()[1])
+
+
+def test_search_with_no_confirmed_facts(vault: SqliteStore) -> None:
+    _put(vault, "fact_p", "C++ game", status="proposed")
+
+    result = _vault("search", "C++ game")
+
+    assert result.exit_code == 0
+    assert "No confirmed facts match." in result.output
+
+
+def test_search_unavailable_exits_1_with_the_fix(game: SqliteStore, ollama_down: None) -> None:
+    result = _vault("search", "C++ game")
+
+    assert result.exit_code == 1
+    assert "embeddings model unreachable" in result.output
+    assert 'run "vault reindex"' in result.output
+
+
+def test_reindex_prints_counts_and_fails_when_ollama_is_down(
+    game: SqliteStore,
+    ollama_down: None,
+    monkeypatch: pytest.MonkeyPatch,
+    embeddings: Embeddings,
+) -> None:
+    result = _vault("reindex", "--all")
+
+    assert result.exit_code == 1
+    assert "embedded 0, already up to date 0, failed 2" in result.output
+
+    monkeypatch.setattr(vault_store, "get_embeddings", lambda settings=None: embeddings)
+    result = _vault("reindex")
+    assert result.exit_code == 0, result.output
+    assert "embedded 2, already up to date 0, failed 0" in result.output
+
+
+def test_show_and_review_warn_about_unsearchable_facts(
+    vault: SqliteStore, ollama_down: None
+) -> None:
+    _put(vault, "fact_e", "Entry")
+
+    reviewed = _vault("review", input="c\n")
+    shown = _vault("show")
+
+    line = '1 fact is not searchable yet: start Ollama, then run "vault reindex"'
+    assert line in reviewed.output
+    assert shown.output.splitlines()[0] == line
+
+
+def test_review_shows_where_a_filed_fact_came_from(vault: SqliteStore, isolated: Path) -> None:
+    api.file_proposal(
+        "tailor", "skill", "Docker", "I also know Docker", store=vault, data_dir=isolated / "data"
+    )
+
+    result = _vault("review", input="s\n")
+
+    assert "| from tailor" in result.output

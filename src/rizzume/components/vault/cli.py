@@ -18,9 +18,12 @@ from rizzume.components.vault.api import (
     ingest_github,
     last_daily,
     load_ticks,
+    reader,
+    reindex,
     save_ticks,
     starting_ticks,
     sync,
+    unsearchable_line,
 )
 from rizzume.components.vault.checklist import (
     checklist_lines,
@@ -45,7 +48,7 @@ from rizzume.connectors import ConnectorError, get_connector
 from rizzume.connectors.github import TOKEN_SOURCE_LINES, GitHubConnector
 from rizzume.contracts import Fact, IngestReport
 from rizzume.evals import add_eval_command
-from rizzume.storage import get_contact, load_facts
+from rizzume.storage import SearchUnavailableError, get_contact, load_facts
 
 app = typer.Typer(help="Profile vault: what Rizzume knows about you.", no_args_is_help=True)
 
@@ -284,6 +287,7 @@ def show(
     """List what the vault holds: facts, then the contact."""
     store = resolve_store(None)
     _daily_summary(store)
+    _unsearchable(store)
     facts = [f for f in load_facts(store, status=status) if kind is None or f.kind == kind]
     typer.echo("\n".join(_fact_lines(facts)) or "No facts.")
     lost = review.orphans(store=store)
@@ -310,7 +314,70 @@ def review_command() -> None:
             _open_questions_line(store)
             return
     typer.echo(Walk(store).run().line())
+    _unsearchable(store)
     _open_questions_line(store)
+
+
+def _unsearchable(store: BaseStore) -> None:
+    """Warn when confirmed facts cannot be found by search yet (V-007)."""
+    if (line := unsearchable_line(store)) is not None:
+        typer.echo(line)
+
+
+# --- search ---
+
+SEARCH_FIX = 'fix: start Ollama ("ollama serve"), then run "vault reindex"'
+
+
+@app.command("search")
+def search_command(
+    query: Annotated[str, typer.Argument(help='What to look for, e.g. "C++ game developer".')],
+    kind: Annotated[
+        list[str] | None, typer.Option(help="Only facts of this kind; repeat for more.")
+    ] = None,
+    limit: Annotated[int, typer.Option(help="How many hits to show.")] = 5,
+    min_score: Annotated[float | None, typer.Option(help="Drop hits scoring below this.")] = None,
+    rerank: Annotated[bool, typer.Option(help="Let the cheap model reorder the hits.")] = False,
+) -> None:
+    """Search confirmed facts by meaning, exactly as other components see them."""
+    profile = reader(store=resolve_store(None))
+    try:
+        hits = profile.search(query, limit, kind=kind or None, min_score=min_score, rerank=rerank)
+    except SearchUnavailableError as error:
+        raise _fail(f"{error}\n{SEARCH_FIX}") from None
+    except ValueError as error:
+        raise _fail(error) from None
+    if not hits:
+        typer.echo("No confirmed facts match.")
+    for rank, hit in enumerate(hits, start=1):
+        fact = hit.fact
+        parent = profile.fact(fact.part_of) if fact.part_of else None
+        where = f"  (in {parent.details.get('name') or parent.text})" if parent else ""
+        typer.echo(f"{rank}  {hit.score:.3f}  {fact.kind}  {fact.id}  {fact.text}{where}")
+
+
+@app.command("reindex")
+def reindex_command(
+    everything: Annotated[
+        bool, typer.Option("--all", help="Embed every confirmed fact again (new model).")
+    ] = False,
+) -> None:
+    """Make confirmed facts searchable: those confirmed before V-007 or while Ollama was down.
+
+    Run with --all after changing EMBEDDINGS_MODEL. Known limits: a store holding vectors
+    of two sizes is not detected, and an entry edited while Ollama was down can still be
+    found by its old text until this runs.
+    """
+    try:
+        counts = reindex(everything=everything, store=resolve_store(None))
+    except VaultBusy as error:
+        raise _fail(error) from None
+    typer.echo(
+        f"embedded {counts.embedded}, already up to date {counts.up_to_date}, "
+        f"failed {counts.failed}"
+    )
+    if counts.failed:
+        raise _fail(SEARCH_FIX)
 
 
 def _open_questions_line(store: BaseStore) -> None:

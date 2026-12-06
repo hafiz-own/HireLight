@@ -19,10 +19,19 @@ from pydantic_settings import (
 )
 
 
-class LLMSettings(BaseSettings):
-    """Chat model and embedding settings. Each field is filled from the env var of the same name."""
+class EmbeddingSettings(BaseSettings):
+    """Embedding settings, apart from the chat ones so a store can embed without a chat key."""
 
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+
+    embeddings_model: str = "ollama:nomic-embed-text"
+    # Vector size of the embeddings model; the store's index needs it (nomic-embed-text: 768).
+    embeddings_dims: int = 768
+    ollama_base_url: str = "http://localhost:11434"
+
+
+class LLMSettings(EmbeddingSettings):
+    """Chat model and embedding settings. Each field is filled from the env var of the same name."""
 
     llm_base_url: str = "http://localhost:20128/v1"
     llm_api_key: SecretStr
@@ -36,10 +45,6 @@ class LLMSettings(BaseSettings):
     llm_eval_model: str | None = None
     llm_timeout: float = 60.0
     llm_max_retries: int = 2
-    embeddings_model: str = "ollama:nomic-embed-text"
-    # Vector size of the embeddings model; the store's index needs it (nomic-embed-text: 768).
-    embeddings_dims: int = 768
-    ollama_base_url: str = "http://localhost:11434"
 
 
 class StorageSettings(BaseSettings):

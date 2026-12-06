@@ -73,7 +73,7 @@ def test_reader_returns_only_confirmed_facts(sqlite_store: SqliteStore, profile:
     assert hidden.isdisjoint(fact.id for fact in reader.facts())
     assert reader.fact("fact_proposed") is None
     assert reader.fact("fact_rejected") is None
-    assert hidden.isdisjoint(fact.id for fact in reader.search(TEMPTING_TEXT, limit=60))
+    assert hidden.isdisjoint(hit.fact.id for hit in reader.search(TEMPTING_TEXT, limit=60))
     assert len(reader.facts()) == 57
 
 
@@ -82,11 +82,11 @@ def test_rejected_fact_leaves_search(sqlite_store: SqliteStore, profile: Profile
     fact = unconfirmed_fact("fact_flip", "confirmed")
     put_fact(sqlite_store, fact)
     reader = ProfileReader(sqlite_store)
-    assert reader.search(TEMPTING_TEXT, limit=1)[0].id == "fact_flip"
+    assert reader.search(TEMPTING_TEXT, limit=1)[0].fact.id == "fact_flip"
 
     put_fact(sqlite_store, fact.model_copy(update={"status": "rejected"}))
 
-    assert "fact_flip" not in {f.id for f in reader.search(TEMPTING_TEXT, limit=60)}
+    assert "fact_flip" not in {h.fact.id for h in reader.search(TEMPTING_TEXT, limit=60)}
 
 
 def test_facts_filtered_by_kind(sqlite_store: SqliteStore, profile: Profile) -> None:
@@ -103,7 +103,9 @@ def test_search_ranks_relevant_facts_first(sqlite_store: SqliteStore, profile: P
 
     results = ProfileReader(sqlite_store).search("Python LangChain FastAPI", limit=3)
 
-    assert results[0].id == "fact_proj01"  # Text to Scene Generator: exactly that stack
+    # Text to Scene Generator: exactly that stack. Its bullets carry the entry's tech, so
+    # the top hit may be the entry or one of its bullets.
+    assert "fact_proj01" in (results[0].fact.id, results[0].fact.part_of)
 
 
 def test_search_without_embeddings_raises(profile: Profile) -> None:
@@ -139,7 +141,10 @@ def test_file_and_store_readers_agree(
     assert from_file.preferences() == from_store.preferences()
     assert from_file.facts() == from_store.facts()
     query = "Python LangChain FastAPI"
-    assert from_file.search(query, limit=1) == from_store.search(query, limit=1)
+    file_hits, store_hits = from_file.search(query, limit=3), from_store.search(query, limit=3)
+    assert [h.fact for h in file_hits] == [h.fact for h in store_hits]
+    # SQLite keeps vectors as float32, so scores agree only approximately.
+    assert [h.score for h in file_hits] == pytest.approx([h.score for h in store_hits])
 
 
 def test_from_file_missing_raises(tmp_path: Path) -> None:
@@ -202,7 +207,7 @@ def test_reader_never_returns_a_bullet_of_an_unconfirmed_entry(
 
     assert "fact_b" not in [f.id for f in reader.facts()]
     assert reader.fact("fact_b") is None
-    assert "fact_b" not in [f.id for f in reader.search("python game", limit=10)]
+    assert "fact_b" not in [h.fact.id for h in reader.search("python game", limit=10)]
 
 
 @pytest.mark.parametrize("parent_status", ["proposed", "rejected"])
@@ -216,7 +221,8 @@ def test_reader_drops_links_to_unconfirmed_facts(
     assert skill is not None
     # The bullet is hidden with its parent, so neither link may be handed out.
     assert skill.proven_by == []
-    assert [f.proven_by for f in reader.search("python", limit=10) if f.id == "fact_s"] == [[]]
+    hits = reader.search("python", limit=10)
+    assert [h.fact.proven_by for h in hits if h.fact.id == "fact_s"] == [[]]
     assert load_profile(sqlite_store).facts[2].proven_by == ["fact_p", "fact_b"]
 
 

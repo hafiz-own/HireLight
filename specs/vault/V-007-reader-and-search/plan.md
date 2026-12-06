@@ -126,3 +126,12 @@ Test setup, `tests/conftest.py`:
 
 - Real nomic ranking might put a skill fact above the project for "Python backend API job". If the live check fails, inspect the scores before changing anything, then stop and tell bitbyte (the spec says rank 1).
 - Re-embedding on every evidence-add costs one local Ollama call per touched confirmed fact. That is accepted, because local calls are cheap and skipping them would rely on undocumented store behaviour.
+
+## Changes during implementation
+
+1. **A latent F-004 bug fixed:** `SqliteStore` reads its index key as `text_fields` (`InMemoryStore`: `fields`). `open_store` passed `fields`, so a SQLite store opened with embeddings embedded every item whole: the contact (with phone and email), questions, reports. It had no effect until V-007, because the vault store never had embeddings. `open_store` now passes `text_fields=["search_text"]`, and `test_only_search_text_is_ever_embedded` proves that non-fact items and proposed facts never reach the embeddings model.
+2. **Filed skills show their origin in review:** the spec said `| from <component>` was already built, but the skills group of `vault review` did not print it. `walk._skills` now does.
+3. **Test setup:** `KeywordEmbeddings` pads to 768 dimensions, so stores opened with nomic's size accept it. The autouse `no_ollama` fixture patches `vault/store.get_embeddings`, not `llm.get_embeddings`, so `test_llm.py` still tests the real builder.
+4. **`unsearchable_line(store)`** lives in `api.py` (like `daily_line`) and is shared by `vault show` and `vault review`.
+5. **`_boost(query, fact, parent)`** needs no list of skill names: a skill fact's own text is its name.
+6. **Not run:** the manual reindex and search on bitbyte's real `data/` store, because it holds no facts yet. The live test covers the same path on the real profile fixture.

@@ -11,6 +11,7 @@ from rizzume.contracts.profile import (
     Contact,
     Evidence,
     Fact,
+    FactHit,
     FactKind,
     Preferences,
     Profile,
@@ -32,6 +33,7 @@ from rizzume.contracts.vault import (
 CONTRACTS: dict[str, type[ContractModel]] = {
     "evidence": Evidence,
     "fact": Fact,
+    "fact_hit": FactHit,
     "preferences": Preferences,
     "profile": Profile,
     "source_document": SourceDocument,
@@ -56,6 +58,7 @@ __all__ = [
     "DocumentType",
     "Evidence",
     "Fact",
+    "FactHit",
     "FactKind",
     "FileDocumentType",
     "IgnoredItem",

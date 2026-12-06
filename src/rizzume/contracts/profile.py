@@ -61,6 +61,14 @@ class Fact(ContractModel):
         return data
 
 
+class FactHit(ContractModel):
+    """One search result: a confirmed fact and how well it matched the query (V-007)."""
+
+    schema_version: SchemaVersion1 = 1
+    fact: Fact
+    score: float  # vector similarity plus the skill boost; higher is better
+
+
 class Contact(ContractModel):
     """How to reach the user. Typed or confirmed by the user, so it is not a fact."""
 

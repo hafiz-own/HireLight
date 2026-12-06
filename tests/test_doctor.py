@@ -12,6 +12,8 @@ from typer.testing import CliRunner
 from rizzume import doctor
 from rizzume.cli import build_app
 from rizzume.connectors import github
+from rizzume.contracts import Evidence, Fact
+from rizzume.storage import connect, open_store, put_fact
 
 runner = CliRunner()
 API_KEY = "sk-very-distinctive-test-key-123"
@@ -91,7 +93,7 @@ def test_all_checks_ok(services: dict[str, object]) -> None:
     code, lines = _run()
 
     assert code == 0
-    assert len(lines) == 9
+    assert len(lines) == 10
     names = [
         "Python",
         "uv",
@@ -101,6 +103,7 @@ def test_all_checks_ok(services: dict[str, object]) -> None:
         "LangSmith",
         "TeX engine",
         "Data folder",
+        "Search index",
         "GitHub",
     ]
     assert [line.split("]", 1)[1].split(":")[0].strip() for line in lines] == names
@@ -221,7 +224,7 @@ def test_invalid_toml_reported_not_blocking(isolated: Path, services: dict[str, 
     code, lines = _run()
 
     assert code == 1
-    assert len(lines) == 9
+    assert len(lines) == 10
     assert _line(lines, "TeX engine").startswith("[fail]")
     assert "rizzume.toml invalid" in _line(lines, "TeX engine")
 
@@ -234,7 +237,7 @@ def test_invalid_env_value_reported(
     code, lines = _run()
 
     assert code == 1
-    assert len(lines) == 9
+    assert len(lines) == 10
     assert "invalid LLM_TIMEOUT" in _line(lines, ".env keys")
     assert _line(lines, "Ollama").startswith("[warn]")
 
@@ -325,3 +328,44 @@ def test_github_rows(
     assert line.startswith(f"[{status}]")
     assert detail in line
     assert GITHUB_TOKEN not in result.output
+
+
+# --- V-007: the search index ---
+
+
+@pytest.fixture
+def data_dir(isolated: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    monkeypatch.setenv("RIZZUME_DATA_DIR", str(isolated / "data"))
+    return isolated / "data"
+
+
+def _facts(store: object, *statuses: str) -> None:
+    evidence = [Evidence(source_type="cv", source_ref="cv.tex", quote="x")]
+    for n, status in enumerate(statuses):
+        put_fact(
+            store,
+            Fact(id=f"fact_{n}", kind="skill", text=f"S{n}", evidence=evidence, status=status),
+        )
+
+
+def test_search_index_ok_without_a_database(data_dir: Path) -> None:
+    result = doctor.check_search_index()
+
+    assert (result.status, result.detail) == ("ok", "no database yet")
+    assert not (data_dir / "rizzume.db").exists()  # doctor creates nothing
+
+
+def test_search_index_warns_with_the_count(data_dir: Path) -> None:
+    _facts(open_store(connect(data_dir / "rizzume.db")), "confirmed", "confirmed", "proposed")
+
+    result = doctor.check_search_index()
+
+    assert result.status == "warn"
+    assert result.detail == "2 facts not searchable"
+    assert result.fix == "uv run rizzume vault reindex"
+
+
+def test_search_index_ok_when_every_fact_is_embedded(data_dir: Path, embeddings) -> None:
+    _facts(open_store(connect(data_dir / "rizzume.db"), embeddings, dims=768), "confirmed")
+
+    assert doctor.check_search_index().status == "ok"

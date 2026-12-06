@@ -5,7 +5,9 @@ from rizzume.storage.jobs import JobStore
 from rizzume.storage.profile import (
     ProfileNotFoundError,
     ProfileReader,
+    ReindexCounts,
     SearchUnavailableError,
+    count_unsearchable,
     get_contact,
     get_preferences,
     load_facts,
@@ -15,6 +17,7 @@ from rizzume.storage.profile import (
     put_fact,
     put_preferences,
     put_question,
+    reindex_facts,
     save_profile,
 )
 
@@ -22,8 +25,10 @@ __all__ = [
     "JobStore",
     "ProfileNotFoundError",
     "ProfileReader",
+    "ReindexCounts",
     "SearchUnavailableError",
     "connect",
+    "count_unsearchable",
     "get_contact",
     "get_preferences",
     "load_facts",
@@ -35,5 +40,6 @@ __all__ = [
     "put_fact",
     "put_preferences",
     "put_question",
+    "reindex_facts",
     "save_profile",
 ]

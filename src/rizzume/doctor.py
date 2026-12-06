@@ -6,9 +6,11 @@ the model endpoint is down. Results never contain the API key (FD-4).
 
 import json
 import shutil
+import sqlite3
 import subprocess
 import sys
 import tempfile
+from contextlib import closing
 from dataclasses import dataclass
 from typing import Literal
 from urllib.error import HTTPError, URLError
@@ -210,8 +212,36 @@ def check_github() -> CheckResult:
     )
 
 
+# Confirmed facts with no current vector, over every user (V-007). Read-only SQL, so doctor
+# never migrates or writes the database.
+UNSEARCHABLE_SQL = """
+    SELECT count(*) FROM store
+    WHERE prefix LIKE '%.facts'
+      AND json_extract(value, '$.status') = 'confirmed'
+      AND coalesce(json_extract(value, '$.embedded'), 0) != 1
+"""
+
+
+def check_search_index() -> CheckResult:
+    """Confirmed facts should all be searchable; `vault reindex` embeds the rest."""
+    path = StorageSettings().db_path
+    if not path.exists():
+        return CheckResult("Search index", "ok", "no database yet")
+    try:
+        with closing(sqlite3.connect(f"file:{path}?mode=ro", uri=True)) as conn:
+            (count,) = conn.execute(UNSEARCHABLE_SQL).fetchone()
+    except sqlite3.Error as error:
+        return CheckResult("Search index", "warn", f"cannot read {path} ({error})")
+    if count:
+        noun = "fact" if count == 1 else "facts"
+        return CheckResult(
+            "Search index", "warn", f"{count} {noun} not searchable", "uv run rizzume vault reindex"
+        )
+    return CheckResult("Search index", "ok", "every confirmed fact is searchable")
+
+
 def run_checks() -> list[CheckResult]:
-    """Run the nine checks in order."""
+    """Run the ten checks in order."""
     env_result, settings = check_env_keys()
     return [
         check_python(),
@@ -222,6 +252,7 @@ def run_checks() -> list[CheckResult]:
         check_langsmith(),
         check_tex(),
         check_data_dir(),
+        check_search_index(),
         check_github(),
     ]
 
