@@ -10,11 +10,17 @@ from pydantic import ValidationError
 from rizzume.components.vault import memory, questions, review
 from rizzume.components.vault.api import (
     TOKENS_PER_REPO,
+    VaultBusy,
+    daily,
+    daily_failed,
+    daily_line,
     ingest,
     ingest_github,
+    last_daily,
     load_ticks,
     save_ticks,
     starting_ticks,
+    sync,
 )
 from rizzume.components.vault.checklist import (
     checklist_lines,
@@ -98,9 +104,78 @@ def ingest_command(
             _ingest_github(yes, repos, force)
             return
         report = ingest(path, force=force)
-    except (ConnectorError, ConfigError) as error:
+    except (ConnectorError, ConfigError, VaultBusy) as error:
         raise _fail(error) from error
     _finish(report)
+
+
+@app.command("sync")
+def sync_command(
+    source: Annotated[str | None, typer.Option(help="github or files; both when left out.")] = None,
+) -> None:
+    """Read new or changed GitHub repos and changed files read before. Nothing is confirmed.
+
+    GitHub uses your saved checklist ticks; a push that only adds commits is not read again.
+    """
+    if source not in (None, "github", "files"):
+        raise _fail("--source must be github or files.")
+    try:
+        report = sync(source)
+    except (ConfigError, VaultBusy) as error:
+        raise _fail(error) from error
+    if not report.documents:
+        typer.echo("Nothing new.")
+    _finish(report)
+
+
+@app.command("daily")
+def daily_command(
+    last: Annotated[bool, typer.Option(help="Print the last daily check's report.")] = False,
+) -> None:
+    """The daily check: what vault sync does, under a token cap. Off until enabled.
+
+    Turn it on with \\[vault.daily] enabled = true in rizzume.toml, then schedule it:
+
+    \b
+    cron (crontab -e), every day at 09:00:
+      0 9 * * * cd /path/to/rizzume && uv run rizzume vault daily >> data/daily.log 2>&1
+    or a systemd user timer, ~/.config/systemd/user/rizzume-daily.service:
+      [Service]
+      Type=oneshot
+      WorkingDirectory=/path/to/rizzume
+      ExecStart=/usr/bin/env uv run rizzume vault daily
+    and ~/.config/systemd/user/rizzume-daily.timer:
+      [Timer]
+      OnCalendar=daily
+      Persistent=true
+      [Install]
+      WantedBy=timers.target
+    then: systemctl --user enable --now rizzume-daily.timer
+    """
+    store = resolve_store(None)
+    if last:
+        saved = last_daily(store)
+        if saved is None:
+            typer.echo("No daily check has run yet")
+            return
+        typer.echo("\n".join([daily_line(saved), *_report_lines(saved)]))
+        return
+    try:
+        report = daily(store=store)
+    except (ConfigError, VaultBusy) as error:
+        raise _fail(error) from error
+    if report is None:
+        typer.echo("Daily check is off: set [vault.daily] enabled = true in rizzume.toml")
+        return
+    typer.echo("\n".join(_report_lines(report)))  # unattended: suggestions wait for review
+    if daily_failed(report):
+        raise typer.Exit(1)
+
+
+def _daily_summary(store: BaseStore) -> None:
+    """The last daily check in one line, when one has run."""
+    if (report := last_daily(store)) is not None:
+        typer.echo(daily_line(report))
 
 
 def _finish(report: IngestReport) -> None:
@@ -208,6 +283,7 @@ def show(
 ) -> None:
     """List what the vault holds: facts, then the contact."""
     store = resolve_store(None)
+    _daily_summary(store)
     facts = [f for f in load_facts(store, status=status) if kind is None or f.kind == kind]
     typer.echo("\n".join(_fact_lines(facts)) or "No facts.")
     lost = review.orphans(store=store)
@@ -227,6 +303,7 @@ def review_command() -> None:
     if not _is_interactive():
         raise _fail("Not a terminal: nothing was decided.")
     store = resolve_store(None)
+    _daily_summary(store)
     if not review.pending_facts(store=store) and not review.orphans(store=store):
         if not memory.pending_suggestions(store=store):
             typer.echo("Nothing to review.")

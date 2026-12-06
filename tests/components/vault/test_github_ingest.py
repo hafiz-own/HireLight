@@ -221,8 +221,11 @@ def test_stored_cv_project_gains_evidence_and_no_question(
 # --- reruns ---
 
 
-def test_unchanged_repo_is_skipped_and_force_reads_it(run_github: Callable) -> None:
+def test_unchanged_repo_is_skipped_and_force_reads_it(
+    run_github: Callable, store: InMemoryStore
+) -> None:
     run_github(DONE, repos=["Calculator"])
+    [record] = store.search(("default", "sources"))
 
     again, script = run_github(repos=["Calculator"])
     forced, _ = run_github(DONE, repos=["Calculator"], force=True)
@@ -231,6 +234,7 @@ def test_unchanged_repo_is_skipped_and_force_reads_it(run_github: Callable) -> N
     assert any(s.reason.startswith("unchanged since") for s in again.skipped_files)
     assert script.calls == 0
     assert forced.documents[0].status == "complete"
+    assert record.value["content_sha256"]  # the commits-free hash (V-006, D50)
 
 
 def test_failed_batch_is_incomplete_and_read_again(run_github: Callable) -> None:

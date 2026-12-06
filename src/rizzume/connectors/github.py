@@ -110,6 +110,19 @@ def _languages_line(languages: dict[str, int]) -> str:
     return ", ".join(shares) or "(none)"
 
 
+def content_hash(text: str, name: str) -> str:
+    """The sha256 of a repo text without its commits line (V-006, D50).
+
+    No fact is worded from commits, so a push that only adds commits leaves this hash
+    alone and the vault does not read the repo again.
+    """
+    # The code-written commits line comes before the README, so the first match is it.
+    head, found, rest = text.partition(f"\n{name} commits: ")
+    if found:
+        rest = rest.partition("\n")[2]
+    return hashlib.sha256(f"{head}\n{rest}".encode()).hexdigest()
+
+
 def repo_text(
     meta: dict[str, Any],
     languages: dict[str, int],
@@ -269,6 +282,7 @@ class GitHubConnector(Connector):
             text=text,
             metadata={
                 "sha256": hashlib.sha256(text.encode()).hexdigest(),
+                "content_sha256": content_hash(text, meta["name"]),
                 "repo": meta["full_name"],
                 "default_branch": meta["default_branch"],
                 "pushed_at": meta.get("pushed_at") or "",

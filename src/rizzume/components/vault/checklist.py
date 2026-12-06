@@ -45,7 +45,9 @@ def probably_unchanged(
 ) -> int:
     """Ticked repos whose last push matches the one recorded when they were last read.
 
-    Only a guess, from the listing alone; the real skip after fetching is the sha256 check.
+    Only a guess, from the listing alone; the real skip after fetching is the hash check.
+    A push that only adds commits counts as changed here but is skipped (V-006), so the
+    guess can only overstate the cost.
     """
     return sum(
         bool(

@@ -4,7 +4,8 @@
 read-only sources folder, and runs the vault agent once per new document. An image is first
 transcribed by the `vision` model; the agent reads the transcript (V-004, D48).
 `ingest_github` reads the user's ticked GitHub repos, in batches, with the repo-reader
-subagent (V-005, D49). Review,
+subagent (V-005, D49). `sync` reads new or changed repos and changed files read before,
+and `daily` runs it under a token cap for the user's scheduler (V-006, D50). Review,
 memory rules, preferences and contact (V-002) and answering questions (V-003) are plain
 Python, re-exported here so other code imports only this module (CLAUDE.md section 8).
 """
@@ -33,6 +34,7 @@ from rizzume.components.vault.github import (
     save_ticks,
     starting_ticks,
 )
+from rizzume.components.vault.lock import VaultBusy, vault_lock
 from rizzume.components.vault.memory import add_rule, forget_rule, list_rules
 from rizzume.components.vault.prefs import get_preferences, set_contact, set_preferences
 from rizzume.components.vault.questions import (
@@ -55,7 +57,7 @@ from rizzume.components.vault.review import (
 from rizzume.components.vault.tools import VaultRun
 from rizzume.components.vault.vision import transcribe
 from rizzume.config import AppSettings, StorageSettings
-from rizzume.connectors import get_connector
+from rizzume.connectors import ConnectorError, get_connector
 from rizzume.connectors.github import GitHubConnector
 from rizzume.contracts import (
     DocumentResult,
@@ -75,17 +77,22 @@ __all__ = [
     "TOKENS_PER_REPO",
     "FactEdit",
     "QuestionError",
+    "VaultBusy",
     "add_rule",
     "add_user_fact",
     "answer",
     "bullet_matches",
     "confirm",
+    "daily",
+    "daily_failed",
+    "daily_line",
     "dismiss",
     "edit",
     "forget_rule",
     "get_preferences",
     "ingest",
     "ingest_github",
+    "last_daily",
     "list_rules",
     "load_ticks",
     "merge",
@@ -97,9 +104,14 @@ __all__ = [
     "set_contact",
     "set_preferences",
     "starting_ticks",
+    "sync",
 ]
 
 SOURCES = "sources"
+DAILY = "daily"
+CAP_REASON = "daily token cap reached; next check"
+GITHUB_TIP = 'not used: run "vault ingest github" once to choose repos'
+GONE_REASON = "gone or moved; its facts are unchanged"
 SCANNED_PDF = (
     "scanned PDF with no text layer: export the pages as images and ingest those "
     "(OCR is not supported yet)"
@@ -150,21 +162,24 @@ def ingest(
     settings = settings or AppSettings.load()
     data_dir = data_dir or StorageSettings().rizzume_data_dir
     store = store or open_store(connect(data_dir / "rizzume.db"))
-    report = IngestReport(user_id=user_id, target=str(target))
-    fetched = get_connector("files", settings).fetch(str(target))
-    report.skipped_files = [SkippedFile(uri=s.uri, reason=s.reason) for s in fetched.skipped]
-    folder = sources_dir(data_dir)
-    folder.mkdir(parents=True, exist_ok=True)
-    agent = build_agent(model or get_chat_model("main"), folder, settings.vault, store)
-    vision = cache(lambda: vision_model or get_chat_model("vision"))
-    with track_usage("vault") as usage:
-        for document in fetched.documents:
-            report.documents.append(
-                _ingest_one(document, agent, store, folder, vision, user_id=user_id, force=force)
-            )
-    report.tokens = {name: c["total_tokens"] for name, c in usage.usage_metadata.items()}
-    report.finished_at = utc_now()
-    return report
+    with vault_lock(data_dir):
+        report = IngestReport(user_id=user_id, target=str(target))
+        fetched = get_connector("files", settings).fetch(str(target))
+        report.skipped_files = [SkippedFile(uri=s.uri, reason=s.reason) for s in fetched.skipped]
+        folder = sources_dir(data_dir)
+        folder.mkdir(parents=True, exist_ok=True)
+        agent = build_agent(model or get_chat_model("main"), folder, settings.vault, store)
+        vision = cache(lambda: vision_model or get_chat_model("vision"))
+        with track_usage("vault") as usage:
+            for document in fetched.documents:
+                report.documents.append(
+                    _ingest_one(
+                        document, agent, store, folder, vision, user_id=user_id, force=force
+                    )
+                )
+        report.tokens = {name: c["total_tokens"] for name, c in usage.usage_metadata.items()}
+        report.finished_at = utc_now()
+        return report
 
 
 def _ingest_one(
@@ -234,49 +249,266 @@ def ingest_github(
     model: BaseChatModel | None = None,
     settings: AppSettings | None = None,
     connector: GitHubConnector | None = None,
+    max_tokens: int | None = None,
 ) -> IngestReport:
     """Read the user's GitHub repos into proposed projects, skills and evidence (V-005, D49).
 
     `repos` names `owner/repo` (a bare name is the user's own); `None` uses the saved
     checklist ticks, or public non-forks the first time. Forks are never read. A repo whose
     text is unchanged since a complete run is skipped unless `force`. Nothing reaches a
-    model when nothing is left to read. Raises `ConnectorError` without a token, for a
-    refused token or a spent rate limit, before any model call.
+    model when nothing is left to read. With `max_tokens`, no batch starts once the run has
+    spent that many; its repos are skipped and not recorded (the daily cap, V-006). Raises
+    `ConnectorError` without a token, for a refused token or a spent rate limit, before any
+    model call, and `VaultBusy` when another vault run holds the lock.
     """
     settings = settings or AppSettings.load()
     data_dir = data_dir or StorageSettings().rizzume_data_dir
     store = store or open_store(connect(data_dir / "rizzume.db"))
-    github = connector or get_connector("github", settings)
-    login = github.login()
-    listings = github.list_repos()
-    report = IngestReport(user_id=user_id, target="github", skipped_files=forks(listings))
-    if repos is None:
-        names = starting_ticks(listings, load_ticks(store, user_id))
-    else:
-        names = {name if "/" in name else f"{login}/{name}" for name in repos}
-        names -= {r.full_name for r in listings if r.fork}
-    fetched = github.fetch(",".join(sorted(names)))
-    report.skipped_files += [SkippedFile(uri=s.uri, reason=s.reason) for s in fetched.skipped]
-    to_read = []
-    for document in fetched.documents:
-        previous = None if force else _ingested_before(store, user_id, document)
-        if previous:
-            reason = f"unchanged since {previous[:10]}"
-            report.skipped_files.append(SkippedFile(uri=document.uri, reason=reason))
+    with vault_lock(data_dir):
+        github = connector or get_connector("github", settings)
+        login = github.login()
+        listings = github.list_repos()
+        report = IngestReport(user_id=user_id, target="github", skipped_files=forks(listings))
+        if repos is None:
+            names = starting_ticks(listings, load_ticks(store, user_id))
         else:
-            to_read.append(document)
-    if to_read:
-        folder = sources_dir(data_dir)
-        folder.mkdir(parents=True, exist_ok=True)
-        agent = build_agent(
-            model or get_chat_model("main"), folder, settings.vault, store, github=True
-        )
-        with track_usage("vault") as usage:
-            for batch in batches(to_read):
-                report.documents.append(_ingest_batch(batch, login, agent, store, folder, user_id))
-        report.tokens = {name: c["total_tokens"] for name, c in usage.usage_metadata.items()}
-    report.finished_at = utc_now()
+            names = {name if "/" in name else f"{login}/{name}" for name in repos}
+            names -= {r.full_name for r in listings if r.fork}
+        fetched = github.fetch(",".join(sorted(names)))
+        report.skipped_files += [SkippedFile(uri=s.uri, reason=s.reason) for s in fetched.skipped]
+        to_read = []
+        for document in fetched.documents:
+            previous = None if force else _ingested_before(store, user_id, document)
+            if previous:
+                reason = f"unchanged since {previous[:10]}"
+                report.skipped_files.append(SkippedFile(uri=document.uri, reason=reason))
+            else:
+                to_read.append(document)
+        if to_read:
+            folder = sources_dir(data_dir)
+            folder.mkdir(parents=True, exist_ok=True)
+            agent = build_agent(
+                model or get_chat_model("main"), folder, settings.vault, store, github=True
+            )
+            with track_usage("vault") as usage:
+                for batch in batches(to_read):
+                    if _capped(report, max_tokens):
+                        report.skipped_files += [_cap_skip(d.uri) for d in batch]
+                        continue
+                    report.documents.append(
+                        _ingest_batch(batch, login, agent, store, folder, user_id)
+                    )
+            report.tokens = {name: c["total_tokens"] for name, c in usage.usage_metadata.items()}
+        report.finished_at = utc_now()
+        return report
+
+
+def sync(
+    source: str | None = None,
+    *,
+    max_tokens: int | None = None,
+    user_id: str = "default",
+    store: BaseStore | None = None,
+    data_dir: Path | None = None,
+    model: BaseChatModel | None = None,
+    settings: AppSettings | None = None,
+    connector: GitHubConnector | None = None,
+    vision_model: BaseChatModel | None = None,
+) -> IngestReport:
+    """Read new or changed GitHub repos, then changed files read before (V-006, D50).
+
+    `source` is `"github"`, `"files"` or `None` for both. GitHub uses the saved checklist
+    ticks plus public non-forks new since then; with no saved ticks it is skipped with a
+    tip, and a GitHub error is one skipped item while files still run. Files are the paths
+    recorded by earlier ingests: a changed one is ingested again, a missing one is
+    reported and its facts stay. With `max_tokens`, nothing new starts once that many
+    tokens are spent. Only proposals and questions come out: nothing confirmed changes.
+    Raises `VaultBusy` when another vault run holds the lock.
+    """
+    settings = settings or AppSettings.load()
+    data_dir = data_dir or StorageSettings().rizzume_data_dir
+    store = store or open_store(connect(data_dir / "rizzume.db"))
+    with vault_lock(data_dir):
+        report = IngestReport(user_id=user_id, target=f"sync:{source}" if source else "sync")
+        if source != "files":
+            if load_ticks(store, user_id) is None:
+                report.skipped_files.append(SkippedFile(uri="github", reason=GITHUB_TIP))
+            else:
+                try:
+                    part = ingest_github(
+                        user_id=user_id,
+                        store=store,
+                        data_dir=data_dir,
+                        model=model,
+                        settings=settings,
+                        connector=connector,
+                        max_tokens=max_tokens,
+                    )
+                except ConnectorError as error:
+                    report.skipped_files.append(
+                        SkippedFile(uri="github", reason=_error_line(error))
+                    )
+                else:
+                    _merge(report, part)
+        if source != "github":
+            _sync_files(report, max_tokens, store, data_dir, settings, model, vision_model, user_id)
+        report.finished_at = utc_now()
+        return report
+
+
+def _sync_files(
+    report: IngestReport,
+    max_tokens: int | None,
+    store: BaseStore,
+    data_dir: Path,
+    settings: AppSettings,
+    model: BaseChatModel | None,
+    vision_model: BaseChatModel | None,
+    user_id: str,
+) -> None:
+    """Ingest again every recorded file whose bytes changed; report gone ones."""
+    folder = sources_dir(data_dir)
+    # Built only when a file has changed, so an all-unchanged sync builds no model.
+    agent = cache(
+        lambda: build_agent(model or get_chat_model("main"), folder, settings.vault, store)
+    )
+    vision = cache(lambda: vision_model or get_chat_model("vision"))
+    files = get_connector("files", settings)
+    with track_usage("vault") as usage:
+        for uri in _recorded_paths(store, user_id):
+            if not Path(uri).exists():
+                report.skipped_files.append(SkippedFile(uri=uri, reason=GONE_REASON))
+                continue
+            if _capped(report, max_tokens):
+                report.skipped_files.append(_cap_skip(uri))
+                continue
+            try:
+                fetched = files.fetch(uri)
+            except ConnectorError as error:
+                report.skipped_files.append(SkippedFile(uri=uri, reason=_error_line(error)))
+                continue
+            report.skipped_files += [
+                SkippedFile(uri=s.uri, reason=s.reason) for s in fetched.skipped
+            ]
+            for document in fetched.documents:
+                if previous := _ingested_before(store, user_id, document):
+                    reason = f"unchanged since {previous[:10]}"
+                    report.skipped_files.append(SkippedFile(uri=uri, reason=reason))
+                    continue
+                folder.mkdir(parents=True, exist_ok=True)
+                result = _ingest_one(
+                    document, agent(), store, folder, vision, user_id=user_id, force=False
+                )
+                report.documents.append(result)
+    _add_tokens(report, {name: c["total_tokens"] for name, c in usage.usage_metadata.items()})
+
+
+def _recorded_paths(store: BaseStore, user_id: str) -> list[str]:
+    """Every file path an earlier ingest recorded, once each; GitHub repos left out."""
+    records = store.search((user_id, SOURCES), limit=10_000)
+    return sorted(
+        {r.value["uri"] for r in records if not r.value["uri"].startswith("https://github.com/")}
+    )
+
+
+def _spent(report: IngestReport) -> int:
+    """Tokens the report's runs spent so far (the repo-reader's included)."""
+    return sum(d.input_tokens + d.output_tokens for d in report.documents)
+
+
+def _capped(report: IngestReport, max_tokens: int | None) -> bool:
+    return max_tokens is not None and _spent(report) >= max_tokens
+
+
+def _cap_skip(uri: str) -> SkippedFile:
+    return SkippedFile(uri=uri, reason=CAP_REASON)
+
+
+def _add_tokens(report: IngestReport, tokens: dict[str, int]) -> None:
+    for name, count in tokens.items():
+        report.tokens[name] = report.tokens.get(name, 0) + count
+
+
+def _merge(report: IngestReport, part: IngestReport) -> None:
+    """Add one source's report to the sync report."""
+    report.documents += part.documents
+    report.skipped_files += part.skipped_files
+    _add_tokens(report, part.tokens)
+
+
+def daily(
+    *,
+    user_id: str = "default",
+    store: BaseStore | None = None,
+    data_dir: Path | None = None,
+    settings: AppSettings | None = None,
+    model: BaseChatModel | None = None,
+    connector: GitHubConnector | None = None,
+    vision_model: BaseChatModel | None = None,
+) -> IngestReport | None:
+    """The daily check: `sync` under the `[vault.daily]` cap, its report saved (V-006, D50).
+
+    Returns `None`, touching nothing, when the check is off. Never interactive: memory
+    suggestions wait for `vault review` and questions for `vault questions`.
+    """
+    settings = settings or AppSettings.load()
+    if not settings.vault.daily.enabled:
+        return None
+    data_dir = data_dir or StorageSettings().rizzume_data_dir
+    store = store or open_store(connect(data_dir / "rizzume.db"))
+    report = sync(
+        max_tokens=settings.vault.daily.max_tokens,
+        user_id=user_id,
+        store=store,
+        data_dir=data_dir,
+        model=model,
+        settings=settings,
+        connector=connector,
+        vision_model=vision_model,
+    )
+    store.put((user_id, DAILY), "last", report.model_dump(mode="json"))
     return report
+
+
+def last_daily(store: BaseStore, user_id: str = "default") -> IngestReport | None:
+    """The report of the last daily check, or `None` if none has run."""
+    item = store.get((user_id, DAILY), "last")
+    return IngestReport.model_validate(item.value) if item else None
+
+
+def _github_error(report: IngestReport) -> str | None:
+    """Why the GitHub part failed, or `None` (the no-ticks tip is not a failure)."""
+    return next(
+        (s.reason for s in report.skipped_files if s.uri == "github" and s.reason != GITHUB_TIP),
+        None,
+    )
+
+
+def daily_failed(report: IngestReport) -> bool:
+    """True when a run is incomplete or the GitHub part failed: the scheduler should see it."""
+    return _github_error(report) is not None or any(
+        d.status == "incomplete" for d in report.documents
+    )
+
+
+def _plural(count: int, word: str) -> str:
+    return f"{count} {word}{'' if count == 1 else 's'}"
+
+
+def daily_line(report: IngestReport) -> str:
+    """One line on a daily check, for `vault review` and `vault show`."""
+    documents = report.documents
+    proposed = sum(len(d.facts_proposed) for d in documents)
+    asked = sum(len(d.questions) for d in documents)
+    incomplete = sum(d.status == "incomplete" for d in documents)
+    line = (
+        f"Daily check {(report.finished_at or report.started_at).date()}: "
+        f"{_plural(len(documents), 'document')} read, {_plural(proposed, 'fact')} proposed, "
+        f"{_plural(asked, 'question')}, {len(report.skipped_files)} skipped, "
+        f"{incomplete} incomplete ({sum(report.tokens.values()):,} tokens)"
+    )
+    error = _github_error(report)
+    return f"{line}; GitHub: {error}" if error else line
 
 
 def _ingest_batch(
@@ -352,12 +584,17 @@ def _skipped(document: SourceDocument, reason: str) -> DocumentResult:
 
 
 def _ingested_before(store: BaseStore, user_id: str, document: SourceDocument) -> str | None:
-    """When a document with the same bytes was ingested, or `None`."""
-    sha256 = document.metadata.get("sha256")
-    if not sha256:
-        return None
-    items = store.search((user_id, SOURCES), filter={"sha256": sha256}, limit=1)
-    return items[0].value["ingested_at"] if items else None
+    """When a document with the same content was ingested, or `None`.
+
+    A repo is matched on `content_sha256` (its text without the commits line, D50), then on
+    `sha256`, which also covers V-005 records that have no `content_sha256`.
+    """
+    for key in ("content_sha256", "sha256"):
+        if value := document.metadata.get(key):
+            items = store.search((user_id, SOURCES), filter={key: value}, limit=1)
+            if items:
+                return items[0].value["ingested_at"]
+    return None
 
 
 def _record_source(store: BaseStore, user_id: str, document: SourceDocument) -> None:
@@ -370,6 +607,7 @@ def _record_source(store: BaseStore, user_id: str, document: SourceDocument) -> 
             "uri": document.uri,
             "media_type": document.media_type,
             "sha256": document.metadata.get("sha256", ""),
+            **({"content_sha256": c} if (c := document.metadata.get("content_sha256")) else {}),
             "ingested_at": utc_now().isoformat(),
             # A repo's last push, so the checklist can tell "probably unchanged" (V-005).
             **({"pushed_at": pushed} if (pushed := document.metadata.get("pushed_at")) else {}),

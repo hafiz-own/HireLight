@@ -259,8 +259,47 @@ def test_dots_and_boxes_text_equals_the_saved_text(github_replay: Replay) -> Non
     assert document.connector == "github"
     assert document.uri == f"https://github.com/{OWNER}/Dots_and_Boxes"
     assert document.media_type == "text/markdown"
-    assert set(document.metadata) == {"sha256", "repo", "default_branch", "pushed_at", "private"}
+    assert set(document.metadata) == {
+        "sha256",
+        "content_sha256",
+        "repo",
+        "default_branch",
+        "pushed_at",
+        "private",
+    }
     assert document.metadata["private"] == "false"
+
+
+ONE_NEW_COMMIT = {
+    f"/repos/{OWNER}/Coding-Agent/commits?per_page=1": {
+        "status": 200,
+        "body": [{"commit": {"committer": {"date": "2026-12-06T09:00:00Z"}}}],
+    }
+}
+NEW_README = {
+    f"/repos/{OWNER}/Coding-Agent/readme": {
+        "status": 200,
+        "body": {"path": "README.md", "content": base64.b64encode(b"# Coding Agent v2").decode()},
+    }
+}
+
+
+def _coding_agent(github_replay: Replay, overrides: dict | None = None) -> dict[str, str]:
+    connector, _ = github_replay(overrides)
+    return connector.fetch(f"{OWNER}/Coding-Agent").documents[0].metadata
+
+
+def test_commit_only_change_keeps_the_content_hash(github_replay: Replay) -> None:
+    before, after = _coding_agent(github_replay), _coding_agent(github_replay, ONE_NEW_COMMIT)
+
+    assert after["sha256"] != before["sha256"]
+    assert after["content_sha256"] == before["content_sha256"]
+
+
+def test_readme_change_changes_the_content_hash(github_replay: Replay) -> None:
+    before, after = _coding_agent(github_replay), _coding_agent(github_replay, NEW_README)
+
+    assert after["content_sha256"] != before["content_sha256"]
 
 
 def test_every_code_line_of_every_repo_starts_with_its_name(github_replay: Replay) -> None:

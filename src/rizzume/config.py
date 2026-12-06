@@ -143,11 +143,19 @@ class TexSettings(BaseModel):
     engine: Literal["tectonic", "texlive"] = "tectonic"
 
 
+class DailySettings(BaseModel):
+    """The optional daily check, from `[vault.daily]` (V-006, D50)."""
+
+    enabled: bool = False
+    max_tokens: int = Field(default=100_000, ge=1)
+
+
 class VaultSettings(BaseModel):
     """Per-run call limits for the Profile vault agent, from `[vault]`."""
 
     max_model_calls: int = Field(default=40, ge=1)
     max_tool_calls: int = Field(default=150, ge=1)
+    daily: DailySettings = DailySettings()
 
 
 class AppSettings(BaseSettings):

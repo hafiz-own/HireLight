@@ -19,8 +19,10 @@ from rizzume.contracts import (
     Contact,
     Evidence,
     Fact,
+    IngestReport,
     MemorySuggestion,
     QuestionOption,
+    SkippedFile,
     VaultQuestion,
     utc_now,
 )
@@ -799,3 +801,75 @@ def test_yes_with_a_file_path_is_an_error(isolated: Path) -> None:
 
     assert result.exit_code == 1
     assert "--yes and --repos are for github only" in result.output
+
+
+# --- sync and the daily check (V-006, D50) ---
+
+TIP_REPORT = IngestReport(
+    target="sync", skipped_files=[SkippedFile(uri="github", reason=api.GITHUB_TIP)]
+)
+
+
+@pytest.mark.parametrize(
+    ("args", "source"),
+    [([], None), (["--source", "github"], "github"), (["--source", "files"], "files")],
+)
+def test_sync_passes_the_source_and_prints_the_github_tip(
+    vault: SqliteStore, monkeypatch: pytest.MonkeyPatch, args: list[str], source: str | None
+) -> None:
+    seen = []
+    monkeypatch.setattr(cli, "sync", lambda s: seen.append(s) or TIP_REPORT)
+
+    result = _vault("sync", *args)
+
+    assert result.exit_code == 0, result.output
+    assert seen == [source]
+    assert "Nothing new." in result.output
+    assert 'skipped: github: not used: run "vault ingest github" once' in result.output
+
+
+def test_sync_refuses_an_unknown_source(vault: SqliteStore) -> None:
+    result = _vault("sync", "--source", "drive")
+
+    assert result.exit_code == 1
+    assert "--source must be github or files." in result.output
+
+
+def test_a_busy_vault_exits_1_with_one_line(
+    vault: SqliteStore, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def busy(source: str | None) -> IngestReport:
+        raise api.VaultBusy("another vault run is in progress")
+
+    monkeypatch.setattr(cli, "sync", busy)
+
+    result = _vault("sync")
+
+    assert result.exit_code == 1
+    assert "another vault run is in progress" in result.output
+
+
+def test_daily_is_off_by_default(vault: SqliteStore) -> None:
+    result = _vault("daily")
+
+    assert result.exit_code == 0
+    assert "Daily check is off: set [vault.daily] enabled = true" in result.output
+
+
+def test_daily_last_prints_the_saved_report(vault: SqliteStore) -> None:
+    assert "No daily check has run yet" in _vault("daily", "--last").output
+    vault.put(("default", "daily"), "last", TIP_REPORT.model_dump(mode="json"))
+
+    output = _vault("daily", "--last").output
+
+    assert output.startswith("Daily check ")
+    assert "skipped: github: not used" in output
+
+
+@pytest.mark.parametrize("command", ["show", "review"])
+def test_show_and_review_print_the_daily_line_first(vault: SqliteStore, command: str) -> None:
+    vault.put(("default", "daily"), "last", TIP_REPORT.model_dump(mode="json"))
+
+    result = _vault(command)
+
+    assert result.output.startswith("Daily check ")

@@ -85,6 +85,29 @@ def test_vault_limit_below_one_raises_config_error(tmp_path: Path) -> None:
         AppSettings.load(path)
 
 
+def test_daily_check_is_off_with_a_100k_cap_by_default(tmp_path: Path) -> None:
+    daily = AppSettings.load(tmp_path / "missing.toml").vault.daily
+
+    assert (daily.enabled, daily.max_tokens) == (False, 100_000)
+
+
+def test_daily_check_read_from_toml(tmp_path: Path) -> None:
+    path = tmp_path / "rizzume.toml"
+    path.write_text("[vault.daily]\nenabled = true\nmax_tokens = 50000\n")
+
+    daily = AppSettings.load(path).vault.daily
+
+    assert (daily.enabled, daily.max_tokens) == (True, 50_000)
+
+
+def test_daily_cap_below_one_raises_config_error(tmp_path: Path) -> None:
+    path = tmp_path / "rizzume.toml"
+    path.write_text("[vault.daily]\nmax_tokens = 0\n")
+
+    with pytest.raises(ConfigError, match=r"vault\.daily\.max_tokens"):
+        AppSettings.load(path)
+
+
 def test_bad_engine_raises_config_error(tmp_path: Path) -> None:
     path = tmp_path / "rizzume.toml"
     path.write_text('[tex]\nengine = "miktex"\n')
