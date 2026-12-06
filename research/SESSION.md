@@ -2,55 +2,20 @@
 
 Overwritten at every session break. It holds the state and the prompt for the next session.
 
-## Status (6 Dec 2026)
+## Status (7 Dec 2026)
 
-- Foundation, V-001, V-001b and V-002 are on `main`. The following are done but not merged; bitbyte decides. Each branch is built on the one before it:
-  - V-003 (`feat/vault-v003-questions`)
-  - V-004 (`feat/vault-v004-any-file`)
-  - V-005 (`feat/vault-v005-github`)
-  - V-006 (`feat/vault-v006-sync-and-daily`)
-  - V-007 (`feat/vault-v007-reader-and-search`)
-  - V-008 (`feat/vault-v008-eval`)
-  - V-009 (`feat/vault-v009-gaps`)
-  - the rename to HireLight (`chore/rename-hirelight`, D54)
-- **V-009-vault-gaps: done and committed** (D53; `research/notes/2026-12-06_v009_live.md`). It closed the gaps the guide found:
-  - `vault export FILE [--confirmed-only]` and `vault import FILE` (PV-11): an import proposes every non-rejected fact through the duplicate and conflict rules and never overwrites the contact;
-  - `vault connect github [--yes]` chooses and saves the repos;
-  - `propose_entry` needs org and role (degree); a reworded entry at the one stored entry of an organisation gets a pointer;
-  - `HIRELIGHT_CONFIG` from `.env`; a missing key is one line;
-  - `eval --case NAME`;
-  - the planted-conflict scorer matches in two passes: the old greedy match caused every "missed" conflict in V-008 and V-009. Re-scored, the planted case is 24/24 over 6 V-009 runs and 3/3 runs in V-008.
-- **V-008-eval: done and committed.** The **Profile vault component is done**: every PRD section 7 row passes on `cx/gpt-5.6-luna` (D52; `research/notes/2026-12-06_v008_live_eval.md`).
-
-  | row | result |
-  |---|---|
-  | No unconfirmed fact leaks | PASS (3 unit tests + gates) |
-  | CV extraction, bitbyte | recall 1.00, precision 1.00, 9 runs |
-  | CV extraction, second CV (Abdullah, PDF) | recall 1.00, precision 1.00, 3 runs |
-  | Conflict detection | 1.00 (re-scored after the V-009 scorer fix; 0.92 as first scored), no overwrite |
-  | GitHub summaries | judge 4.51 (final code, every gate) |
-  | Question quality | PASS |
-  | Tokens | vault 1,098,158 / 1,140,000; files 196,229 / 235,000; github 284,718 / 350,000 |
-
-- **What V-008 built:**
-  - **Harness, for every component:** `EvalSpec.repetitions` (through `evaluate(num_repetitions=)`), a worst-run column, `preflight`, per-case outputs in `data/evals/<component>/<ts>/<example>-<run>.json`, `Threshold.cases`, and `eval --all` with a `summary=` hook.
-  - **Vault eval:**
-    - per-case gold lists (`cv_gold.json`, `abdullah_gold.json`) and Abdullah's CV fixture (committed with his consent);
-    - a bullet-only nomic matching pass (cosine >= 0.82);
-    - the section 7 table (`evals/summary.py`);
-    - an Ollama preflight.
-  - **Fixes the live runs found** (D52 parts B to E):
-    - read-cv skips sub-headings, link labels and bare handles;
-    - `propose_contact` refuses non-URL links;
-    - `propose_skills` refuses interests lines;
-    - a question withdraws the same value its run just proposed (`storage.delete_fact`);
-    - `case_passes` covers the CV-only cases;
-    - conflicts are judged over all runs;
-    - budgets: `.pdf` 78K, CV dataset 380K per run;
-    - evals use a locked in-memory `SqliteStore` (`eval_store()`), after a parallel tool-call race crashed a GitHub run (part F);
-    - a variant repo's entry is pointed at the stored project it copies (part G).
-  - **Offline (after V-009):** `uv run pytest` 913 passed (12 deselected, live). `ruff check`, `ruff format --check` and `pre-commit` pass.
-- **Guide:** `docs/vault-guide.md` explains how the vault works, every phase of an ingest and every command. Build the PDF with `pandoc docs/vault-guide.md -o docs/vault-guide.pdf --pdf-engine=xelatex --syntax-highlighting=tango` (46 pages).
+- **All work so far is on `main`:** Foundation, V-001 to V-009 and the rename to HireLight (D54), merged through PR #1 (`chore/rename-hirelight`). The repo is `hafiz-own/HireLight` (private). The working copy is now `~/HireLight`; the old folder `LABS/Lab10/rizzume` is retired.
+- **The Profile vault component is done** (V-008, D52): every PRD section 7 row passes on `cx/gpt-5.6-luna`. V-009 closed the gaps the guide found (D53).
+- **New request (bitbyte, 7 Dec), not yet a spec: V-010, skip unchanged GitHub repos from the listing.**
+  - **Today:** a repeat `vault ingest github` downloads every ticked repo (about 6 GETs each: metadata, languages, README, commits x2, releases) and only then skips the unchanged ones by content hash (`_ingested_before`, `content_sha256`). It costs no model tokens, but it is slow. `checklist.probably_unchanged` already guesses from `pushed_at`, but nothing acts on it.
+  - **Proposal:** skip the download when the listing's `pushed_at` **and** `updated_at` both equal the values recorded when the repo was last read. `pushed_at` covers README, commits and languages. `updated_at` covers description, topics, homepage and archived, which change without a push. A false "changed" only costs the GETs, because the hash check still decides. `--force` reads everything.
+  - **To verify live before relying on it (GET only, a public repo):** does publishing a release on an existing tag change `updated_at` or `pushed_at`? If neither, the spec must cover releases another way, for example one cheap releases GET per skipped repo.
+  - **Code touched:**
+    - `RepoListing` gains `updated_at`;
+    - `_repo_document` puts `updated_at` in the metadata, and `_record_source` saves it;
+    - the GitHub ingest (`api.py` around line 304) drops the matching repos before `github.fetch`, reported as skipped "unchanged since <date> (listing)";
+    - `probably_unchanged` uses the same rule, so the checklist's cost line matches.
+  - **Migration:** repos read before V-010 have no recorded `updated_at`, so the first run reads them once more.
 - **Carried over:**
   - From the guide, still open: the fixture profile's skills use `details.group`, while the agent writes `category`; `propose_fact` can still store a bare top-level entry (a `shortcut:` comment).
   - The embedding pass made 0 pairs in 45 case-runs, so the 0.82 cut-off rests on two real paraphrases.
@@ -66,21 +31,23 @@ Overwritten at every session break. It holds the state and the prompt for the ne
 
 ## Next step
 
-1. bitbyte decides on merging V-003 to V-009.
-2. Next component (PRD section 9, step 3): **Resume tailor** (`prd/02-resume-tailor.md`). Start only when bitbyte names it, with step 0, the agent shape (CLAUDE.md section 2).
+1. **V-010** (above): the interview, then the spec, plan, tasks, implement and verify, as CLAUDE.md section 2 says.
+2. Then the next component (PRD section 9, step 3): **Resume tailor** (`prd/02-resume-tailor.md`). Start only when bitbyte names it, with step 0.
 
 ## Prompt for the next session
 
 ```
-We are building HireLight (PUCIT Agentic AI Lab). The Profile vault component is done:
-V-009-vault-gaps is committed on branch feat/vault-v009-gaps and every PRD section 7 row passes
-(V-003 to V-009 are unmerged, each branched from the one before). Read, in order: CLAUDE.md,
-research/SESSION.md, PRD.md, prd/02-resume-tailor.md, and the vault contracts it touches
-(prd/01-profile-vault.md sections 3 and 4: reader(), file_proposal). Run `git status` and
-`uv run pytest` first.
+We are building HireLight (PUCIT Agentic AI Lab). The Profile vault component is done and
+everything is merged on main (repo ~/HireLight). Read, in order: CLAUDE.md,
+research/SESSION.md, PRD.md, prd/01-profile-vault.md, then
+src/hirelight/connectors/github.py, src/hirelight/components/vault/checklist.py and the GitHub
+ingest in src/hirelight/components/vault/api.py. Run `git status` and `uv run pytest` first.
+Work on branch feat/vault-v010-listing-skip.
 
-Task: start the Resume tailor with step 0, the agent shape (CLAUDE.md section 2), unless I say
-otherwise. Branch from chore/rename-hirelight unless I say the earlier branches are merged.
+Task: spec V-010, skip unchanged GitHub repos from the listing (SESSION.md "New request").
+Start with the interview. Settle first, with one GET-only live check on a public repo of
+mine, whether a release published on an existing tag changes the repo's updated_at or
+pushed_at, so the skip can never miss a change.
 
 Rules not in CLAUDE.md: ask interview questions and decisions with the AskUserQuestion
 tool (a few per round, recommended option first); I approve a spec by asking for the plan,
