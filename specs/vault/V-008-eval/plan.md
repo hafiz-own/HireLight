@@ -186,3 +186,16 @@ Built from hand-made `EvalReport`s.
 
 - **Abdullah's CV:** this live case may fail precision if the agent splits the ZAP & Haiku project or makes facts from link labels. That would be a finding to report, not a reason to loosen the gold list without bitbyte.
 - **Run cost:** the full live run is about 1.6M tokens on the free tier, so it runs once and is rerun only after a fix.
+
+## Changes during implementation
+
+- **The missing-gold check** is in the vault preflight (`spec._preflight`), not in the shared `load_dataset`. The `gold` key is a vault concern, so the harness stays generic. A missing or unknown gold list still stops the run before any model call.
+- **`--all` CLI tests** live in `tests/evals/test_eval_cli.py`, on the dummy component, and in `tests/components/vault/test_summary.py`. `vault eval --help` lists `--all`. No vault-specific CLI test was added: the wiring is one line in `vault/cli.py`.
+- **Evaluators default to `cv_gold.json`** when `reference_outputs` has no `gold`. Existing hand-made tests keep working; the preflight still requires every dataset line to name its gold list.
+- **The gold list has 41 quoted texts, not 40.** The 40 in the spec draft was a miscount.
+- **Live smoke check of the second CV** (about 41K tokens; bitbyte chose "smoke first"). The first run scored recall 0.77, precision 0.71, and `contact_ok` failed. bitbyte decided the fixes (D52, part B):
+  - **Gold list:** project entries are written as bare names, because the agent writes `<name> project built with <tech>` and puts the dates in details. Arch Linux Dotfiles is kind `other`.
+  - **read-cv skill:** a sub-heading inside an entry is not a bullet. A link label with no URL is not a fact. A bare handle is not a contact link.
+  - **`propose_contact`** refuses a link whose host has no dot (`links.<key> (not a URL)`), with a test.
+
+  After the fixes: recall 1.00, precision 1.00, all gates pass, 41,846 tokens.

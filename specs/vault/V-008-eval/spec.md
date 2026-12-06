@@ -144,7 +144,7 @@ Offline (fake models; the autouse fake-embeddings fixture from V-007; `no_ollama
   - per-case outputs are saved as `<example>-<run>.json` and the report names the folder;
   - `preflight` runs before the first target call, and its `EvalError` stops the run;
   - a crashing target saves no outputs file and still fails.
-- [ ] `uv run pytest tests/components/vault/test_vault_cli.py`:
+- [ ] `uv run pytest tests/evals/test_eval_cli.py tests/components/vault/test_summary.py` (moved from `test_vault_cli.py`, see `plan.md`):
   - `vault eval --all` runs the three specs (fake targets) and prints the section 7 table;
   - it exits 1 when any dataset fails;
   - `--all` with `--dataset` is refused.
