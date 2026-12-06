@@ -206,3 +206,4 @@ Built from hand-made `EvalReport`s.
   - The summary's conflicts row shows the share and the worst run.
 - **After the rerun** (D52 part D): `VaultRun._withdraw_repeats` runs when `ask_question` files a new question. It removes this run's own proposed facts that repeat an option's text, using the new `storage.delete_fact`. Two tests: it withdraws within the run, and never touches an earlier document's fact.
 - **Budgets** (D52 part E): `.pdf` 78K and CV dataset 380K per run, set from 18 PDF runs and 3 dataset runs.
+- **Eval store** (D52 part F): `spec.eval_store()`, an in-memory `SqliteStore` (locked), replaces `InMemoryStore` in the CV, files and GitHub targets, after a parallel tool-call race crashed a live GitHub batch.

@@ -273,3 +273,25 @@ def test_conflicts_are_judged_over_the_planted_case_runs() -> None:
     gate = next(t for t in spec.SPEC.thresholds if t.metric == "conflicts_found")
     assert (gate.op, gate.value, gate.hard, gate.cases) == (">=", 0.9, False, (spec.PLANTED_CASE,))
     assert spec.PLANTED_CASE in (spec.HERE / "dataset.jsonl").read_text()
+
+
+def test_eval_store_survives_parallel_writes_and_reads() -> None:
+    """The live GitHub crash (D52 part F): tool calls write while others read the store."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    from rizzume.storage import load_facts, put_fact
+
+    store = spec.eval_store()
+
+    def write(n: int) -> None:
+        put_fact(store, Fact(id=f"fact_{n}", kind="skill", text=f"Skill {n}", evidence=[CV]))
+
+    def read(_: int) -> int:
+        return len(load_facts(store))
+
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        jobs = [pool.submit(write, n) for n in range(200)]
+        jobs += [pool.submit(read, n) for n in range(200)]
+        for job in jobs:
+            job.result()
+    assert len(load_facts(store)) == 200

@@ -14,11 +14,15 @@ from statistics import mean
 from typing import Any
 
 from langchain_core.language_models import BaseChatModel
-from langgraph.store.memory import InMemoryStore
 
 from rizzume.components.vault.api import ingest_github, sources_dir
 from rizzume.components.vault.evals.files_spec import CV_FILE, CV_REF, REPO, seed
-from rizzume.components.vault.evals.spec import no_confirmed_facts, no_overwrite, quotes_ok
+from rizzume.components.vault.evals.spec import (
+    eval_store,
+    no_confirmed_facts,
+    no_overwrite,
+    quotes_ok,
+)
 from rizzume.components.vault.github import SEPARATOR
 from rizzume.config import AppSettings
 from rizzume.connectors.github import GitHubConnector
@@ -48,7 +52,7 @@ JUDGE_CRITERIA = (
 
 def target(inputs: dict[str, Any]) -> dict[str, Any]:
     """Seed a fresh store with the CV facts, ingest the replayed repos, return the outcome."""
-    store = InMemoryStore()
+    store = eval_store()
     seed(store)
     snapshot = [fact.model_dump(mode="json") for fact in load_facts(store)]
     replay = github_replay(REPO / inputs["fixtures"])

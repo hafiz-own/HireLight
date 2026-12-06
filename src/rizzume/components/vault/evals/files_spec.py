@@ -13,10 +13,14 @@ from pathlib import Path
 from typing import Any
 
 from langgraph.store.base import BaseStore
-from langgraph.store.memory import InMemoryStore
 
 from rizzume.components.vault.api import ingest, sources_dir
-from rizzume.components.vault.evals.spec import no_confirmed_facts, no_overwrite, quotes_ok
+from rizzume.components.vault.evals.spec import (
+    eval_store,
+    no_confirmed_facts,
+    no_overwrite,
+    quotes_ok,
+)
 from rizzume.components.vault.text import SIMILAR, normalise, similarity
 from rizzume.config import AppSettings
 from rizzume.contracts import Fact, Profile
@@ -57,7 +61,7 @@ def seed(store: BaseStore) -> None:
 
 def target(inputs: dict[str, Any]) -> dict[str, Any]:
     """Seed a fresh store, ingest the case's one file, return what changed."""
-    store = InMemoryStore()
+    store = eval_store()
     seed(store)
     snapshot = [fact.model_dump(mode="json") for fact in load_facts(store)]
     with tempfile.TemporaryDirectory() as data_dir:

@@ -14,7 +14,7 @@ import tempfile
 from pathlib import Path
 from typing import Any
 
-from langgraph.store.memory import InMemoryStore
+from langgraph.store.base import BaseStore
 
 from rizzume.components.vault import store as vault_store
 from rizzume.components.vault.api import ingest
@@ -25,7 +25,7 @@ from rizzume.connectors.files import FilesConnector
 from rizzume.contracts import Contact, Fact, VaultQuestion
 from rizzume.evals import EvalError, EvalSpec, Threshold
 from rizzume.llm import get_chat_model
-from rizzume.storage import get_contact, load_facts, load_questions
+from rizzume.storage import connect, get_contact, load_facts, load_questions, open_store
 
 HERE = Path(__file__).parent
 MIN_RECALL = 0.90
@@ -76,9 +76,18 @@ def _preflight() -> None:
         raise EvalError(OLLAMA_DOWN) from error
 
 
+def eval_store() -> BaseStore:
+    """A fresh in-memory SQLite store: the store class the product uses, with its lock.
+
+    `InMemoryStore` has no lock, and the agent runs tool calls in parallel, so a write during
+    a read crashed a live GitHub run ("dictionary changed size during iteration", D52 part F).
+    """
+    return open_store(connect(":memory:"))
+
+
 def target(inputs: dict[str, Any]) -> dict[str, Any]:
     """Ingest the case's files in order into a fresh store; return what the vault holds."""
-    store = InMemoryStore()
+    store = eval_store()
     model = get_chat_model("main")
     settings = AppSettings.load()
     reports, snapshot = [], None
