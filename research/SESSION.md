@@ -12,6 +12,7 @@ Overwritten at every session break. It holds the state and the prompt for the ne
   - V-007 (`feat/vault-v007-reader-and-search`)
   - V-008 (`feat/vault-v008-eval`)
   - V-009 (`feat/vault-v009-gaps`)
+  - the rename to HireLight (`chore/rename-hirelight`, D54)
 - **V-009-vault-gaps: done and committed** (D53; `research/notes/2026-12-06_v009_live.md`). It closed the gaps the guide found:
   - `vault export FILE [--confirmed-only]` and `vault import FILE` (PV-11): an import proposes every non-rejected fact through the duplicate and conflict rules and never overwrites the contact;
   - `vault connect github [--yes]` chooses and saves the repos;
@@ -79,7 +80,7 @@ research/SESSION.md, PRD.md, prd/02-resume-tailor.md, and the vault contracts it
 `uv run pytest` first.
 
 Task: start the Resume tailor with step 0, the agent shape (CLAUDE.md section 2), unless I say
-otherwise. Branch from feat/vault-v009-gaps unless I say the earlier branches are merged.
+otherwise. Branch from chore/rename-hirelight unless I say the earlier branches are merged.
 
 Rules not in CLAUDE.md: ask interview questions and decisions with the AskUserQuestion
 tool (a few per round, recommended option first); I approve a spec by asking for the plan,
