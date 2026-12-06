@@ -33,10 +33,11 @@ MIN_PRECISION = 0.95
 MAX_QUESTIONS = 1
 MIN_CONFLICTS_FOUND = 0.9  # vault PRD section 7
 MAX_UNNEEDED = 1  # questions per later document not tied to a planted conflict
-# Tokens (in + out) one document may cost, by file type (V-001b, D45).
-TOKEN_BUDGETS = {".tex": 80_000, ".pdf": 60_000, ".md": 70_000}
-# All cases of one run (4 of bitbyte's: 281,680 measured; the second CV's PDF <= 60K), D52.
-TOKEN_BUDGET_PER_RUN = 360_000
+# Tokens (in + out) one document may cost, by file type (V-001b, D45). The `.pdf` budget
+# is the largest of 18 V-008 runs (73,719) plus about 5% (D52 part E).
+TOKEN_BUDGETS = {".tex": 80_000, ".pdf": 78_000, ".md": 70_000}
+# All 5 cases of one run: the largest of three V-008 runs (1,098,158 / 3) plus about 4%.
+TOKEN_BUDGET_PER_RUN = 380_000
 REPETITIONS = 3
 DEFAULT_GOLD = "cv_gold.json"
 PLANTED_CASE = "tex then conflicts"

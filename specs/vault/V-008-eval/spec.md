@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | Approved by bitbyte (6 Dec 2026, with the gold list); plan in `plan.md` |
+| Status | Done (6 Dec 2026). Every PRD section 7 row passes on `cx/gpt-5.6-luna` (`research/notes/2026-12-06_v008_live_eval.md`). Fixes found by the live runs are D52 parts B to E, listed in `plan.md`. Approved by bitbyte 6 Dec 2026 |
 | Component | vault (`prd/01-profile-vault.md`) |
 | Spec ID | V-008 |
 | PRD refs | Vault PRD sections 6 (`V-008-eval`) and 7 (all rows); main PRD section 11 (evals pin one model) |
