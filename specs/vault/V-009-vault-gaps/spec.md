@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | Draft (6 Dec 2026), for bitbyte's approval |
+| Status | Approved (6 Dec 2026) |
 | Component | vault (`prd/01-profile-vault.md`) |
 | Spec ID | V-009 |
 | PRD refs | Vault PRD section 3 (`vault export`, `vault connect github`), PV-11 (export and import), section 4 (conflict handling) |
@@ -78,6 +78,7 @@ Importing the same file twice adds nothing the second time (every fact has the s
   - then code refuses the entry once with:
     `Error: this looks like <id> ("<text 60>"), a stored <kind> at the same organisation. If it is the same <role|degree> worded differently, pass existing_fact_id=<id> to add evidence, or call ask_question if a detail differs. If it is a different <role|degree>, call propose_entry again unchanged.`
 - The same call again goes through: the run remembers the pointer, as D52 part G does. So your two PUCIT TA roles can both be stored.
+- An entry this run stored is never pointed at: one document listing two roles at one organisation (the PUCIT TA roles in the CV) is not a repeat, and pointing would only cost a tool call (found in implementation).
 - Code never merges.
 
 ### 5. `RIZZUME_CONFIG` from `.env` (`config.py`)
@@ -96,7 +97,7 @@ Importing the same file twice adds nothing the second time (every fact has the s
 - `rizzume <component> eval --case NAME` runs only the dataset lines whose `metadata.case` is `NAME`. It may be given more than once.
 - An unknown name lists the known ones and exits 1.
 - `run_eval(spec, cases=...)` filters the examples after `load_dataset`.
-- With `--all`, the filter applies to each dataset that has the case.
+- `--case` together with `--all` is refused ("--case runs one dataset; leave out --all"): the live check needs only the default dataset (plan, section 6).
 
 ## Edge cases and errors
 

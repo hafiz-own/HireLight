@@ -49,7 +49,7 @@ def model_name_for(role: Role, settings: LLMSettings) -> str:
 
 def get_chat_model(role: Role = "main", settings: LLMSettings | None = None) -> BaseChatModel:
     """Build the chat model for a role. No request is sent until the model is called."""
-    settings = settings or LLMSettings()
+    settings = settings or LLMSettings.load()
     options: dict[str, Any] = {
         "model": model_name_for(role, settings),
         "model_provider": "openai",
@@ -108,7 +108,7 @@ def get_embeddings(settings: EmbeddingSettings | None = None) -> Embeddings:
 
 def pinned_model(settings: LLMSettings | None = None) -> str:
     """Return the model every role must use during evals, or fail if none is pinned."""
-    settings = settings or LLMSettings()
+    settings = settings or LLMSettings.load()
     if not settings.llm_eval_model:
         raise ModelNotPinnedError(
             "Evals need one pinned model. Set LLM_EVAL_MODEL in .env to an OmniRoute model name."

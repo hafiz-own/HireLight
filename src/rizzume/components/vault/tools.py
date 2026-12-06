@@ -121,8 +121,8 @@ class VaultRun:
     # New values offered in this run's open questions, text -> question id (V-003): the
     # agent may not also propose them, so review never shows two versions.
     option_texts: dict[str, str] = field(default_factory=dict)
-    # Variant-project pointers already given (D52 part G): a repeat call goes through.
-    variant_pointers: set[tuple[str, frozenset[str]]] = field(default_factory=set)
+    # Pointers already given (D52 part G, D53): the same call again goes through.
+    pointers: set[tuple[str, frozenset[str]]] = field(default_factory=set)
     # Set when the holder's name shares no word with the user's (V-004): nothing is recorded.
     not_users: bool = False
 
@@ -307,6 +307,17 @@ class VaultRun:
                     f"existing_fact_id={variant.id} to add evidence, or call ignore_item. If it "
                     "is a different project, call propose_entry again unchanged."
                 )
+        if kind in ("experience", "education") and part_of is None and existing_fact_id is None:
+            like = self._same_org_entry(kind, text, details or {}, facts)
+            if like is not None:
+                what = "role" if kind == "experience" else "degree"
+                return (
+                    f'Error: this looks like {like.id} ("{like.text[:60]}"), a stored {kind} at '
+                    f"the same organisation. If it is the same {what} worded differently, pass "
+                    f"existing_fact_id={like.id} to add evidence, or call ask_question if a "
+                    f"detail differs. If it is a different {what}, call propose_entry again "
+                    "unchanged."
+                )
         asked = next((q for t, q in self.option_texts.items() if same_text(t, text)), None)
         if asked is not None:
             return f"Error: already in question {asked}; the user will choose."
@@ -354,10 +365,43 @@ class VaultRun:
                 continue
             name = _words(str(fact.details.get("name") or fact.text.split(" project")[0]))
             key = (fact.id, frozenset(words))
-            if len(name) >= 2 and name < words and key not in self.variant_pointers:
-                self.variant_pointers.add(key)
+            if len(name) >= 2 and name < words and key not in self.pointers:
+                self.pointers.add(key)
                 return fact
         return None
+
+    def _same_org_entry(
+        self, kind: str, text: str, details: dict[str, Any], facts: dict[str, Fact]
+    ) -> Fact | None:
+        """The one stored entry of `kind` at this organisation, once per run (D53).
+
+        A live V-008 note stored "Programming Fundamentals Teacher at Al-Hadi" next to the
+        CV's "Computer Science Instructor at Al-Hadi": `same_entry` matches org and role, so a
+        reworded role got through. Two entries at the org give no pointer (never guess), nor
+        does an entry this run stored.
+        """
+        org = str(details.get("org") or "")
+        if not org:
+            return None
+        matches = [
+            fact
+            for fact in facts.values()
+            if fact.kind == kind
+            and fact.part_of is None
+            and fact.status != "rejected"
+            and fact.details.get("org")
+            and conflicts.same_org(org, fact.details["org"])
+        ]
+        # One document listing two roles at one org (the PUCIT TA roles) is not a repeat.
+        if any(fact.id in self.result.facts_proposed for fact in matches):
+            return None
+        if len(matches) != 1:
+            return None
+        key = (matches[0].id, _words(text))
+        if key in self.pointers:
+            return None
+        self.pointers.add(key)
+        return matches[0]
 
     def _add_evidence(
         self,

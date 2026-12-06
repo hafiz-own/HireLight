@@ -591,3 +591,83 @@ def test_transcript_cgpa_adds_evidence_and_asks_nothing(
     assert load_questions(store) == []
     assert run.result.facts_unchanged == ["fact_edu01"], reply
     assert len(_facts(store)["fact_edu01"].evidence) == len(stored["fact_edu01"].evidence) + 1
+
+
+AL_HADI = "Programming Fundamentals Teacher at Al-Hadi Group of Schools and Academies"
+AL_HADI_DETAILS = {"role": "Programming Fundamentals Teacher", "org": "Al-Hadi Group of Schools"}
+
+
+@pytest.fixture
+def note_doc() -> SourceDocument:
+    """A note that rewords the stored Al-Hadi job (the duplicate a V-008 run stored)."""
+    return SourceDocument(
+        connector="files", name="note.md", uri="note.md", media_type="text/markdown", text=AL_HADI
+    )
+
+
+def test_a_reworded_role_at_a_stored_org_gets_a_pointer_once(
+    run_for: RunFor, note_doc: SourceDocument, store: InMemoryStore, stored: dict[str, Fact]
+) -> None:
+    run = run_for(note_doc, "other")
+
+    reply = run.propose_entry("experience", AL_HADI, quote=AL_HADI, details=AL_HADI_DETAILS)
+
+    assert reply.startswith("Error: this looks like fact_exp03")
+    assert "a stored experience at the same organisation" in reply
+    assert "existing_fact_id=fact_exp03" in reply and "ask_question" in reply
+    assert _facts(store).keys() == stored.keys()
+    again = run.propose_entry("experience", AL_HADI, quote=AL_HADI, details=AL_HADI_DETAILS)
+    assert not again.startswith("Error")
+    assert len(_facts(store)) == len(stored) + 1
+
+
+def test_existing_fact_id_after_the_org_pointer_adds_evidence(
+    run_for: RunFor, note_doc: SourceDocument, store: InMemoryStore, stored: dict[str, Fact]
+) -> None:
+    run = run_for(note_doc, "other")
+    run.propose_entry("experience", AL_HADI, quote=AL_HADI, details=AL_HADI_DETAILS)
+
+    reply = run.propose_entry(
+        "experience", AL_HADI, quote=AL_HADI, details=AL_HADI_DETAILS, existing_fact_id="fact_exp03"
+    )
+
+    assert reply.startswith("fact_exp03")
+    assert len(_facts(store)["fact_exp03"].evidence) == len(stored["fact_exp03"].evidence) + 1
+
+
+def test_a_different_org_gets_no_pointer(
+    run_for: RunFor, store: InMemoryStore, stored: dict[str, Fact]
+) -> None:
+    text = "Programming Teacher at Beaconhouse School System"
+    doc = SourceDocument(
+        connector="files", name="n.md", uri="n.md", media_type="text/markdown", text=text
+    )
+    details = {"role": "Programming Teacher", "org": "Beaconhouse School System"}
+    reply = run_for(doc, "other").propose_entry("experience", text, quote=text, details=details)
+    assert not reply.startswith("Error")
+
+
+def test_two_stored_entries_at_the_org_give_no_pointer(
+    run_for: RunFor, store: InMemoryStore, stored: dict[str, Fact]
+) -> None:
+    """PUCIT holds two TA roles: code never guesses which one a third role repeats."""
+    text = "Teaching Assistant, Programming Fundamentals at PUCIT"
+    doc = SourceDocument(
+        connector="files", name="n.md", uri="n.md", media_type="text/markdown", text=text
+    )
+    details = {"role": "Teaching Assistant, Programming Fundamentals", "org": "PUCIT"}
+    reply = run_for(doc, "other").propose_entry("experience", text, quote=text, details=details)
+    assert not reply.startswith("Error")
+
+
+def test_a_reworded_degree_at_a_stored_university_gets_a_pointer(
+    run_for: RunFor, store: InMemoryStore, stored: dict[str, Fact]
+) -> None:
+    text = "BS Computer Science at University of the Punjab - PUCIT"
+    doc = SourceDocument(
+        connector="files", name="n.md", uri="n.md", media_type="text/markdown", text=text
+    )
+    details = {"degree": "BS Computer Science", "org": "University of the Punjab - PUCIT"}
+    reply = run_for(doc, "other").propose_entry("education", text, quote=text, details=details)
+    assert reply.startswith("Error: this looks like fact_edu01")
+    assert "a stored education at the same organisation" in reply and "degree" in reply

@@ -369,3 +369,26 @@ def test_threshold_can_judge_only_named_cases(
     report = run_eval(toy_spec(answers=("4", "6", "7"), dataset=dataset, thresholds=[only_a]))
     assert _metric(report, "exact_match").score == 1.0
     assert report.passed
+
+
+def test_cases_filter_runs_only_the_named_lines(
+    toy_spec: Callable[..., EvalSpec], pinned: Path, tmp_path: Path
+) -> None:
+    dataset = tmp_path / "cases.jsonl"
+    dataset.write_text(
+        '{"inputs": {"question": "2+2"}, "outputs": {"answer": "4"}, "metadata": {"case": "a"}}\n'
+        '{"inputs": {"question": "3+3"}, "outputs": {"answer": "6"}, "metadata": {"case": "b"}}\n'
+    )
+    report = run_eval(toy_spec(answers=("4", "6", "7"), dataset=dataset), cases=["b"])
+    assert [c.case for c in report.cases] == ["b"]
+
+
+def test_unknown_case_lists_the_cases(
+    toy_spec: Callable[..., EvalSpec], pinned: Path, tmp_path: Path
+) -> None:
+    dataset = tmp_path / "cases.jsonl"
+    dataset.write_text(
+        '{"inputs": {"question": "2+2"}, "outputs": {"answer": "4"}, "metadata": {"case": "a"}}\n'
+    )
+    with pytest.raises(EvalError, match=r"unknown case 'z'\. Cases: a"):
+        run_eval(toy_spec(dataset=dataset), cases=["z"])

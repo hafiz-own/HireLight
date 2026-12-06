@@ -192,7 +192,7 @@ def test_dataset_github_runs_the_github_spec(
 ) -> None:
     chosen = []
 
-    def stop(spec: object, upload: bool) -> None:
+    def stop(spec: object, upload: bool, cases: list[str] | None = None) -> None:
         chosen.append(spec)
         raise EvalError("stopped before any model call")
 

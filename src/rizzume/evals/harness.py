@@ -11,7 +11,7 @@ import operator
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 from uuid import NAMESPACE_URL, uuid5
 
 import typer
@@ -317,9 +317,15 @@ def _save(report: EvalReport) -> EvalReport:
 
 
 def run_eval(
-    spec: EvalSpec, *, upload: bool = False, settings: LLMSettings | None = None
+    spec: EvalSpec,
+    *,
+    upload: bool = False,
+    settings: LLMSettings | None = None,
+    cases: list[str] | None = None,
 ) -> EvalReport:
     """Run the eval, compare every metric to its threshold, save and return the report.
+
+    `cases` keeps only the dataset lines whose `metadata.case` is one of them.
 
     Raises `ModelNotPinnedError` before anything runs if the eval calls a model and no model
     is pinned, `EvalError` for a bad dataset or `upload` without `LANGSMITH_API_KEY` in
@@ -333,7 +339,9 @@ def run_eval(
     if upload and langsmith.api_key is None:
         raise EvalError("--upload needs LANGSMITH_API_KEY in .env")
     started_at = utc_now()
-    examples = load_dataset(spec.dataset)
+    examples = (
+        _only_cases(load_dataset(spec.dataset), cases) if cases else load_dataset(spec.dataset)
+    )
     # Uploads always go through the masking client, whether or not tracing is on.
     client = masking_client() if upload else None
     data = _sync_dataset(client, spec.component, examples) if client else examples
@@ -421,10 +429,21 @@ def format_report(report: EvalReport) -> str:
 Summary = Callable[[dict[str, EvalReport | None]], tuple[str, bool]]
 
 
-def _run_and_print(spec: EvalSpec, upload: bool) -> EvalReport | None:
+def _only_cases(examples: list[Example], cases: list[str]) -> list[Example]:
+    """The examples whose `metadata.case` is in `cases`; `EvalError` for an unknown name."""
+    known = sorted({(e.metadata or {}).get("case", "") for e in examples} - {""})
+    unknown = [case for case in cases if case not in known]
+    if unknown:
+        raise EvalError(f"unknown case '{unknown[0]}'. Cases: {', '.join(known) or 'none'}")
+    return [e for e in examples if (e.metadata or {}).get("case") in cases]
+
+
+def _run_and_print(
+    spec: EvalSpec, upload: bool, cases: list[str] | None = None
+) -> EvalReport | None:
     """Run one eval and print its table; print the error and return None if it cannot run."""
     try:
-        report = run_eval(spec, upload=upload)
+        report = run_eval(spec, upload=upload, cases=cases)
     except (EvalError, ModelNotPinnedError, ConfigError) as error:
         typer.echo(f"{spec.component}: {error}", err=True)
         return None
@@ -438,7 +457,7 @@ def add_eval_command(
     extra: dict[str, EvalSpec] | None = None,
     summary: Summary | None = None,
 ) -> None:
-    """Give a component `rizzume <component> eval [--dataset NAME | --all] [--upload]`.
+    """Give a component `rizzume <component> eval [--dataset NAME | --all] [--case C] [--upload]`.
 
     `spec` runs by default; `extra` names further datasets. `--all` runs `spec` (as
     "default") and every extra one, even after one fails, then prints `summary(reports)`
@@ -455,17 +474,25 @@ def add_eval_command(
         all_datasets: bool = typer.Option(
             False, "--all", help="Run every dataset, then the summary."
         ),
+        case: Annotated[
+            list[str] | None,
+            typer.Option(help="Run only the dataset lines of this case (repeatable)."),
+        ] = None,
     ) -> None:
         """Run this component's eval and print the pass/fail table."""
         if all_datasets and dataset is not None:
             typer.echo("--all runs every dataset; leave out --dataset.", err=True)
+            raise typer.Exit(1)
+        if all_datasets and case:
+            typer.echo("--case runs one dataset; leave out --all.", err=True)
             raise typer.Exit(1)
         if dataset is not None and dataset not in extra:
             choices = ", ".join(extra) or "none"
             typer.echo(f"Unknown dataset '{dataset}'. Choose from: {choices}", err=True)
             raise typer.Exit(1)
         if not all_datasets:
-            report = _run_and_print(extra[dataset] if dataset is not None else spec, upload)
+            chosen = extra[dataset] if dataset is not None else spec
+            report = _run_and_print(chosen, upload, case)
             raise typer.Exit(0 if report is not None and report.passed else 1)
         reports: dict[str, EvalReport | None] = {}
         for name, chosen in {"default": spec, **extra}.items():

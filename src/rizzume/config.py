@@ -5,7 +5,6 @@ variables and `.env`. LangSmith settings and the GitHub token come from `.env` o
 D49). Product settings (`AppSettings`) come from `rizzume.toml` only.
 """
 
-import os
 import tomllib
 from pathlib import Path
 from typing import Literal, Self
@@ -43,6 +42,22 @@ class LLMSettings(EmbeddingSettings):
     llm_model_vision: str | None = None
     # When set, every role uses this one model so eval scores stay comparable.
     llm_eval_model: str | None = None
+
+    @classmethod
+    def load(cls) -> Self:
+        """Read the shell and `.env`; a missing or invalid value raises a one-line `ConfigError`."""
+        try:
+            return cls()
+        except ValidationError as error:
+            missing = sorted(
+                str(e["loc"][0]).upper() for e in error.errors() if e["type"] == "missing"
+            )
+            if missing:
+                raise ConfigError(
+                    f"missing in .env: {', '.join(missing)} (copy .env.example to .env)"
+                ) from error
+            raise ConfigError(f".env: {_validation_reason(error)}") from error
+
     llm_timeout: float = 60.0
     llm_max_retries: int = 2
 
@@ -163,6 +178,14 @@ class VaultSettings(BaseModel):
     daily: DailySettings = DailySettings()
 
 
+class _ConfigPath(BaseSettings):
+    """Where `rizzume.toml` is: `RIZZUME_CONFIG` from the shell, else `.env` (D53)."""
+
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+
+    rizzume_config: Path = Path("rizzume.toml")
+
+
 class AppSettings(BaseSettings):
     """Product settings from `rizzume.toml` (committed, no secrets)."""
 
@@ -188,11 +211,13 @@ class AppSettings(BaseSettings):
 
     @classmethod
     def load(cls, path: Path | None = None) -> AppSettings:
-        """Read `path`, else `$RIZZUME_CONFIG`, else `./rizzume.toml`; missing file: defaults.
+        """Read `path`, else `RIZZUME_CONFIG` (shell, then `.env`), else `./rizzume.toml`.
+
+        A missing file gives the defaults.
 
         Raises `ConfigError` with a one-line reason for bad TOML or an invalid value.
         """
-        path = path or Path(os.environ.get("RIZZUME_CONFIG", "rizzume.toml"))
+        path = path or _ConfigPath().rizzume_config
         try:
             return cls(**TomlConfigSettingsSource(cls, toml_file=path)())
         except tomllib.TOMLDecodeError as error:

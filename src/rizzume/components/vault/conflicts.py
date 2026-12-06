@@ -65,7 +65,8 @@ _EQUAL: dict[str, Callable[[str, str], bool]] = {
 _PUNCTUATION = re.compile(r"[^\w+#/]+")
 
 
-def _same_org(a: str, b: str) -> bool:
+def same_org(a: str, b: str) -> bool:
+    """Whether two organisation names name the same place (fuzzy on bare words, >= 85)."""
     # Fuzzy on bare words, because documents shorten organisations: "PUCIT" for
     # "... Technology (PUCIT)", where the brackets would otherwise make another word.
     words_a, words_b = _PUNCTUATION.sub(" ", a), _PUNCTUATION.sub(" ", b)
@@ -89,7 +90,7 @@ def _is_same(kind: str, text: str, details: dict[str, str], entry: Fact) -> bool
     # Role and degree are loose-exact, not fuzzy: two TA roles at one org score 92 (D47).
     key = "role" if kind == "experience" else "degree"
     return all(details.get(k) and stored.get(k) for k in ("org", key)) and (
-        _same_org(details["org"], stored["org"]) and same_text(details[key], stored[key])
+        same_org(details["org"], stored["org"]) and same_text(details[key], stored[key])
     )
 
 

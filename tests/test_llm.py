@@ -11,7 +11,7 @@ from langchain_core.messages import AIMessage
 from langchain_ollama import OllamaEmbeddings
 
 from rizzume import llm
-from rizzume.config import LLMSettings
+from rizzume.config import ConfigError, LLMSettings
 
 SRC_DIR = Path(llm.__file__).parent
 
@@ -171,3 +171,13 @@ def test_main_never_falls_back_to_vision(llm_settings: Callable[..., LLMSettings
 
     assert llm.model_name_for("main", settings) == "base-model"
     assert llm.get_chat_model("vision", settings).model_name == "vision-model"
+
+
+def test_chat_model_without_keys_raises_config_error(isolated: Path) -> None:
+    with pytest.raises(ConfigError, match="LLM_MODEL"):
+        llm.get_chat_model()
+
+
+def test_pinned_model_without_keys_raises_config_error(isolated: Path) -> None:
+    with pytest.raises(ConfigError, match="LLM_MODEL"):
+        llm.pinned_model()

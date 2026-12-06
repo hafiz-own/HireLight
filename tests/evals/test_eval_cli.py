@@ -150,3 +150,17 @@ def test_all_with_dataset_is_refused(dummy_eval: Callable[..., object]) -> None:
 
     assert result.exit_code == 1
     assert "--all runs every dataset" in result.stderr
+
+
+def test_unknown_case_exits_1(dummy_eval: Callable[..., object]) -> None:
+    result = dummy_eval(args=("--case", "nope"))
+
+    assert result.exit_code == 1
+    assert "unknown case 'nope'" in result.stderr
+
+
+def test_case_with_all_is_refused(dummy_eval: Callable[..., object]) -> None:
+    result = dummy_eval(args=("--all", "--case", "a"))
+
+    assert result.exit_code == 1
+    assert "--case runs one dataset" in result.stderr

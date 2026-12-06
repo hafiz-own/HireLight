@@ -219,3 +219,34 @@ def test_embedding_settings_need_no_chat_key(isolated: Path) -> None:
     assert settings.embeddings_model == "ollama:nomic-embed-text"
     assert settings.embeddings_dims == 768
     assert issubclass(LLMSettings, EmbeddingSettings)
+
+
+def test_rizzume_config_read_from_dotenv(isolated: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("RIZZUME_CONFIG")
+    (isolated / "other.toml").write_text('[tex]\nengine = "texlive"\n')
+    (isolated / ".env").write_text("RIZZUME_CONFIG=other.toml\n")
+
+    assert AppSettings.load().tex.engine == "texlive"
+
+
+def test_shell_rizzume_config_wins_over_dotenv(isolated: Path) -> None:
+    (isolated / "other.toml").write_text('[tex]\nengine = "texlive"\n')
+    (isolated / ".env").write_text("RIZZUME_CONFIG=other.toml\n")
+
+    assert AppSettings.load().tex.engine == "tectonic"
+
+
+def test_llm_settings_load_names_missing_keys(isolated: Path) -> None:
+    with pytest.raises(ConfigError) as error:
+        LLMSettings.load()
+
+    assert str(error.value) == (
+        "missing in .env: LLM_API_KEY, LLM_MODEL (copy .env.example to .env)"
+    )
+
+
+def test_llm_settings_load_reports_invalid_value(isolated: Path) -> None:
+    (isolated / ".env").write_text("LLM_MODEL=m\nLLM_API_KEY=k\nLLM_TIMEOUT=soon\n")
+
+    with pytest.raises(ConfigError, match=r"^\.env: llm_timeout"):
+        LLMSettings.load()
