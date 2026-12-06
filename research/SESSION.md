@@ -4,11 +4,9 @@ Overwritten at every session break. It holds the state and the prompt for the ne
 
 ## Status (7 Dec 2026)
 
-- **Working folder:** `/data/Study/Current/AI_TAship/LABS/Lab10/rizzume` is the main working repo
-  (bitbyte, 7 Dec). The previous handoff called it retired and named `~/HireLight` instead; that is
-  superseded. `~/HireLight` is a second clone of the same GitHub repo (`hafiz-own/HireLight`, private).
-  Its `feat/vault-v010-listing-skip` is stale at `c1b0c69`, and its `research/SESSION.md` holds the
-  old prompt.
+- **Working folder:** `/data/Study/Current/AI_TAship/LABS/Lab10/hirelight` (renamed from
+  `LABS/Lab10/rizzume` on 7 Dec, D56). All work happens here. `~/HireLight` is only bitbyte's testing
+  copy of the same GitHub repo (`hafiz-own/HireLight`, private); nothing is built there.
 - **On `main` (GitHub):** Foundation, V-001 to V-009 and the rename to HireLight (D54), merged through
   PR #1. The Profile vault component is done (V-008, D52; V-009, D53).
 - **V-010-listing-skip: done and committed** on `feat/vault-v010-listing-skip`, in this folder only and
@@ -68,7 +66,7 @@ Overwritten at every session break. It holds the state and the prompt for the ne
 
 ```
 We are building HireLight (PUCIT Agentic AI Lab). The working repo is
-/data/Study/Current/AI_TAship/LABS/Lab10/rizzume (not the ~/HireLight clone). The Profile vault
+/data/Study/Current/AI_TAship/LABS/Lab10/hirelight (~/HireLight is only my testing copy). The Profile vault
 component is done; V-010 (skip unchanged GitHub repos from the listing) is committed on
 feat/vault-v010-listing-skip, not yet pushed or merged. Read, in order: CLAUDE.md,
 research/SESSION.md, PRD.md, prd/02-resume-tailor.md, and the vault contracts it touches
