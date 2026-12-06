@@ -21,7 +21,7 @@ from typing import Any
 from langchain_core.callbacks import UsageMetadataCallbackHandler
 from langchain_core.language_models import BaseChatModel
 from langgraph.graph.state import CompiledStateGraph
-from langgraph.store.base import BaseStore
+from langgraph.store.base import BaseStore, Item
 
 from hirelight.components.vault.agent import build_agent, github_task_message, task_message
 from hirelight.components.vault.backup import (
@@ -67,7 +67,7 @@ from hirelight.components.vault.tools import VaultRun
 from hirelight.components.vault.vision import transcribe
 from hirelight.config import AppSettings, StorageSettings
 from hirelight.connectors import ConnectorError, get_connector
-from hirelight.connectors.github import GitHubConnector
+from hirelight.connectors.github import GitHubConnector, RepoListing
 from hirelight.contracts import (
     DocumentResult,
     IgnoredItem,
@@ -135,6 +135,10 @@ __all__ = [
 ]
 
 SOURCES = "sources"
+# What a repo's listing says about its state; the listing skip matches records on them (V-010).
+LISTING_KEYS = ("pushed_at", "updated_at", "default_branch")
+# Saved on a repo's source record: the listing values and the releases line.
+RECORDED_KEYS = (*LISTING_KEYS, "releases")
 DAILY = "daily"
 CAP_REASON = "daily token cap reached; next check"
 GITHUB_TIP = 'not used: run "vault connect github" once to choose repos'
@@ -222,7 +226,7 @@ def _ingest_one(
     """Run the agent over one document, unless it is empty or already ingested."""
     previous = None if force else _ingested_before(store, user_id, document)
     if previous:
-        return _skipped(document, f"already ingested on {previous[:10]}")
+        return _skipped(document, f"already ingested on {previous.value['ingested_at'][:10]}")
     counter = RunCounter()
     if document.metadata.get("needs_vision") == "true":
         transcribed = _transcribed(document, folder, vision(), counter)
@@ -277,38 +281,50 @@ def ingest_github(
     settings: AppSettings | None = None,
     connector: GitHubConnector | None = None,
     max_tokens: int | None = None,
+    login: str | None = None,
+    listings: list[RepoListing] | None = None,
 ) -> IngestReport:
     """Read the user's GitHub repos into proposed projects, skills and evidence (V-005, D49).
 
     `repos` names `owner/repo` (a bare name is the user's own); `None` uses the saved
-    checklist ticks, or public non-forks the first time. Forks are never read. A repo whose
-    text is unchanged since a complete run is skipped unless `force`. Nothing reaches a
-    model when nothing is left to read. With `max_tokens`, no batch starts once the run has
-    spent that many; its repos are skipped and not recorded (the daily cap, V-006). Raises
-    `ConnectorError` without a token, for a refused token or a spent rate limit, before any
-    model call, and `VaultBusy` when another vault run holds the lock.
+    checklist ticks, or public non-forks the first time. Forks are never read. Unless
+    `force`, a repo whose listing values and releases line match its last read is not
+    downloaded (V-010), and a downloaded repo whose text is unchanged since a complete run
+    is skipped. `login` and `listings` are the ones a caller already fetched, so the listing
+    is sent once per command. Nothing reaches a model when nothing is left to read. With
+    `max_tokens`, no batch starts once the run has spent that many; its repos are skipped
+    and not recorded (the daily cap, V-006). Raises `ConnectorError` without a token, for a
+    refused token or a spent rate limit, before any model call, and `VaultBusy` when another
+    vault run holds the lock.
     """
     settings = settings or AppSettings.load()
     data_dir = data_dir or StorageSettings().hirelight_data_dir
     store = store or open_vault_store(data_dir / "hirelight.db")
     with vault_lock(data_dir):
         github = connector or get_connector("github", settings)
-        login = github.login()
-        listings = github.list_repos()
+        login = login or github.login()
+        listings = github.list_repos() if listings is None else listings
         report = IngestReport(user_id=user_id, target="github", skipped_files=forks(listings))
         if repos is None:
             names = starting_ticks(listings, load_ticks(store, user_id))
         else:
             names = {name if "/" in name else f"{login}/{name}" for name in repos}
             names -= {r.full_name for r in listings if r.fork}
+        if not force:
+            names, unchanged = _skip_from_listing(github, store, user_id, names, listings)
+            report.skipped_files += unchanged
         fetched = github.fetch(",".join(sorted(names)))
         report.skipped_files += [SkippedFile(uri=s.uri, reason=s.reason) for s in fetched.skipped]
         to_read = []
         for document in fetched.documents:
             previous = None if force else _ingested_before(store, user_id, document)
             if previous:
-                reason = f"unchanged since {previous[:10]}"
+                ingested_at = previous.value["ingested_at"]
+                reason = f"unchanged since {ingested_at[:10]}"
                 report.skipped_files.append(SkippedFile(uri=document.uri, reason=reason))
+                # The same text at newer listing values: save them, so the next run skips
+                # this repo from the listing.
+                _record_source(store, user_id, document, key=previous.key, ingested_at=ingested_at)
             else:
                 to_read.append(document)
         if to_read:
@@ -419,7 +435,7 @@ def _sync_files(
             ]
             for document in fetched.documents:
                 if previous := _ingested_before(store, user_id, document):
-                    reason = f"unchanged since {previous[:10]}"
+                    reason = f"unchanged since {previous.value['ingested_at'][:10]}"
                     report.skipped_files.append(SkippedFile(uri=uri, reason=reason))
                     continue
                 folder.mkdir(parents=True, exist_ok=True)
@@ -650,8 +666,8 @@ def _skipped(document: SourceDocument, reason: str) -> DocumentResult:
     )
 
 
-def _ingested_before(store: BaseStore, user_id: str, document: SourceDocument) -> str | None:
-    """When a document with the same content was ingested, or `None`.
+def _ingested_before(store: BaseStore, user_id: str, document: SourceDocument) -> Item | None:
+    """The source record of a document with the same content, or `None`.
 
     A repo is matched on `content_sha256` (its text without the commits line, D50), then on
     `sha256`, which also covers V-005 records that have no `content_sha256`.
@@ -660,23 +676,74 @@ def _ingested_before(store: BaseStore, user_id: str, document: SourceDocument) -
         if value := document.metadata.get(key):
             items = store.search((user_id, SOURCES), filter={key: value}, limit=1)
             if items:
-                return items[0].value["ingested_at"]
+                return items[0]
     return None
 
 
-def _record_source(store: BaseStore, user_id: str, document: SourceDocument) -> None:
-    """Remember a fully ingested document, so the same bytes are not read twice."""
+def _record_source(
+    store: BaseStore,
+    user_id: str,
+    document: SourceDocument,
+    *,
+    key: str | None = None,
+    ingested_at: str | None = None,
+) -> None:
+    """Remember a fully ingested document, so the same bytes are not read twice.
+
+    With `key` and `ingested_at`, the record of an earlier read of the same text is updated
+    instead: its date stays, its listing values become the document's (V-010).
+    """
     store.put(
         (user_id, SOURCES),
-        document.id,
+        key or document.id,
         {
             "name": document.name,
             "uri": document.uri,
             "media_type": document.media_type,
             "sha256": document.metadata.get("sha256", ""),
             **({"content_sha256": c} if (c := document.metadata.get("content_sha256")) else {}),
-            "ingested_at": utc_now().isoformat(),
-            # A repo's last push, so the checklist can tell "probably unchanged" (V-005).
-            **({"pushed_at": pushed} if (pushed := document.metadata.get("pushed_at")) else {}),
+            "ingested_at": ingested_at or utc_now().isoformat(),
+            # A repo's listing values and releases line, for the listing skip (V-010).
+            **{k: v for k in RECORDED_KEYS if (v := document.metadata.get(k))},
         },
     )
+
+
+def listing_records(store: BaseStore, user_id: str, repo: RepoListing) -> list[Item]:
+    """Source records of `repo` read at the listing's pushed_at, updated_at and default_branch.
+
+    Empty when any of the three is missing from the listing. The listing's timestamps only
+    move forward, so a match with any record means this state was read.
+    """
+    values = {k: getattr(repo, k) for k in LISTING_KEYS}
+    if not all(values.values()):
+        return []
+    uri = f"https://github.com/{repo.full_name}"
+    return store.search((user_id, SOURCES), filter={"uri": uri, **values}, limit=20)
+
+
+def _skip_from_listing(
+    github: GitHubConnector,
+    store: BaseStore,
+    user_id: str,
+    names: set[str],
+    listings: list[RepoListing],
+) -> tuple[set[str], list[SkippedFile]]:
+    """Leave out the repos whose listing values and releases line match a past read (V-010).
+
+    A matching repo costs one releases GET instead of a download; when that GET fails it is
+    downloaded as before. Returns the names still to download and the skipped repos.
+    """
+    by_name = {repo.full_name: repo for repo in listings}
+    left, skipped = set(names), []
+    for name in sorted(names):
+        records = listing_records(store, user_id, by_name[name]) if name in by_name else []
+        if not records:
+            continue
+        line = github.releases_of(name)
+        matching = [r.value["ingested_at"] for r in records if r.value.get("releases") == line]
+        if line is not None and matching:
+            left.discard(name)
+            reason = f"unchanged since {max(matching)[:10]} (listing)"
+            skipped.append(SkippedFile(uri=f"https://github.com/{name}", reason=reason))
+    return left, skipped

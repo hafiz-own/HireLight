@@ -51,7 +51,7 @@ from hirelight.components.vault.store import resolve_store
 from hirelight.components.vault.walk import Walk, decide_suggestions, edit_form
 from hirelight.config import ConfigError
 from hirelight.connectors import ConnectorError, get_connector
-from hirelight.connectors.github import TOKEN_SOURCE_LINES, GitHubConnector
+from hirelight.connectors.github import TOKEN_SOURCE_LINES, GitHubConnector, RepoListing
 from hirelight.contracts import Fact, IngestReport
 from hirelight.evals import add_eval_command
 from hirelight.storage import SearchUnavailableError, get_contact, load_facts
@@ -200,32 +200,38 @@ def _finish(report: IngestReport) -> None:
 
 
 def _ingest_github(yes: bool, repos: str | None, force: bool) -> None:
-    """The checklist (unless --yes or --repos), then the ingest of the repos to read."""
+    """The checklist (unless --yes or --repos), then the ingest of the repos to read.
+
+    The login and listing are fetched once here and passed on, so neither is sent twice.
+    """
     store = resolve_store(None)
     connector = get_connector("github")
+    login, listings = connector.login(), _listings(connector)
     names: list[str] | None = None
     if repos is not None:
         names = [name.strip() for name in repos.split(",") if name.strip()]
     elif not yes:
-        names = _checklist(connector, store, force)
+        names = _checklist(login, listings, store, force)
         if names is None:
             typer.echo("Cancelled: no repo was read.")
             return
-    report = ingest_github(names, force=force, store=store, connector=connector)
+    report = ingest_github(
+        names, force=force, store=store, connector=connector, login=login, listings=listings
+    )
     if not report.documents:
         typer.echo("No repos to read.")
     _finish(report)
 
 
-def _listings(connector: GitHubConnector) -> list:
+def _listings(connector: GitHubConnector) -> list[RepoListing]:
     """The user's repos by name; names and flags only, no repo content."""
     return sorted(connector.list_repos(), key=lambda repo: repo.name.casefold())
 
 
-def _checklist(connector: GitHubConnector, store: BaseStore, force: bool) -> list[str] | None:
+def _checklist(
+    login: str, listings: list[RepoListing], store: BaseStore, force: bool
+) -> list[str] | None:
     """Show the repos, let the user flip ticks; save and return them, or `None` on `q`."""
-    login = connector.login()
-    listings = _listings(connector)
     ticked = starting_ticks(listings, load_ticks(store, "default"))
     while True:
         typer.echo("\n".join(checklist_lines(listings, ticked)))
@@ -278,7 +284,7 @@ def connect_command(
             ticked = sorted(starting_ticks(listings, load_ticks(store, "default")))
             save_ticks(store, "default", login, ticked, {repo.full_name for repo in listings})
         else:
-            ticked = _checklist(connector, store, force=False)
+            ticked = _checklist(login, listings, store, force=False)
     except (ConnectorError, ConfigError) as error:
         raise _fail(error) from error
     if ticked is None:

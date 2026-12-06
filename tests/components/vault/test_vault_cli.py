@@ -5,6 +5,7 @@ from collections.abc import Callable
 from datetime import timedelta
 from pathlib import Path
 
+import httpx
 import pytest
 from langchain.messages import AIMessage
 from langchain_core.embeddings import Embeddings
@@ -794,6 +795,37 @@ def test_checklist_flips_accepts_saves_and_starts_from_saved(use_github: Callabl
     again = runner.invoke(build_app(), ["vault", "ingest", "github"], input="q\n")
     assert any(line.strip().startswith("3. [ ] carouself") for line in again.output.splitlines())
     assert "11 repos ticked, 11 probably unchanged (skipped), about 0 tokens" in again.output
+
+
+@pytest.mark.parametrize("key", ["pushed_at", "updated_at", "default_branch"])
+def test_checklist_count_uses_listing_values_and_sends_no_releases_get(
+    use_github: Callable, key: str
+) -> None:
+    transport, _ = use_github(DONE, DONE)
+    runner.invoke(build_app(), ["vault", "ingest", "github", "--yes"])
+    store = resolve_store(None)
+    uri = f"https://github.com/{OWNER}/Calculator"
+    [record] = store.search(("default", "sources"), filter={"uri": uri})
+    store.put(record.namespace, record.key, record.value | {key: "older"})
+    sent = len(transport.requests)
+
+    again = runner.invoke(build_app(), ["vault", "ingest", "github"], input="q\n")
+
+    assert "13 repos ticked, 12 probably unchanged (skipped)" in again.output
+    assert not any("/releases" in url for _, url in transport.requests[sent:])
+
+
+@pytest.mark.parametrize(("args", "keys"), [(["--yes"], ""), ([], "\n")])
+def test_ingest_github_sends_the_login_and_listing_once(
+    use_github: Callable, args: list[str], keys: str
+) -> None:
+    transport, _ = use_github(DONE, DONE)
+
+    result = runner.invoke(build_app(), ["vault", "ingest", "github", *args], input=keys)
+
+    assert result.exit_code == 0, result.output
+    paths = [httpx.URL(url).path for _, url in transport.requests]
+    assert (paths.count("/user"), paths.count("/user/repos")) == (1, 1)
 
 
 def test_bad_flip_line_asks_again(use_github: Callable) -> None:

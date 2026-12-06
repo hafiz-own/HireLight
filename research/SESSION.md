@@ -2,56 +2,48 @@
 
 Overwritten at every session break. It holds the state and the prompt for the next session.
 
-## Status (6 Dec 2026)
+## Status (7 Dec 2026)
 
-- Foundation, V-001, V-001b and V-002 are on `main`. The following are done but not merged; bitbyte decides. Each branch is built on the one before it:
-  - V-003 (`feat/vault-v003-questions`)
-  - V-004 (`feat/vault-v004-any-file`)
-  - V-005 (`feat/vault-v005-github`)
-  - V-006 (`feat/vault-v006-sync-and-daily`)
-  - V-007 (`feat/vault-v007-reader-and-search`)
-  - V-008 (`feat/vault-v008-eval`)
-  - V-009 (`feat/vault-v009-gaps`)
-  - the rename to HireLight (`chore/rename-hirelight`, D54)
-- **V-009-vault-gaps: done and committed** (D53; `research/notes/2026-12-06_v009_live.md`). It closed the gaps the guide found:
-  - `vault export FILE [--confirmed-only]` and `vault import FILE` (PV-11): an import proposes every non-rejected fact through the duplicate and conflict rules and never overwrites the contact;
-  - `vault connect github [--yes]` chooses and saves the repos;
-  - `propose_entry` needs org and role (degree); a reworded entry at the one stored entry of an organisation gets a pointer;
-  - `HIRELIGHT_CONFIG` from `.env`; a missing key is one line;
-  - `eval --case NAME`;
-  - the planted-conflict scorer matches in two passes: the old greedy match caused every "missed" conflict in V-008 and V-009. Re-scored, the planted case is 24/24 over 6 V-009 runs and 3/3 runs in V-008.
-- **V-008-eval: done and committed.** The **Profile vault component is done**: every PRD section 7 row passes on `cx/gpt-5.6-luna` (D52; `research/notes/2026-12-06_v008_live_eval.md`).
+- **Working folder:** `/data/Study/Current/AI_TAship/LABS/Lab10/hirelight` (renamed from
+  `LABS/Lab10/rizzume` on 7 Dec, D56). All work happens here. `~/HireLight` is only bitbyte's testing
+  copy of the same GitHub repo (`hafiz-own/HireLight`, private); nothing is built there.
+- **On `main` (GitHub):** Foundation, V-001 to V-009 and the rename to HireLight (D54), merged through
+  PR #1. The Profile vault component is done (V-008, D52; V-009, D53).
+- **V-010-listing-skip: done and committed** on `feat/vault-v010-listing-skip`, in this folder only and
+  not pushed (`3be3837` to the handoff commit). bitbyte decides on pushing and merging. D55; notes
+  `research/notes/2026-12-07_v010_release_timestamps.md` and `research/notes/2026-12-07_v010_live.md`.
+  - **Why:** a repeat `vault ingest github` over 29 unchanged repos sent 178 GitHub requests (bitbyte's log).
+  - **What:**
+    - A ticked repo whose listing `pushed_at`, `updated_at` and `default_branch` equal the values saved
+      at its last read gets one `/releases` GET instead of a six-GET download, and is skipped
+      (`unchanged since <date> (listing)`) when its releases line matches too.
+    - A hash skip saves the new values on the same record and keeps its date.
+    - The CLI passes its login and listing to `ingest_github`, so each is sent once per command.
+    - `--force` reads everything.
+  - **Why the releases GET:** a GET-only check on bitbyte's three public repos with releases could
+    not tell whether a release on an existing tag moves either timestamp.
+  - **Live** (scratch copy of `~/HireLight/data`, GET only, no model call):
 
-  | row | result |
-  |---|---|
-  | No unconfirmed fact leaks | PASS (3 unit tests + gates) |
-  | CV extraction, bitbyte | recall 1.00, precision 1.00, 9 runs |
-  | CV extraction, second CV (Abdullah, PDF) | recall 1.00, precision 1.00, 3 runs |
-  | Conflict detection | 1.00 (re-scored after the V-009 scorer fix; 0.92 as first scored), no overwrite |
-  | GitHub summaries | judge 4.51 (final code, every gate) |
-  | Question quality | PASS |
-  | Tokens | vault 1,098,158 / 1,140,000; files 196,229 / 235,000; github 284,718 / 350,000 |
+    | run | GitHub requests | tokens |
+    |---|---|---|
+    | migration run | 176 | 0 |
+    | then `sync` | **31** | 0 |
+    | then `ingest --yes` | **31** | 0 |
 
-- **What V-008 built:**
-  - **Harness, for every component:** `EvalSpec.repetitions` (through `evaluate(num_repetitions=)`), a worst-run column, `preflight`, per-case outputs in `data/evals/<component>/<ts>/<example>-<run>.json`, `Threshold.cases`, and `eval --all` with a `summary=` hook.
-  - **Vault eval:**
-    - per-case gold lists (`cv_gold.json`, `abdullah_gold.json`) and Abdullah's CV fixture (committed with his consent);
-    - a bullet-only nomic matching pass (cosine >= 0.82);
-    - the section 7 table (`evals/summary.py`);
-    - an Ollama preflight.
-  - **Fixes the live runs found** (D52 parts B to E):
-    - read-cv skips sub-headings, link labels and bare handles;
-    - `propose_contact` refuses non-URL links;
-    - `propose_skills` refuses interests lines;
-    - a question withdraws the same value its run just proposed (`storage.delete_fact`);
-    - `case_passes` covers the CV-only cases;
-    - conflicts are judged over all runs;
-    - budgets: `.pdf` 78K, CV dataset 380K per run;
-    - evals use a locked in-memory `SqliteStore` (`eval_store()`), after a parallel tool-call race crashed a GitHub run (part F);
-    - a variant repo's entry is pointed at the stored project it copies (part G).
-  - **Offline (after V-009):** `uv run pytest` 913 passed (12 deselected, live). `ruff check`, `ruff format --check` and `pre-commit` pass.
-- **Guide:** `docs/vault-guide.md` explains how the vault works, every phase of an ingest and every command. Build the PDF with `pandoc docs/vault-guide.md -o docs/vault-guide.pdf --pdf-engine=xelatex --syntax-highlighting=tango` (46 pages).
+  - **Offline:** `uv run pytest` 939 passed (12 deselected, live). `ruff check`, `ruff format --check`
+    and `pre-commit` pass. The guide PDF builds (46 pages).
+- **Data stores (left as they are, bitbyte's choice, 7 Dec):**
+  - `~/HireLight/data` holds the real GitHub store: 29 source records, the saved ticks, 162 facts.
+  - This folder's `data/` has 57 facts and no GitHub records or ticks, so `vault ingest github` run
+    here would read every repo with the model again (about 508K tokens on 6 Dec). Point
+    `HIRELIGHT_DATA_DIR` at `~/HireLight/data`, or move it, before any GitHub command here.
 - **Carried over:**
+  - **The first V-010 run on a pre-V-010 store migrates once:** about 176 GETs, hash skips, 0 tokens.
+    On that run the checklist still says "0 probably unchanged, about 623,500 tokens", because the old
+    records have no `updated_at`. Accept it; the hash check spends no tokens on unchanged repos.
+  - V-010 was not checked live with a real change (a push or a release); that needs a write. Offline
+    tests cover it. Wall-clock time was not measured.
+  - ETag conditional requests are deferred (D55).
   - From the guide, still open: the fixture profile's skills use `details.group`, while the agent writes `category`; `propose_fact` can still store a bare top-level entry (a `shortcut:` comment).
   - The embedding pass made 0 pairs in 45 case-runs, so the 0.82 cut-off rests on two real paraphrases.
   - Restated note bullets still come in as new bullets.
@@ -66,21 +58,23 @@ Overwritten at every session break. It holds the state and the prompt for the ne
 
 ## Next step
 
-1. bitbyte decides on merging V-003 to V-009.
-2. Next component (PRD section 9, step 3): **Resume tailor** (`prd/02-resume-tailor.md`). Start only when bitbyte names it, with step 0, the agent shape (CLAUDE.md section 2).
+1. bitbyte decides on pushing and merging `feat/vault-v010-listing-skip`, and where the data store lives.
+2. Then the next component (PRD section 9, step 3): **Resume tailor** (`prd/02-resume-tailor.md`).
+   Start only when bitbyte names it, with step 0, the agent shape (CLAUDE.md section 2).
 
 ## Prompt for the next session
 
 ```
-We are building HireLight (PUCIT Agentic AI Lab). The Profile vault component is done:
-V-009-vault-gaps is committed on branch feat/vault-v009-gaps and every PRD section 7 row passes
-(V-003 to V-009 are unmerged, each branched from the one before). Read, in order: CLAUDE.md,
+We are building HireLight (PUCIT Agentic AI Lab). The working repo is
+/data/Study/Current/AI_TAship/LABS/Lab10/hirelight (~/HireLight is only my testing copy). The Profile vault
+component is done; V-010 (skip unchanged GitHub repos from the listing) is committed on
+feat/vault-v010-listing-skip, not yet pushed or merged. Read, in order: CLAUDE.md,
 research/SESSION.md, PRD.md, prd/02-resume-tailor.md, and the vault contracts it touches
 (prd/01-profile-vault.md sections 3 and 4: reader(), file_proposal). Run `git status` and
 `uv run pytest` first.
 
 Task: start the Resume tailor with step 0, the agent shape (CLAUDE.md section 2), unless I say
-otherwise. Branch from chore/rename-hirelight unless I say the earlier branches are merged.
+otherwise. Ask me first which branch to start from (main, or V-010 if I have merged it).
 
 Rules not in CLAUDE.md: ask interview questions and decisions with the AskUserQuestion
 tool (a few per round, recommended option first); I approve a spec by asking for the plan,

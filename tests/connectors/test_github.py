@@ -18,6 +18,7 @@ from hirelight.connectors.github import (
     README_LIMIT,
     Commits,
     GitHubConnector,
+    releases_line,
     repo_text,
     resolve_token,
 )
@@ -265,6 +266,8 @@ def test_dots_and_boxes_text_equals_the_saved_text(github_replay: Replay) -> Non
         "repo",
         "default_branch",
         "pushed_at",
+        "updated_at",
+        "releases",
         "private",
     }
     assert document.metadata["private"] == "false"
@@ -368,3 +371,96 @@ def test_list_repos_follows_the_next_link(github_replay: Replay) -> None:
 
 def test_registry_discovers_github() -> None:
     assert "github" in {c.name for c in discover_connectors()}
+
+
+# --- the listing skip's values (V-010, D55) ---
+
+RELEASE = {"name": "v1", "tag_name": "v1", "draft": False, "published_at": "2026-11-04T14:42:11Z"}
+DRAFT = {"name": "secret plan", "tag_name": "", "draft": True, "published_at": None}
+UNPUBLISHED = {"name": "", "tag_name": "v0", "draft": False, "published_at": None}
+LIMITED = {
+    "status": 403,
+    "headers": {"X-RateLimit-Remaining": "0", "X-RateLimit-Reset": "1767225600"},
+    "body": {"message": "API rate limit exceeded"},
+}
+
+
+def test_listing_carries_updated_at_and_default_branch(github_replay: Replay) -> None:
+    connector, _ = github_replay()
+
+    listing = {r.name: r for r in connector.list_repos()}["Dots_and_Boxes"]
+
+    assert listing.updated_at == "2025-10-14T09:40:52Z"
+    assert listing.default_branch == "master"
+
+
+def test_document_metadata_carries_updated_at_branch_and_releases_line(
+    github_replay: Replay,
+) -> None:
+    connector, _ = github_replay()
+
+    [document] = connector.fetch(f"{OWNER}/Dots_and_Boxes").documents
+
+    assert document.metadata["updated_at"] == "2025-10-14T09:40:52Z"
+    assert document.metadata["default_branch"] == "master"
+    line = f"Dots_and_Boxes releases: {document.metadata['releases']}"
+    assert line in document.text.splitlines()
+
+
+def test_releases_line_drops_drafts_and_unpublished_and_says_none() -> None:
+    unnamed = RELEASE | {"name": None, "tag_name": "v2"}
+
+    assert (
+        releases_line([RELEASE, DRAFT, UNPUBLISHED, unnamed]) == "v1 (2026-11-04), v2 (2026-11-04)"
+    )
+    assert releases_line([DRAFT, UNPUBLISHED]) == "(none)"
+    assert releases_line([]) == "(none)"
+
+
+def test_releases_of_sends_one_get_and_matches_the_document_line(github_replay: Replay) -> None:
+    connector, transport = github_replay()
+
+    line = connector.releases_of(f"{OWNER}/Dots_and_Boxes")
+
+    assert transport.requests == [
+        ("GET", f"https://api.github.com/repos/{OWNER}/Dots_and_Boxes/releases?per_page=5")
+    ]
+    [document] = connector.fetch(f"{OWNER}/Dots_and_Boxes").documents
+    assert line == document.metadata["releases"]
+
+
+@pytest.mark.parametrize("status", [404, 500])
+def test_releases_of_is_none_when_github_answers_an_error(
+    github_replay: Replay, status: int
+) -> None:
+    key = "/repos/me/bare/releases?per_page=5"
+    connector, _ = github_replay({key: {"status": status, "body": {"message": "no"}}})
+
+    assert connector.releases_of("me/bare") is None
+
+
+def test_releases_of_is_none_on_a_network_error(github_replay: Replay) -> None:
+    connector, transport = github_replay()
+
+    def down(request: httpx.Request) -> httpx.Response:
+        raise httpx.ConnectError("down", request=request)
+
+    transport.handler = down
+
+    assert connector.releases_of(f"{OWNER}/Calculator") is None
+
+
+@pytest.mark.parametrize(
+    ("answer", "message"),
+    [
+        ({"status": 401, "body": {"message": "Bad"}}, r"refused the token \(401\)"),
+        (LIMITED, "resets at 00:00 UTC"),
+    ],
+)
+def test_releases_of_raises_on_401_and_spent_rate_limit(
+    github_replay: Replay, answer: dict, message: str
+) -> None:
+    connector, _ = github_replay({f"/repos/{OWNER}/Calculator/releases?per_page=5": answer})
+
+    with pytest.raises(ConnectorError, match=message):
+        connector.releases_of(f"{OWNER}/Calculator")

@@ -66,6 +66,8 @@ class RepoListing:
     archived: bool
     language: str | None
     pushed_at: str | None
+    updated_at: str | None
+    default_branch: str | None
 
     @classmethod
     def from_api(cls, item: dict[str, Any]) -> Self:
@@ -123,6 +125,17 @@ def content_hash(text: str, name: str) -> str:
     return hashlib.sha256(f"{head}\n{rest}".encode()).hexdigest()
 
 
+def releases_line(releases: list[dict[str, Any]]) -> str:
+    """The releases part of a repo text: published releases as `name (date)`, or `(none)`.
+
+    Drafts and releases with no `published_at` are dropped. The full read and the listing skip
+    (V-010) both build the line here, so the two can never disagree.
+    """
+    published = [r for r in releases if not r.get("draft") and r.get("published_at")]
+    named = [f"{r.get('name') or r['tag_name']} ({r['published_at'][:10]})" for r in published]
+    return ", ".join(named) or "(none)"
+
+
 def repo_text(
     meta: dict[str, Any],
     languages: dict[str, int],
@@ -132,12 +145,9 @@ def repo_text(
 ) -> str:
     """The document text of one repo. Every line code writes starts with the repo name.
 
-    `readme` is `(path, decoded text)` or `None`; `releases` holds published ones only.
+    `readme` is `(path, decoded text)` or `None`; `releases` as the API gives them.
     """
     name = meta["name"]
-    released = ", ".join(
-        f"{r.get('name') or r['tag_name']} ({r['published_at'][:10]})" for r in releases
-    )
     lines = [
         f"Repository: {meta['full_name']}",
         f"{name} URL: {meta['html_url']}",
@@ -148,7 +158,7 @@ def repo_text(
         f"{name} languages: {_languages_line(languages)}",
         f"{name} commits: {commits.count} on {meta['default_branch']}, "
         f"first {commits.first}, last {commits.last}",
-        f"{name} releases: {released or '(none)'}",
+        f"{name} releases: {releases_line(releases)}",
     ]
     if readme is None:
         return "\n".join([*lines, f"{name} README: (none)"])
@@ -266,14 +276,13 @@ class GitHubConnector(Connector):
         return result
 
     def _repo_document(self, full_name: str) -> SourceDocument:
-        """The five GETs of one repo, turned into its document."""
+        """The six GETs of one repo, turned into its document."""
         base = f"/repos/{full_name}"
         meta = _check(self._get(base)).json()
         languages = _check(self._get(f"{base}/languages")).json()
         commits = self._commits(base)
-        releases = _check(self._get(f"{base}/releases", {"per_page": 5})).json()
-        published = [r for r in releases if not r.get("draft") and r.get("published_at")]
-        text = repo_text(meta, languages, self._readme(base), commits, published)
+        releases = self._releases(base)
+        text = repo_text(meta, languages, self._readme(base), commits, releases)
         return SourceDocument(
             connector=self.name,
             name=meta["full_name"],
@@ -286,9 +295,26 @@ class GitHubConnector(Connector):
                 "repo": meta["full_name"],
                 "default_branch": meta["default_branch"],
                 "pushed_at": meta.get("pushed_at") or "",
+                "updated_at": meta.get("updated_at") or "",
+                "releases": releases_line(releases),
                 "private": "true" if meta.get("private") else "false",
             },
         )
+
+    def releases_of(self, full_name: str) -> str | None:
+        """The releases line of one repo from a single GET, or `None` when it cannot be read.
+
+        The listing skip (V-010) compares it with the line saved at the last read. A refused
+        token or a spent rate limit raises `ConnectorError`, as for any GET.
+        """
+        try:
+            return releases_line(self._releases(f"/repos/{full_name}"))
+        except _Skip, httpx.HTTPError:
+            return None
+
+    def _releases(self, base: str) -> list[dict[str, Any]]:
+        """The newest five releases, drafts included (`releases_line` drops them)."""
+        return _check(self._get(f"{base}/releases", {"per_page": 5})).json()
 
     def _readme(self, base: str) -> tuple[str, str] | None:
         """`(path, text)` of the README, or `None` when the repo has none."""

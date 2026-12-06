@@ -18,10 +18,12 @@ from hirelight.connectors import ConnectorError, github
 from hirelight.connectors.github import GitHubConnector
 from hirelight.contracts import IngestReport, Profile
 from hirelight.storage import load_facts, load_questions, put_fact
-from hirelight.testing import tool_call
+from hirelight.testing import github_change, tool_call
 
 Replay = Callable[..., tuple[GitHubConnector, httpx.MockTransport]]
 OWNER = "hafiz-own"
+GITHUB_FIXTURES = Path(__file__).parents[2] / "fixtures" / "github"
+API = "https://api.github.com"
 PROFILE = Path(__file__).parents[3] / "fixtures" / "contracts" / "profile.json"
 ALL = [
     "Calculator",
@@ -290,3 +292,164 @@ def test_first_message_holds_the_index(
     assert f"- {OWNER}/Calculator: lines 1-" in first.content
     assert f"- {OWNER}/carouself: lines " in first.content
     assert "Custom Calculator" not in first.content
+
+
+# --- the listing skip (V-010, D55) ---
+
+TWO = ["Calculator", "carouself"]
+NEW_RELEASE = {
+    "name": "v2",
+    "tag_name": "v2",
+    "draft": False,
+    "published_at": "2026-12-07T09:00:00Z",
+}
+
+
+@pytest.fixture
+def run_seen(
+    tmp_path: Path, store: InMemoryStore, github_replay: Replay, scripted: Callable
+) -> Callable[..., tuple[IngestReport, object, list[str]]]:
+    """Return `run(*replies, repos=TWO, force=False, overrides=None, **given)`: one ingest,
+    with the URLs it sent. `given` passes `login` and `listings` through."""
+
+    def run(*replies: object, repos=TWO, force=False, overrides=None, **given: object):
+        connector, transport = github_replay(overrides)
+        model, script = scripted(*replies)
+        report = ingest_github(
+            repos,
+            force=force,
+            store=store,
+            data_dir=tmp_path,
+            model=model,
+            settings=AppSettings(),
+            connector=connector,
+            **given,
+        )
+        return report, script, [url for _, url in transport.requests]
+
+    return run
+
+
+def _reasons(report: IngestReport) -> dict[str, str]:
+    return {s.uri.rsplit("/", 1)[-1]: s.reason for s in report.skipped_files}
+
+
+def _downloaded(urls: list[str], name: str) -> bool:
+    return f"{API}/repos/{OWNER}/{name}/languages" in urls
+
+
+def test_unchanged_named_repos_are_skipped_from_the_listing_with_one_get_each(
+    run_seen: Callable,
+) -> None:
+    run_seen(DONE)
+
+    report, script, urls = run_seen()
+
+    assert sorted(urls) == sorted(
+        [
+            f"{API}/user",
+            f"{API}/user/repos?affiliation=owner&per_page=100",
+            *[f"{API}/repos/{OWNER}/{name}/releases?per_page=5" for name in TWO],
+        ]
+    )
+    assert report.documents == [] and script.calls == 0
+    assert all(_reasons(report)[name].endswith("(listing)") for name in TWO)
+    assert _reasons(report)["Calculator"].startswith("unchanged since 20")
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"pushed_at": "2026-12-07T09:00:00Z"},
+        {"updated_at": "2026-12-07T09:00:00Z"},
+        {"default_branch": "dev"},
+        "release",
+    ],
+)
+def test_a_changed_listing_value_or_releases_line_downloads_that_repo_only(
+    run_seen: Callable, change: dict | str
+) -> None:
+    run_seen(DONE)
+    if change == "release":
+        key = "/repos/hafiz-own/Calculator/releases?per_page=5"
+        overrides = {key: {"status": 200, "body": [NEW_RELEASE]}}
+    else:
+        overrides = github_change(GITHUB_FIXTURES, f"{OWNER}/Calculator", **change)
+
+    report, _, urls = run_seen(DONE, overrides=overrides)
+
+    assert _downloaded(urls, "Calculator")
+    assert not _downloaded(urls, "carouself")
+    assert _reasons(report)["carouself"].endswith("(listing)")
+    assert not _reasons(report).get("Calculator", "").endswith("(listing)")
+
+
+@pytest.mark.parametrize("status", [404, 500])
+def test_a_failed_releases_get_falls_back_to_a_full_read(run_seen: Callable, status: int) -> None:
+    run_seen(DONE)
+    key = "/repos/hafiz-own/Calculator/releases?per_page=5"
+
+    report, _, urls = run_seen(overrides={key: {"status": status, "body": {"message": "no"}}})
+
+    assert _downloaded(urls, "Calculator")
+    assert not _reasons(report)["Calculator"].endswith("(listing)")
+
+
+def test_hash_skip_saves_the_listing_values_then_the_next_run_skips_from_the_listing(
+    run_seen: Callable, store: InMemoryStore
+) -> None:
+    run_seen(DONE, repos=["Calculator"])
+    [before] = store.search(("default", "sources"))
+    starred = github_change(
+        GITHUB_FIXTURES, f"{OWNER}/Calculator", updated_at="2026-12-07T09:00:00Z"
+    )
+
+    second, script, urls = run_seen(repos=["Calculator"], overrides=starred)
+    [after] = store.search(("default", "sources"))
+    third, _, _ = run_seen(repos=["Calculator"], overrides=starred)
+
+    assert _downloaded(urls, "Calculator") and script.calls == 0
+    assert _reasons(second)["Calculator"] == f"unchanged since {before.value['ingested_at'][:10]}"
+    assert after.key == before.key
+    assert after.value["ingested_at"] == before.value["ingested_at"]
+    assert after.value["updated_at"] == "2026-12-07T09:00:00Z"
+    assert _reasons(third)["Calculator"].endswith("(listing)")
+
+
+def test_a_record_from_before_v010_is_downloaded_once_then_skipped_from_the_listing(
+    run_seen: Callable, store: InMemoryStore
+) -> None:
+    run_seen(DONE, repos=["Calculator"])
+    [record] = store.search(("default", "sources"))
+    old = {k: v for k, v in record.value.items() if k not in ("updated_at", "releases")}
+    store.put(record.namespace, record.key, old)
+
+    second, script, urls = run_seen(repos=["Calculator"])
+    third, _, _ = run_seen(repos=["Calculator"])
+
+    assert _downloaded(urls, "Calculator") and script.calls == 0
+    assert not _reasons(second)["Calculator"].endswith("(listing)")
+    assert _reasons(third)["Calculator"].endswith("(listing)")
+
+
+def test_force_downloads_a_repo_that_matches_the_listing(run_seen: Callable) -> None:
+    run_seen(DONE)
+
+    report, _, urls = run_seen(DONE, force=True)
+
+    assert _downloaded(urls, "Calculator") and _downloaded(urls, "carouself")
+    assert f"{API}/repos/{OWNER}/Calculator/releases?per_page=5" in urls
+    assert report.documents[0].status == "complete"
+
+
+def test_given_login_and_listings_send_no_user_or_listing_get(
+    run_seen: Callable, github_replay: Replay
+) -> None:
+    connector, _ = github_replay()
+    listings = connector.list_repos()
+
+    _, _, urls = run_seen(DONE, login=OWNER, listings=listings)
+
+    assert f"{API}/user" not in urls
+    assert not any("/user/repos" in url for url in urls)
+    assert _downloaded(urls, "Calculator")

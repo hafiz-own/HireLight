@@ -622,7 +622,8 @@ What a connector produces: `id` (`doc_...`), `connector` (`files`, `github`), `n
 `relative_path` (inside a folder), `page_count`, `needs_ocr`, `empty_pages`,
 `needs_vision`, `encoding_errors`, and `transcribed_by` (added by the vault). GitHub
 metadata: `sha256`, `content_sha256` (hash without the commits line), `repo`,
-`default_branch`, `pushed_at`, `private`.
+`default_branch`, `pushed_at`, `updated_at`, `releases` (the text's releases line),
+`private`.
 
 # Architecture
 
@@ -831,7 +832,7 @@ under the user id (`default` for the CLI):
 | `(user, "profile")` | `contact`, `preferences`, `meta` | contact, preferences, last update |
 | `(user, "facts")` | one per fact id | every fact; a confirmed fact also holds the store-only keys `search_text` and `embedded` |
 | `(user, "questions")` | one per question id | every question, any status |
-| `(user, "sources")` | one per document id | ingested documents: name, uri, media type, `sha256`, `content_sha256`, `ingested_at`, `pushed_at` |
+| `(user, "sources")` | one per document id | ingested documents: name, uri, media type, `sha256`, `content_sha256`, `ingested_at`; for a repo also `pushed_at`, `updated_at`, `default_branch`, `releases` (V-010) |
 | `(user, "memories")` | `/AGENTS.md` | your rules (a deepagents file item) |
 | `(user, "memory_suggestions")` | one per suggestion id | pending and decided suggestions |
 | `(user, "github")` | `ticks` | the last confirmed checklist: login, ticked, seen |
@@ -1205,11 +1206,21 @@ The vision call's tokens are included in the document's counts.
 
    Starting ticks: with nothing saved, every public non-fork; otherwise your saved ticks
    plus public non-forks new since then. Forks cannot be ticked. "Probably unchanged" is a
-   guess from `pushed_at`; nothing is fetched before you accept. `q` reads nothing
+   guess from the listing alone (`pushed_at`, `updated_at`, `default_branch` equal to the
+   values saved at the last read); nothing is fetched before you accept. `q` reads nothing
    (`Cancelled: no repo was read.`). On accept the ticks and every listed repo are saved in
-   `(user, "github")`.
-3. **Fetch.** Five GETs per repo (metadata, languages, commits with the first and last
-   dates, releases, README). Each repo becomes one text in which every line code writes
+   `(user, "github")`. The login and listing fetched here are passed to the ingest, so
+   each is sent once per command.
+3. **Skip from the listing** (unless `--force`, V-010): a ticked repo whose `pushed_at`,
+   `updated_at` and `default_branch` equal the values saved at its last read gets one
+   `GET /releases`; when its releases line is also the same, it is not downloaded and is
+   listed `unchanged since YYYY-MM-DD (listing)`. Between them these cover a push (README,
+   commits, languages), a description, topics, homepage or archived change, a switch of the
+   default branch and a new release. The release GET is there because nobody could verify
+   that a release on an existing tag moves either timestamp (D55). If that GET fails, the
+   repo is downloaded as before. An unchanged run over 29 repos sends 31 requests, not 178.
+4. **Fetch.** Six GETs per repo (metadata, languages, two commits pages for the count and
+   the first and last dates, releases, README). Each repo becomes one text in which every line code writes
    starts with the repo name, so every quote points at one repo:
 
    ```text
@@ -1229,18 +1240,19 @@ The vision call's tokens are included in the document's counts.
    A repo that cannot be read is a skipped item (`not found or no access`, `empty
    repository (no commits)`); a refused token or spent rate limit stops before any model
    call.
-4. **Skip unchanged repos** (unless `--force`): a repo whose text without the commits line
+5. **Skip unchanged repos** (unless `--force`): a repo whose text without the commits line
    (`content_sha256`) matches a complete earlier run is skipped (`unchanged since ...`), so
-   a push that only adds commits costs nothing.
-5. **Batches.** Repos left are sorted by name (so variants sit together) in batches of 8.
+   a push that only adds commits costs no tokens. Its new listing values and releases line
+   are saved on that record (the date stays), so the next run skips it from the listing.
+6. **Batches.** Repos left are sorted by name (so variants sit together) in batches of 8.
    Each batch becomes one combined document in `/sources/`; the main agent's first message
    holds only an index (each repo's line range, description, languages, commits, README
    size) and a GitHub how-to, not the READMEs.
-6. **The main agent** calls `find_facts(kind="project")`, ignores backups, solution dumps
+7. **The main agent** calls `find_facts(kind="project")`, ignores backups, solution dumps
    and empty repos from the index alone, and calls `task` for each other repo in the same
    turn. Each **repo-reader** reads its line range with `read_file` and returns a
    `RepoReport`.
-7. **What becomes a project.** `keep: true` with no stored match: `propose_entry` (kind
+8. **What becomes a project.** `keep: true` with no stored match: `propose_entry` (kind
    `project`, text and quote from the summary, up to 3 bullets, `details.tech` and
    `details.link` = the repo URL), then `propose_skills` from the languages line (10% or
    more) or an explicit tech list, each `proven_by` the new entry. A repo that is a stored
@@ -1248,7 +1260,7 @@ The vision call's tokens are included in the document's counts.
    evidence (and CV skills can gain `proven_by` links to it). `keep: false` or a non-report
    reply: an ignore line with the reason. Nothing is worded from commit counts, dates or
    authorship.
-8. **Record.** A batch's repos are recorded only if its run completes; an incomplete batch
+9. **Record.** A batch's repos are recorded only if its run completes; an incomplete batch
    is read again next time. The report has one `DocumentResult` per batch (type `github`).
 
 Options: `--yes` uses the saved ticks with no checklist (scripts); `--repos a,b` reads only
@@ -1572,7 +1584,8 @@ uv run hirelight vault sync --source files
 - **GitHub** (first): with no saved checklist, it is skipped with the line
   `skipped: github: not used: run "vault ingest github" once to choose repos`. Otherwise
   it runs `ingest_github` on your saved ticks plus public non-forks that are new since the
-  checklist was saved (private repos never without a tick). A repo is read again only when
+  checklist was saved (private repos never without a tick). A repo whose listing values and
+  releases line are unchanged is not downloaded (V-010). A repo is read again only when
   its text changes outside the commits line (README, description, topics, homepage,
   languages, releases, archived). A GitHub error (token, rate limit) becomes one skipped
   item and files still run.
