@@ -25,9 +25,10 @@ from hirelight.components.vault.api import (
 from hirelight.config import AppSettings
 from hirelight.contracts import IngestReport, Profile
 from hirelight.storage import load_facts, load_questions, put_fact
-from hirelight.testing import tool_call
+from hirelight.testing import github_change, tool_call
 
 OWNER = "hafiz-own"
+GITHUB_FIXTURES = Path(__file__).parents[2] / "fixtures" / "github"
 PROFILE = Path(__file__).parents[3] / "fixtures" / "contracts" / "profile.json"
 READ_BEFORE = [
     "Calculator",
@@ -50,13 +51,18 @@ DONE = AIMessage(content="Done.")
 def _one_commit(name: str, date: str = "2026-12-06T09:00:00Z") -> dict[str, dict]:
     """A push that only changes the commits line: one commit, a new date."""
     body = [{"commit": {"committer": {"date": date}}}]
-    return {f"/repos/{OWNER}/{name}/commits?per_page=1": {"status": 200, "body": body}}
+    return {
+        **github_change(GITHUB_FIXTURES, f"{OWNER}/{name}", pushed_at=date),
+        f"/repos/{OWNER}/{name}/commits?per_page=1": {"status": 200, "body": body},
+    }
 
 
 def _readme(name: str, text: str) -> dict[str, dict]:
+    """A push that changes the README."""
     content = base64.b64encode(text.encode()).decode()
     body = {"path": "README.md", "content": content}
-    return {f"/repos/{OWNER}/{name}/readme": {"status": 200, "body": body}}
+    pushed = github_change(GITHUB_FIXTURES, f"{OWNER}/{name}", pushed_at="2026-12-06T10:00:00Z")
+    return {**pushed, f"/repos/{OWNER}/{name}/readme": {"status": 200, "body": body}}
 
 
 def _done(tokens: int) -> AIMessage:
@@ -361,3 +367,14 @@ def test_source_files_makes_no_github_call(
 
     assert report.target == "sync:files"
     assert requests == []
+
+
+def test_sync_github_over_unchanged_repos_skips_them_from_the_listing(
+    run_sync: Callable, synced: list[str]
+) -> None:
+    report, script, requests = run_sync(source="github")
+
+    reasons = {s.uri.rsplit("/", 1)[-1]: s.reason for s in report.skipped_files}
+    assert report.documents == [] and script.calls == 0
+    assert all(reasons[name].endswith("(listing)") for name in READ_BEFORE)
+    assert not any(url.endswith("/languages") for _, url in requests)

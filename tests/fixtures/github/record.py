@@ -42,6 +42,7 @@ REPO_FIELDS = (
     "archived",
     "default_branch",
     "pushed_at",
+    "updated_at",
     "private",
     "fork",
 )

@@ -6,7 +6,7 @@ repo contents, so cancelling the checklist sends nothing to GitHub beyond the li
 
 from langgraph.store.base import BaseStore
 
-from hirelight.components.vault.api import SOURCES
+from hirelight.components.vault.api import listing_records
 from hirelight.connectors.github import RepoListing
 
 
@@ -43,23 +43,14 @@ def checklist_lines(listings: list[RepoListing], ticked: set[str]) -> list[str]:
 def probably_unchanged(
     store: BaseStore, user_id: str, listings: list[RepoListing], ticked: set[str]
 ) -> int:
-    """Ticked repos whose last push matches the one recorded when they were last read.
+    """Ticked repos whose listing values match the ones recorded at their last read (V-010).
 
-    Only a guess, from the listing alone; the real skip after fetching is the hash check.
-    A push that only adds commits counts as changed here but is skipped (V-006), so the
-    guess can only overstate the cost.
+    Only a guess, from the listing alone, with no GET: the ingest also compares each one's
+    releases line, and reads it when a new release came out. A push that only adds commits
+    counts as changed here but is skipped by the hash check (V-006). So the guess can be off
+    both ways.
     """
-    return sum(
-        bool(
-            store.search(
-                (user_id, SOURCES),
-                filter={"uri": f"https://github.com/{r.full_name}", "pushed_at": r.pushed_at},
-                limit=1,
-            )
-        )
-        for r in listings
-        if r.full_name in ticked and r.pushed_at
-    )
+    return sum(bool(listing_records(store, user_id, r)) for r in listings if r.full_name in ticked)
 
 
 def cost_line(ticked: int, unchanged: int, per_repo: int) -> str:

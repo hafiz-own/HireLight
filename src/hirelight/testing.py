@@ -62,3 +62,23 @@ def github_replay(
     transport = httpx.MockTransport(answer)
     transport.requests = requests  # type: ignore[attr-defined]
     return transport
+
+
+LISTING_KEY = "/user/repos?affiliation=owner&per_page=100"
+
+
+def github_change(folder: Path, full_name: str, **values: str) -> dict[str, dict[str, Any]]:
+    """`github_replay` overrides that move one repo's listing values, as GitHub does on a push.
+
+    `values` (for example `pushed_at=...`) replace fields of the repo in the saved listing and
+    in its metadata body, so the listing skip (V-010) and the document agree.
+    """
+    saved = json.loads((folder / "user_repos.json").read_text())[LISTING_KEY]
+    listing = [r | values if r["full_name"] == full_name else r for r in saved["body"]]
+    name = full_name.split("/")[1]
+    meta_key = f"/repos/{full_name}"
+    meta = json.loads((folder / f"{name}.json").read_text())[meta_key]
+    return {
+        LISTING_KEY: saved | {"body": listing},
+        meta_key: meta | {"body": meta["body"] | values},
+    }

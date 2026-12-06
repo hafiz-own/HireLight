@@ -16,7 +16,9 @@ from hirelight.contracts import SourceDocument
 
 
 def _listing(name: str, *, private: bool = False, fork: bool = False) -> RepoListing:
-    return RepoListing(name, f"me/{name}", private, fork, False, "Python", "2025-01-01T00:00:00Z")
+    return RepoListing(
+        name, f"me/{name}", private, fork, False, "Python", "2025-01-01T00:00:00Z", None, "main"
+    )
 
 
 LISTINGS = [_listing("pub"), _listing("secret", private=True), _listing("copy", fork=True)]
