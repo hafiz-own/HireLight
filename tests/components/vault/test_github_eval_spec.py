@@ -12,7 +12,7 @@ from typer.testing import CliRunner
 from rizzume.cli import build_app
 from rizzume.components.vault.evals import github_spec
 from rizzume.contracts import Evidence, Fact
-from rizzume.evals import load_dataset
+from rizzume.evals import EvalError, harness, load_dataset
 from rizzume.testing import FakeChatModel, tool_call
 
 OWNER = "hafiz-own"
@@ -185,3 +185,19 @@ def test_vault_eval_offers_the_github_dataset(isolated: Path) -> None:
     result = CliRunner().invoke(build_app(), ["vault", "eval", "--help"])
 
     assert "github" in result.output
+
+
+def test_dataset_github_runs_the_github_spec(
+    isolated: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    chosen = []
+
+    def stop(spec: object, upload: bool) -> None:
+        chosen.append(spec)
+        raise EvalError("stopped before any model call")
+
+    monkeypatch.setattr(harness, "run_eval", stop)
+    result = CliRunner().invoke(build_app(), ["vault", "eval", "--dataset", "github"])
+
+    assert chosen == [github_spec.GITHUB_SPEC]
+    assert result.exit_code == 1
