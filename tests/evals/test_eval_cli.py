@@ -11,7 +11,7 @@ from rizzume.cli import build_app
 _MANIFEST = """\
 import typer
 
-from rizzume.evals import EvalSpec, Threshold, add_eval_command
+from rizzume.evals import EvalError, EvalSpec, Threshold, add_eval_command
 from rizzume.registry import ComponentManifest
 
 MANIFEST = ComponentManifest(
@@ -46,14 +46,26 @@ SPEC = EvalSpec(
     evaluators=[exact_match],
     thresholds=[Threshold(metric="exact_match", op=">=", value={minimum})],
 )
+def refuse() -> None:
+    raise EvalError("other cannot run")
+
+
 OTHER = EvalSpec(
     component="dummy-other",
     dataset=SPEC.dataset,
     target=lambda inputs: {{"answer": "wrong"}},
     evaluators=[exact_match],
     thresholds=[Threshold(metric="exact_match", op=">=", value=0.5)],
+    preflight={other_preflight},
 )
-add_eval_command(app, SPEC, extra={{"other": OTHER}})
+
+
+def summary(reports: dict) -> tuple[str, bool]:
+    ran = ", ".join(f"{{name}}={{'ran' if r else 'missing'}}" for name, r in reports.items())
+    return f"Summary: {{ran}}", all(reports.values())
+
+
+add_eval_command(app, SPEC, extra={{"other": OTHER}}, summary=summary)
 """
 
 DATASET = Path(__file__).parent / "toy" / "dataset.jsonl"
@@ -63,8 +75,18 @@ DATASET = Path(__file__).parent / "toy" / "dataset.jsonl"
 def dummy_eval(make_component: Callable[..., Path], model_env: Path) -> Callable[..., object]:
     """Install the dummy component with the given threshold, then run `rizzume dummy eval`."""
 
-    def run(minimum: float = 0.6, uses_model: bool = False, args: tuple = ()) -> object:
-        source = _MANIFEST.format(dataset=str(DATASET), minimum=minimum, uses_model=uses_model)
+    def run(
+        minimum: float = 0.6,
+        uses_model: bool = False,
+        args: tuple = (),
+        other_preflight: str = "None",
+    ) -> object:
+        source = _MANIFEST.format(
+            dataset=str(DATASET),
+            minimum=minimum,
+            uses_model=uses_model,
+            other_preflight=other_preflight,
+        )
         make_component("dummy", manifest_src=source)
         return CliRunner().invoke(build_app(), ["dummy", "eval", *args])
 
@@ -103,3 +125,28 @@ def test_unknown_dataset_lists_the_names(dummy_eval: Callable[..., object]) -> N
 
     assert result.exit_code == 1
     assert "Unknown dataset 'nope'. Choose from: other" in result.stderr
+
+
+def test_all_runs_every_dataset_then_the_summary(dummy_eval: Callable[..., object]) -> None:
+    result = dummy_eval(args=("--all",))
+
+    assert result.exit_code == 1  # the other spec fails its threshold
+    out = result.stdout
+    assert out.index("Eval: dummy ") < out.index("Eval: dummy-other") < out.index("Summary:")
+    assert "Summary: default=ran, other=ran" in out
+
+
+def test_all_keeps_going_when_a_dataset_raises(dummy_eval: Callable[..., object]) -> None:
+    result = dummy_eval(args=("--all",), other_preflight="refuse")
+
+    assert result.exit_code == 1
+    assert "Eval: dummy " in result.stdout
+    assert "other cannot run" in result.stderr
+    assert "Summary: default=ran, other=missing" in result.stdout
+
+
+def test_all_with_dataset_is_refused(dummy_eval: Callable[..., object]) -> None:
+    result = dummy_eval(args=("--all", "--dataset", "other"))
+
+    assert result.exit_code == 1
+    assert "--all runs every dataset" in result.stderr

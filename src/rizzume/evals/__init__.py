@@ -1,6 +1,7 @@
 """Eval harness: run a component's dataset, check thresholds, print a pass/fail table."""
 
 from rizzume.evals.harness import (
+    CaseScores,
     EvalError,
     EvalReport,
     EvalSpec,
@@ -15,6 +16,7 @@ from rizzume.evals.harness import (
 from rizzume.evals.judge import Verdict, llm_judge
 
 __all__ = [
+    "CaseScores",
     "EvalError",
     "EvalReport",
     "EvalSpec",

@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | Draft (6 Dec 2026), for bitbyte's approval. The gold list `abdullah_gold.json` needs bitbyte's line-by-line check first |
+| Status | Approved by bitbyte (6 Dec 2026, with the gold list); plan in `plan.md` |
 | Component | vault (`prd/01-profile-vault.md`) |
 | Spec ID | V-008 |
 | PRD refs | Vault PRD sections 6 (`V-008-eval`) and 7 (all rows); main PRD section 11 (evals pin one model) |
@@ -149,7 +149,7 @@ Offline (fake models; the autouse fake-embeddings fixture from V-007; `no_ollama
   - it exits 1 when any dataset fails;
   - `--all` with `--dataset` is refused.
 - [ ] `abdullah_gold.json`: a test loads it and checks every `parent` and `proven_by` key exists and every `kind` is a `Fact` kind.
-- [ ] Gold-list sanity: every gold bullet, skill, certificate and achievement occurs in the extracted PDF text (`find_quote`; checked by hand on 6 Dec, all 40 found). Entry texts are composed from the header line, so they are not checked this way. A test runs `match()` of the gold list against facts built from its own texts and gets recall and precision 1.0.
+- [ ] Gold-list sanity: every gold bullet, skill, certificate and achievement occurs in the extracted PDF text (`find_quote`; checked by hand on 6 Dec, all 41 found). Entry texts are composed from the header line, so they are not checked this way. A test runs `match()` of the gold list against facts built from its own texts and gets recall and precision 1.0.
 - [ ] `uv run pytest` (whole suite), `uv run ruff check .`, `uv run ruff format --check .`, `pre-commit run --all-files`.
 
 Live (at the end of the spec only; `LANGSMITH_*` unset; Ollama up; pinned model):

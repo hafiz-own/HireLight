@@ -1,8 +1,11 @@
-"""The vault eval: bitbyte's CV as .tex, PDF and both, against the gold list (V-001), and
-the .tex then a planted note that contradicts it (V-003, `planted/README.md`).
+"""The vault eval: bitbyte's CV as .tex, PDF and both, against the gold list (V-001); the
+.tex then a planted note that contradicts it (V-003, `planted/README.md`); and a second
+person's CV in another layout against its own gold list (V-008, D52).
 
 Run it with `uv run rizzume vault eval` from the repo root (dataset paths are relative to
-it). Gates are 1/0 per case; `== 0 (hard)` means no case may fail them.
+it). Each case names its gold list in `outputs.gold` and runs 3 times. Gates are 1/0 per
+case and run; `== 0 (hard)` means no case may fail them on any run. Matching uses a second,
+embedding pass for reworded bullets, so the eval needs Ollama (the preflight checks it).
 """
 
 import functools
@@ -13,13 +16,14 @@ from typing import Any
 
 from langgraph.store.memory import InMemoryStore
 
+from rizzume.components.vault import store as vault_store
 from rizzume.components.vault.api import ingest
-from rizzume.components.vault.evals.matcher import GoldFact, match, scores
+from rizzume.components.vault.evals.matcher import GoldFact, match, match_details, scores
 from rizzume.components.vault.text import bare_link, digits, find_quote, same_text
 from rizzume.config import AppSettings
 from rizzume.connectors.files import FilesConnector
 from rizzume.contracts import Contact, Fact, VaultQuestion
-from rizzume.evals import EvalSpec, Threshold
+from rizzume.evals import EvalError, EvalSpec, Threshold
 from rizzume.llm import get_chat_model
 from rizzume.storage import get_contact, load_facts, load_questions
 
@@ -31,12 +35,43 @@ MIN_CONFLICTS_FOUND = 0.9  # vault PRD section 7
 MAX_UNNEEDED = 1  # questions per later document not tied to a planted conflict
 # Tokens (in + out) one document may cost, by file type (V-001b, D45).
 TOKEN_BUDGETS = {".tex": 80_000, ".pdf": 60_000, ".md": 70_000}
+# All cases of one run (4 of bitbyte's: 281,680 measured; the second CV's PDF <= 60K), D52.
+TOKEN_BUDGET_PER_RUN = 360_000
+REPETITIONS = 3
+DEFAULT_GOLD = "cv_gold.json"
+OLLAMA_DOWN = (
+    "The vault eval needs Ollama for its second matching pass: "
+    "start Ollama (nomic-embed-text) and run it again."
+)
 
 
 @functools.cache
-def gold() -> list[GoldFact]:
-    """The 57 hand-checked facts of bitbyte's CV (from `fixtures/contracts/profile.json`)."""
-    return json.loads((HERE / "cv_gold.json").read_text())
+def gold(name: str = DEFAULT_GOLD) -> list[GoldFact]:
+    """A hand-checked gold list: `cv_gold.json` holds bitbyte's 57 CV facts (from
+    `fixtures/contracts/profile.json`), `abdullah_gold.json` the second CV's 48 (D52)."""
+    return json.loads((HERE / name).read_text())
+
+
+def _case_gold(reference_outputs: dict[str, Any]) -> list[GoldFact]:
+    return gold(reference_outputs.get("gold", DEFAULT_GOLD))
+
+
+def _embed(texts: list[str]) -> list[list[float]]:
+    """Embed with the vault's model; looked up on the module so tests can replace it."""
+    return vault_store.get_embeddings().embed_documents(texts)
+
+
+def _preflight() -> None:
+    """Refuse to start when a case names no known gold list or Ollama does not answer."""
+    for number, line in enumerate((HERE / "dataset.jsonl").read_text().splitlines(), start=1):
+        if line.strip():
+            name = (json.loads(line).get("outputs") or {}).get("gold")
+            if not name or not (HERE / name).is_file():
+                raise EvalError(f"dataset.jsonl line {number}: unknown gold list {name!r}")
+    try:
+        _embed(["ping"])
+    except Exception as error:  # any failure means the second pass cannot run
+        raise EvalError(OLLAMA_DOWN) from error
 
 
 def target(inputs: dict[str, Any]) -> dict[str, Any]:
@@ -76,19 +111,35 @@ def _result(key: str, ok: bool, comment: str = "") -> dict[str, Any]:
     return {"key": key, "score": float(ok), "comment": comment}
 
 
-def recall(outputs: dict[str, Any]) -> dict[str, Any]:
-    """Share of gold facts the vault proposed."""
-    return {"key": "recall", "score": scores(gold(), _facts(outputs))["recall"]}
+def _embed_pairs(facts: list[Fact], matched: dict[str, str], pairs: dict[str, float]) -> str:
+    """The embedding matches, for bitbyte to audit: `embed: <key> ~ "<text>" 0.87`."""
+    text = {fact.id: fact.text for fact in facts}
+    return "; ".join(
+        f'embed: {key} ~ "{text[matched[key]][:50]}" {cosine:.2f}' for key, cosine in pairs.items()
+    )
 
 
-def precision(outputs: dict[str, Any]) -> dict[str, Any]:
+def recall(outputs: dict[str, Any], reference_outputs: dict[str, Any]) -> dict[str, Any]:
+    """Share of gold facts the vault proposed; the comment lists every embedding match."""
+    golds, facts = _case_gold(reference_outputs), _facts(outputs)
+    matched, pairs = match_details(golds, facts, _embed)
+    return {
+        "key": "recall",
+        "score": len(matched) / len(golds),
+        "comment": _embed_pairs(facts, matched, pairs),
+    }
+
+
+def precision(outputs: dict[str, Any], reference_outputs: dict[str, Any]) -> dict[str, Any]:
     """Share of proposed facts that are gold facts."""
-    return {"key": "precision", "score": scores(gold(), _facts(outputs))["precision"]}
+    score = scores(_case_gold(reference_outputs), _facts(outputs), _embed)["precision"]
+    return {"key": "precision", "score": score}
 
 
-def skill_links(outputs: dict[str, Any]) -> dict[str, Any]:
+def skill_links(outputs: dict[str, Any], reference_outputs: dict[str, Any]) -> dict[str, Any]:
     """Share of gold `proven_by` links found (reported only)."""
-    return {"key": "skill_links", "score": scores(gold(), _facts(outputs))["skill_links"]}
+    score = scores(_case_gold(reference_outputs), _facts(outputs), _embed)["skill_links"]
+    return {"key": "skill_links", "score": score}
 
 
 def no_confirmed_facts(outputs: dict[str, Any]) -> dict[str, Any]:
@@ -145,7 +196,7 @@ def _planted(
     guard was meant to catch: the user is asked either way. Each question counts once.
     """
     facts = _facts(outputs)
-    matched = match(gold(), facts)
+    matched = match(_case_gold(reference), facts, _embed)
     parent = {fact.id: fact.part_of for fact in facts}
     used: dict[str, VaultQuestion] = {}
     missed = []
@@ -237,10 +288,11 @@ def tokens_ok(outputs: dict[str, Any]) -> dict[str, Any]:
     return _result("tokens_ok", not over, ", ".join(over))
 
 
-def case_passes(outputs: dict[str, Any]) -> dict[str, Any]:
+def case_passes(outputs: dict[str, Any], reference_outputs: dict[str, Any]) -> dict[str, Any]:
     """This case on its own: all runs complete, recall, precision and questions in range."""
-    facts = _facts(outputs)
-    s = scores(gold(), facts)
+    golds, facts = _case_gold(reference_outputs), _facts(outputs)
+    matched, pairs = match_details(golds, facts, _embed)
+    s = scores(golds, facts, _embed)
     statuses = [d["status"] for d in outputs["documents"]]
     ok = (
         all(status == "complete" for status in statuses)
@@ -249,9 +301,10 @@ def case_passes(outputs: dict[str, Any]) -> dict[str, Any]:
         and questions_ok(outputs)["score"] == 1
     )
     comment = f"recall {s['recall']:.2f}, precision {s['precision']:.2f}, runs {statuses}"
+    if pairs:
+        comment += f"; {_embed_pairs(facts, matched, pairs)}"
     if not ok:
-        matched = match(gold(), facts)
-        missed = [g["key"] for g in gold() if g["key"] not in matched]
+        missed = [g["key"] for g in golds if g["key"] not in matched]
         extra = [f.text[:50] for f in facts if f.id not in matched.values()]
         comment += f"; missed {missed}; extra {extra}"
     return _result("case_passes", ok, comment)
@@ -296,4 +349,6 @@ SPEC = EvalSpec(
         ),
     ],
     uses_model=True,
+    repetitions=REPETITIONS,
+    preflight=_preflight,
 )

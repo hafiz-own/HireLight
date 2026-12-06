@@ -1,18 +1,25 @@
 """The vault eval's V-003 gates, scored on hand-made outputs (no model, no ingest)."""
 
+import json
+from pathlib import Path
 from typing import Any
 
 import pytest
 
+from rizzume.components.vault.evals import spec
 from rizzume.components.vault.evals.spec import (
+    case_passes,
     conflicts_found,
+    contact_ok,
     gold,
     no_duplicate_of_option,
     no_overwrite,
     questions_ok,
+    recall,
     unneeded_questions,
 )
 from rizzume.contracts import Evidence, Fact, QuestionOption, VaultQuestion
+from rizzume.evals import EvalError
 
 PLANTED = {
     "planted": [
@@ -160,3 +167,96 @@ def test_questions_ok_counts_cv_documents_only() -> None:
     assert questions_ok({"documents": documents})["score"] == 1
     documents[0]["questions"] = ["q1", "q2"]
     assert questions_ok({"documents": documents})["score"] == 0
+
+
+# V-008: each case's own gold list, the second CV, the preflight (D52).
+
+SECOND = {"gold": "abdullah_gold.json"}
+SECOND_CONTACT = {
+    "name": "Abdullah Zulfiqar",
+    "email": "abdullahzulfiqar580@gmail.com",
+    "phone": "(+92) 3211227229",
+    "links": {},
+}
+
+
+def _second_facts(drop: int = 0) -> list[Fact]:
+    rows = gold("abdullah_gold.json")
+    return [
+        Fact(id=g["key"], kind=g["kind"], text=g["text"], part_of=g["parent"], evidence=[CV])
+        for g in rows[drop:]
+    ]
+
+
+def _cv_outputs(facts: list[Fact]) -> dict[str, Any]:
+    return {
+        "facts": [f.model_dump(mode="json") for f in facts],
+        "documents": [{"status": "complete", "document_type": "cv", "questions": []}],
+    }
+
+
+def test_cases_score_against_the_gold_list_they_name() -> None:
+    outputs = _cv_outputs(_second_facts())
+    assert recall(outputs, SECOND)["score"] == 1.0
+    assert case_passes(outputs, SECOND)["score"] == 1
+    assert recall(outputs, {"gold": "cv_gold.json"})["score"] < 0.5  # only shared skills
+
+
+def test_second_cv_below_recall_fails_its_case() -> None:
+    outputs = _cv_outputs(_second_facts(drop=5))  # 43 of 48 = 0.896
+    assert recall(outputs, SECOND)["score"] < 0.9
+    assert case_passes(outputs, SECOND)["score"] == 0
+
+
+def test_second_cv_contact_has_no_links() -> None:
+    outputs = {"contact": SECOND_CONTACT}
+    assert contact_ok(outputs, {"contact": SECOND_CONTACT})["score"] == 1
+
+
+def test_embedding_pairs_are_listed_for_audit(monkeypatch: pytest.MonkeyPatch) -> None:
+    rows = gold("abdullah_gold.json")
+    reworded = "Cut the tracker's battery drain by 30% with scheduled GPS"
+    facts = [
+        f.model_copy(update={"text": reworded}) if f.id == "fact_proj03b2" else f
+        for f in _second_facts()
+    ]
+
+    def embed(texts: list[str]) -> list[list[float]]:
+        target = next(g["text"] for g in rows if g["key"] == "fact_proj03b2")
+        return [[1.0, 0.0] if t in (target, reworded) else [0.0, 1.0] for t in texts]
+
+    monkeypatch.setattr(spec, "_embed", embed)
+    result = recall(_cv_outputs(facts), SECOND)
+    assert result["score"] == 1.0
+    assert 'embed: fact_proj03b2 ~ "Cut the tracker' in result["comment"]
+    assert "embed: fact_proj03b2" in case_passes(_cv_outputs(facts), SECOND)["comment"]
+
+
+def test_preflight_refuses_when_ollama_is_down(monkeypatch: pytest.MonkeyPatch) -> None:
+    def down(texts: list[str]) -> list[list[float]]:
+        raise ConnectionError("refused")
+
+    monkeypatch.setattr(spec, "_embed", down)
+    with pytest.raises(EvalError, match="needs Ollama"):
+        spec._preflight()
+
+
+def test_preflight_passes_with_embeddings_up() -> None:
+    spec._preflight()  # the autouse fake embedding answers
+
+
+@pytest.mark.parametrize("outputs", [{}, {"gold": "nope.json"}])
+def test_preflight_refuses_a_case_without_a_known_gold_list(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, outputs: dict
+) -> None:
+    (tmp_path / "dataset.jsonl").write_text(
+        json.dumps({"inputs": {"files": []}, "outputs": outputs}) + "\n"
+    )
+    monkeypatch.setattr(spec, "HERE", tmp_path)
+    with pytest.raises(EvalError, match="line 1: unknown gold list"):
+        spec._preflight()
+
+
+def test_spec_repeats_and_preflights() -> None:
+    assert spec.SPEC.repetitions == 3
+    assert spec.SPEC.preflight is spec._preflight

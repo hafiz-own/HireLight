@@ -62,6 +62,8 @@ class EvalSpec:
 
     `target` maps an example's inputs to outputs. Evaluators use LangSmith's signature: any
     of `inputs`, `outputs`, `reference_outputs` in, `{"key", "score", "comment"?}` out.
+    Each example runs `repetitions` times. `preflight` runs before anything else and raises
+    `EvalError` when the eval cannot run (for example a local service is down).
     """
 
     component: str
@@ -70,6 +72,8 @@ class EvalSpec:
     evaluators: list[Callable[..., dict]]
     thresholds: list[Threshold] = field(default_factory=list)
     uses_model: bool = False
+    repetitions: int = 1
+    preflight: Callable[[], None] | None = None
 
     @property
     def needs_pinning(self) -> bool:
@@ -84,14 +88,29 @@ class MetricResult(BaseModel):
     score: float | None
     threshold: Threshold | None = None
     passed: bool
+    worst: float | None = Field(
+        default=None, description="Lowest per-run mean (highest for `<=`), when runs repeat"
+    )
 
 
 class ExampleFailure(BaseModel):
     """One example that failed one threshold metric."""
 
     example: int = Field(description="1-based position in the dataset")
+    run: int = 1
     metric: str
     comment: str
+
+
+class CaseScores(BaseModel):
+    """The scores of one run of one example."""
+
+    example: int = Field(description="1-based position in the dataset")
+    run: int = Field(description="1-based repetition")
+    case: str = Field(default="", description="The example's `metadata.case`")
+    scores: dict[str, float] = Field(default_factory=dict)
+    comments: dict[str, str] = Field(default_factory=dict)
+    error: str = ""
 
 
 class EvalReport(BaseModel):
@@ -101,10 +120,13 @@ class EvalReport(BaseModel):
     started_at: AwareDatetime
     pinned_model: str | None
     examples: int
+    repetitions: int = 1
     metrics: list[MetricResult]
     failures: list[ExampleFailure]
     tokens: dict[str, int]
     passed: bool
+    cases: list[CaseScores] = Field(default_factory=list)
+    outputs_dir: str | None = None
     saved_to: str | None = None
 
 
@@ -183,54 +205,105 @@ def _sync_dataset(client: Client, component: str, examples: list[Example]) -> st
     return name
 
 
-Scores = dict[str, tuple[float, str]]
+def _collect(rows: list[dict[str, Any]], examples: list[Example], runs: int) -> list[CaseScores]:
+    """One `CaseScores` per example and run, in dataset order; a missing run is an error.
 
-
-def _collect(rows: list[dict[str, Any]], examples: list[Example]) -> list[tuple[Scores, str]]:
-    """Per example in dataset order: its scores by metric, and the target's error ("" if none)."""
-    by_id: dict[Any, tuple[Scores, str]] = {}
+    Rows of one example arrive once per repetition; their arrival order numbers the runs.
+    """
+    by_id: dict[Any, list[dict[str, Any]]] = {}
     for row in rows:
-        scores = {
-            result.key: (float(result.score), result.comment or "")
-            for result in row["evaluation_results"]["results"]
-            if result.score is not None
-        }
-        by_id[row["example"].id] = (scores, str(row["run"].error or "").strip())
-    return [by_id.get(example.id, ({}, "no result")) for example in examples]
+        by_id.setdefault(row["example"].id, []).append(row)
+    cases = []
+    for number, example in enumerate(examples, start=1):
+        found = by_id.get(example.id, [])
+        case = (example.metadata or {}).get("case", "")
+        for run in range(1, runs + 1):
+            if run > len(found):
+                cases.append(CaseScores(example=number, run=run, case=case, error="no result"))
+                continue
+            results = [
+                r for r in found[run - 1]["evaluation_results"]["results"] if r.score is not None
+            ]
+            cases.append(
+                CaseScores(
+                    example=number,
+                    run=run,
+                    case=case,
+                    scores={r.key: float(r.score) for r in results},
+                    comments={r.key: mask_pii(r.comment or "") for r in results},
+                    error=mask_pii(str(found[run - 1]["run"].error or "").strip()),
+                )
+            )
+    return cases
 
 
-def _mean_only(metric: str, collected: list[tuple[Scores, str]]) -> MetricResult:
-    """A metric no threshold names: shown as its mean over the examples that scored it."""
-    values = [scores[metric][0] for scores, _ in collected if metric in scores]
-    return MetricResult(metric=metric, score=sum(values) / len(values), passed=True)
+def _mean(values: list[float]) -> float:
+    return sum(values) / len(values)
+
+
+def _mean_only(metric: str, cases: list[CaseScores]) -> MetricResult:
+    """A metric no threshold names: shown as its mean over the runs that scored it."""
+    values = [c.scores[metric] for c in cases if metric in c.scores]
+    return MetricResult(metric=metric, score=_mean(values), passed=True)
 
 
 def _judge(
-    threshold: Threshold, collected: list[tuple[Scores, str]]
+    threshold: Threshold, cases: list[CaseScores]
 ) -> tuple[MetricResult, list[ExampleFailure]]:
-    """Score one threshold metric; a missing or zero score is a failure on that example."""
+    """Score one threshold metric; a missing or zero score is a failure on that run."""
     metric = threshold.metric
-    if not any(metric in scores for scores, _ in collected):
+    if not any(metric in c.scores for c in cases):
         failure = ExampleFailure(example=0, metric=metric, comment="no scores")
         return MetricResult(metric=metric, score=None, threshold=threshold, passed=False), [failure]
-    values, failures = [], []
-    for number, (scores, error) in enumerate(collected, start=1):
-        value, comment = scores.get(metric, (0.0, error or "no score"))
-        values.append(value)
+    failures = []
+    per_run: dict[int, list[float]] = {}
+    for c in cases:
+        value = c.scores.get(metric, 0.0)
+        per_run.setdefault(c.run, []).append(value)
         if value == 0:
+            comment = c.comments.get(metric, "") if metric in c.scores else c.error or "no score"
             failures.append(
-                ExampleFailure(example=number, metric=metric, comment=mask_pii(comment))
+                ExampleFailure(example=c.example, run=c.run, metric=metric, comment=comment)
             )
-    score = float(len(failures)) if threshold.hard else sum(values) / len(values)
+    if threshold.hard:
+        score, worst = float(len(failures)), None
+    else:
+        score = _mean([v for values in per_run.values() for v in values])
+        run_means = [_mean(values) for values in per_run.values()]
+        worst = max(run_means) if threshold.op == "<=" else min(run_means)
+        worst = worst if len(per_run) > 1 else None
     result = MetricResult(
-        metric=metric, score=score, threshold=threshold, passed=threshold.passes(score)
+        metric=metric,
+        score=score,
+        threshold=threshold,
+        passed=threshold.passes(score),
+        worst=worst,
     )
     return result, failures
 
 
+def _save_outputs(folder: Path, rows: list[dict[str, Any]], examples: list[Example]) -> None:
+    """Write each successful run's raw outputs to `<folder>/<example>-<run>.json`."""
+    folder.mkdir(parents=True, exist_ok=True)
+    number = {example.id: n for n, example in enumerate(examples, start=1)}
+    runs: dict[Any, int] = {}
+    for row in rows:
+        example_id = row["example"].id
+        runs[example_id] = runs.get(example_id, 0) + 1
+        run = row["run"]
+        if run.error or run.outputs is None:
+            continue
+        path = folder / f"{number[example_id]}-{runs[example_id]}.json"
+        path.write_text(json.dumps(run.outputs, indent=2, default=str))
+
+
+def _report_folder(component: str) -> Path:
+    return StorageSettings().rizzume_data_dir / "evals" / component
+
+
 def _save(report: EvalReport) -> EvalReport:
     """Write the report to `<data>/evals/<component>/<UTC timestamp>.json`."""
-    folder = StorageSettings().rizzume_data_dir / "evals" / report.component
+    folder = _report_folder(report.component)
     folder.mkdir(parents=True, exist_ok=True)
     path = folder / f"{report.started_at:%Y%m%dT%H%M%SZ}.json"
     report = report.model_copy(update={"saved_to": str(path)})
@@ -248,6 +321,8 @@ def run_eval(
     `.env`, and `ConfigError` for an invalid LangSmith value in `.env`.
     """
     pinned = pinned_model(settings) if spec.needs_pinning else None
+    if spec.preflight is not None:
+        spec.preflight()
     langsmith = LangSmithSettings.load()
     apply_langsmith_settings(langsmith)
     if upload and langsmith.api_key is None:
@@ -270,63 +345,99 @@ def run_eval(
                 client=client,
                 experiment_prefix=f"rizzume-{spec.component}",
                 max_concurrency=1,
+                num_repetitions=spec.repetitions,
             )
         )
-    collected = _collect(rows, examples)
+    # Raw outputs (contact details included) stay in git-ignored data/ (D52).
+    outputs_dir = _report_folder(spec.component) / f"{started_at:%Y%m%dT%H%M%SZ}"
+    _save_outputs(outputs_dir, rows, examples)
+    cases = _collect(rows, examples, spec.repetitions)
     metrics, failures = [], []
     for threshold in spec.thresholds:
-        result, metric_failures = _judge(threshold, collected)
+        result, metric_failures = _judge(threshold, cases)
         metrics.append(result)
         failures.extend(metric_failures)
     named = {t.metric for t in spec.thresholds}
-    others = sorted({key for scores, _ in collected for key in scores} - named)
-    metrics.extend(_mean_only(metric, collected) for metric in others)
+    others = sorted({key for c in cases for key in c.scores} - named)
+    metrics.extend(_mean_only(metric, cases) for metric in others)
     report = EvalReport(
         component=spec.component,
         started_at=started_at,
         pinned_model=pinned,
         examples=len(examples),
+        repetitions=spec.repetitions,
         metrics=metrics,
-        failures=sorted(failures, key=lambda f: (f.example, f.metric)),
+        failures=sorted(failures, key=lambda f: (f.example, f.run, f.metric)),
         tokens={model: counts["total_tokens"] for model, counts in usage.usage_metadata.items()},
         passed=all(m.passed for m in metrics),
+        cases=cases,
+        outputs_dir=str(outputs_dir),
     )
     return _save(report)
+
+
+def _score_text(m: MetricResult, value: float | None) -> str:
+    if value is None:
+        return "-"
+    return f"{value:g}" if m.threshold and m.threshold.hard else f"{value:.2f}"
 
 
 def format_report(report: EvalReport) -> str:
     """The pass/fail table, the failing examples and where the report was saved."""
     model = report.pinned_model or "not used"
+    repeated = report.repetitions > 1
+    runs = f", {report.repetitions} runs" if repeated else ""
+    worst_head = f"{'worst':<8}" if repeated else ""
     lines = [
-        f"Eval: {report.component}  ({report.examples} examples, model: {model})",
-        f"{'metric':<20}{'score':<8}{'threshold':<16}result",
+        f"Eval: {report.component}  ({report.examples} examples{runs}, model: {model})",
+        f"{'metric':<20}{'score':<8}{worst_head}{'threshold':<16}result",
     ]
     for m in report.metrics:
-        if m.score is None:
-            score = "-"
-        elif m.threshold and m.threshold.hard:
-            score = f"{m.score:g}"
-        else:
-            score = f"{m.score:.2f}"
+        worst = f"{_score_text(m, m.worst) if m.worst is not None else '':<8}" if repeated else ""
         threshold = m.threshold.describe() if m.threshold else ""
         result = ("PASS" if m.passed else "FAIL") if m.threshold else ""
-        lines.append(f"{m.metric:<20}{score:<8}{threshold:<16}{result}".rstrip())
+        line = f"{m.metric:<20}{_score_text(m, m.score):<8}{worst}{threshold:<16}{result}"
+        lines.append(line.rstrip())
     if report.failures:
         lines += ["", "Failures:"]
         for f in report.failures:
             where = f"example {f.example}" if f.example else "all examples"
+            if repeated and f.example:
+                where += f" run {f.run}"
             lines.append(f"  {where}  {f.metric}: {f.comment}")
+    lines.append("")
+    if report.outputs_dir:
+        lines.append(f"Outputs: {report.outputs_dir}")
     if report.saved_to:
-        lines += ["", f"Saved: {report.saved_to}"]
+        lines.append(f"Saved: {report.saved_to}")
     return "\n".join(lines)
 
 
-def add_eval_command(
-    app: typer.Typer, spec: EvalSpec, extra: dict[str, EvalSpec] | None = None
-) -> None:
-    """Give a component `rizzume <component> eval [--dataset NAME] [--upload]`.
+Summary = Callable[[dict[str, EvalReport | None]], tuple[str, bool]]
 
-    `spec` runs by default; `extra` names further datasets (exit 1 on any failure).
+
+def _run_and_print(spec: EvalSpec, upload: bool) -> EvalReport | None:
+    """Run one eval and print its table; print the error and return None if it cannot run."""
+    try:
+        report = run_eval(spec, upload=upload)
+    except (EvalError, ModelNotPinnedError, ConfigError) as error:
+        typer.echo(f"{spec.component}: {error}", err=True)
+        return None
+    typer.echo(format_report(report))
+    return report
+
+
+def add_eval_command(
+    app: typer.Typer,
+    spec: EvalSpec,
+    extra: dict[str, EvalSpec] | None = None,
+    summary: Summary | None = None,
+) -> None:
+    """Give a component `rizzume <component> eval [--dataset NAME | --all] [--upload]`.
+
+    `spec` runs by default; `extra` names further datasets. `--all` runs `spec` (as
+    "default") and every extra one, even after one fails, then prints `summary(reports)`
+    (a missing report means that dataset could not run). Exit 1 on any failure.
     """
     extra = extra or {}
 
@@ -336,17 +447,28 @@ def add_eval_command(
         dataset: str | None = typer.Option(
             None, help=f"Run another dataset: {', '.join(extra) or 'none'}."
         ),
+        all_datasets: bool = typer.Option(
+            False, "--all", help="Run every dataset, then the summary."
+        ),
     ) -> None:
         """Run this component's eval and print the pass/fail table."""
+        if all_datasets and dataset is not None:
+            typer.echo("--all runs every dataset; leave out --dataset.", err=True)
+            raise typer.Exit(1)
         if dataset is not None and dataset not in extra:
             choices = ", ".join(extra) or "none"
             typer.echo(f"Unknown dataset '{dataset}'. Choose from: {choices}", err=True)
             raise typer.Exit(1)
-        chosen = extra[dataset] if dataset is not None else spec
-        try:
-            report = run_eval(chosen, upload=upload)
-        except (EvalError, ModelNotPinnedError, ConfigError) as error:
-            typer.echo(str(error), err=True)
-            raise typer.Exit(1) from error
-        typer.echo(format_report(report))
-        raise typer.Exit(0 if report.passed else 1)
+        if not all_datasets:
+            report = _run_and_print(extra[dataset] if dataset is not None else spec, upload)
+            raise typer.Exit(0 if report is not None and report.passed else 1)
+        reports: dict[str, EvalReport | None] = {}
+        for name, chosen in {"default": spec, **extra}.items():
+            reports[name] = _run_and_print(chosen, upload)
+            typer.echo("")
+        passed = all(r is not None and r.passed for r in reports.values())
+        if summary is not None:
+            text, summary_passed = summary(reports)
+            typer.echo(text)
+            passed = passed and summary_passed
+        raise typer.Exit(0 if passed else 1)

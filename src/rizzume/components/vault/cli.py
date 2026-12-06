@@ -34,6 +34,7 @@ from rizzume.components.vault.checklist import (
 from rizzume.components.vault.evals.files_spec import FILES_SPEC
 from rizzume.components.vault.evals.github_spec import GITHUB_SPEC
 from rizzume.components.vault.evals.spec import SPEC
+from rizzume.components.vault.evals.summary import section7
 from rizzume.components.vault.prefs import (
     city_default,
     get_preferences,
@@ -649,4 +650,4 @@ def contact(
     typer.echo(current.model_dump_json(indent=2, exclude_none=True) if current else "No contact.")
 
 
-add_eval_command(app, SPEC, extra={"files": FILES_SPEC, "github": GITHUB_SPEC})
+add_eval_command(app, SPEC, extra={"files": FILES_SPEC, "github": GITHUB_SPEC}, summary=section7)
