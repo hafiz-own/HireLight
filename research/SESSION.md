@@ -11,6 +11,14 @@ Overwritten at every session break. It holds the state and the prompt for the ne
   - V-006 (`feat/vault-v006-sync-and-daily`)
   - V-007 (`feat/vault-v007-reader-and-search`)
   - V-008 (`feat/vault-v008-eval`)
+  - V-009 (`feat/vault-v009-gaps`)
+- **V-009-vault-gaps: done and committed** (D53; `research/notes/2026-12-06_v009_live.md`). It closed the gaps the guide found:
+  - `vault export FILE [--confirmed-only]` and `vault import FILE` (PV-11): an import proposes every non-rejected fact through the duplicate and conflict rules and never overwrites the contact;
+  - `vault connect github [--yes]` chooses and saves the repos;
+  - `propose_entry` needs org and role (degree); a reworded entry at the one stored entry of an organisation gets a pointer;
+  - `RIZZUME_CONFIG` from `.env`; a missing key is one line;
+  - `eval --case NAME`;
+  - the planted-conflict scorer matches in two passes: the old greedy match caused every "missed" conflict in V-008 and V-009. Re-scored, the planted case is 24/24 over 6 V-009 runs and 3/3 runs in V-008.
 - **V-008-eval: done and committed.** The **Profile vault component is done**: every PRD section 7 row passes on `cx/gpt-5.6-luna` (D52; `research/notes/2026-12-06_v008_live_eval.md`).
 
   | row | result |
@@ -18,7 +26,7 @@ Overwritten at every session break. It holds the state and the prompt for the ne
   | No unconfirmed fact leaks | PASS (3 unit tests + gates) |
   | CV extraction, bitbyte | recall 1.00, precision 1.00, 9 runs |
   | CV extraction, second CV (Abdullah, PDF) | recall 1.00, precision 1.00, 3 runs |
-  | Conflict detection | 0.92 found over all runs (worst run 0.75), no overwrite |
+  | Conflict detection | 1.00 (re-scored after the V-009 scorer fix; 0.92 as first scored), no overwrite |
   | GitHub summaries | judge 4.51 (final code, every gate) |
   | Question quality | PASS |
   | Tokens | vault 1,098,158 / 1,140,000; files 196,229 / 235,000; github 284,718 / 350,000 |
@@ -40,18 +48,11 @@ Overwritten at every session break. It holds the state and the prompt for the ne
     - budgets: `.pdf` 78K, CV dataset 380K per run;
     - evals use a locked in-memory `SqliteStore` (`eval_store()`), after a parallel tool-call race crashed a GitHub run (part F);
     - a variant repo's entry is pointed at the stored project it copies (part G).
-  - **Offline:** `uv run pytest` 871 passed (12 deselected, live). `ruff check`, `ruff format --check` and `pre-commit` pass.
+  - **Offline (after V-009):** `uv run pytest` 913 passed (12 deselected, live). `ruff check`, `ruff format --check` and `pre-commit` pass.
 - **Guide:** `docs/vault-guide.md` explains how the vault works, every phase of an ingest and every command. Build the PDF with `pandoc docs/vault-guide.md -o docs/vault-guide.pdf --pdf-engine=xelatex --syntax-highlighting=tango` (46 pages).
 - **Carried over:**
-  - Found while writing the guide (section 14 of `docs/vault-guide.md`):
-    - `vault export` (PV-11) does not exist;
-    - `vault connect github` does not choose repos;
-    - a missing `.env` gives a traceback instead of a one-line error;
-    - a reworded repeat of a stored entry with matching details becomes a second entry unless the agent passes `existing_fact_id`;
-    - `RIZZUME_CONFIG` in `.env` has no effect;
-    - the fixture profile's skills use `details.group`, while the agent writes `category`.
+  - From the guide, still open: the fixture profile's skills use `details.group`, while the agent writes `category`; `propose_fact` can still store a bare top-level entry (a `shortcut:` comment).
   - The embedding pass made 0 pairs in 45 case-runs, so the 0.82 cut-off rests on two real paraphrases.
-  - The planted note still sometimes misses 1 of its 4 conflicts.
   - Restated note bullets still come in as new bullets.
   - The interests guard would refuse a real skills line containing "interest".
   - PDF link annotations are not read (the second CV's URLs).
@@ -64,21 +65,21 @@ Overwritten at every session break. It holds the state and the prompt for the ne
 
 ## Next step
 
-1. bitbyte decides on merging V-003 to V-008.
+1. bitbyte decides on merging V-003 to V-009.
 2. Next component (PRD section 9, step 3): **Resume tailor** (`prd/02-resume-tailor.md`). Start only when bitbyte names it, with step 0, the agent shape (CLAUDE.md section 2).
 
 ## Prompt for the next session
 
 ```
 We are building Rizzume (PUCIT Agentic AI Lab). The Profile vault component is done:
-V-008-eval is committed on branch feat/vault-v008-eval and every PRD section 7 row passes
-(V-003 to V-008 are unmerged, each branched from the one before). Read, in order: CLAUDE.md,
+V-009-vault-gaps is committed on branch feat/vault-v009-gaps and every PRD section 7 row passes
+(V-003 to V-009 are unmerged, each branched from the one before). Read, in order: CLAUDE.md,
 research/SESSION.md, PRD.md, prd/02-resume-tailor.md, and the vault contracts it touches
 (prd/01-profile-vault.md sections 3 and 4: reader(), file_proposal). Run `git status` and
 `uv run pytest` first.
 
 Task: start the Resume tailor with step 0, the agent shape (CLAUDE.md section 2), unless I say
-otherwise. Branch from feat/vault-v008-eval unless I say the earlier branches are merged.
+otherwise. Branch from feat/vault-v009-gaps unless I say the earlier branches are merged.
 
 Rules not in CLAUDE.md: ask interview questions and decisions with the AskUserQuestion
 tool (a few per round, recommended option first); I approve a spec by asking for the plan,
