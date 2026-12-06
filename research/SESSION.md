@@ -4,19 +4,48 @@ Overwritten at every session break. It holds the state and the prompt for the ne
 
 ## Status (7 Dec 2026)
 
-- **All work so far is on `main`:** Foundation, V-001 to V-009 and the rename to HireLight (D54), merged through PR #1 (`chore/rename-hirelight`). The repo is `hafiz-own/HireLight` (private). The working copy is now `~/HireLight`; the old folder `LABS/Lab10/rizzume` is retired.
-- **The Profile vault component is done** (V-008, D52): every PRD section 7 row passes on `cx/gpt-5.6-luna`. V-009 closed the gaps the guide found (D53).
-- **New request (bitbyte, 7 Dec), not yet a spec: V-010, skip unchanged GitHub repos from the listing.**
-  - **Today:** a repeat `vault ingest github` downloads every ticked repo (about 6 GETs each: metadata, languages, README, commits x2, releases) and only then skips the unchanged ones by content hash (`_ingested_before`, `content_sha256`). It costs no model tokens, but it is slow. `checklist.probably_unchanged` already guesses from `pushed_at`, but nothing acts on it.
-  - **Proposal:** skip the download when the listing's `pushed_at` **and** `updated_at` both equal the values recorded when the repo was last read. `pushed_at` covers README, commits and languages. `updated_at` covers description, topics, homepage and archived, which change without a push. A false "changed" only costs the GETs, because the hash check still decides. `--force` reads everything.
-  - **To verify live before relying on it (GET only, a public repo):** does publishing a release on an existing tag change `updated_at` or `pushed_at`? If neither, the spec must cover releases another way, for example one cheap releases GET per skipped repo.
-  - **Code touched:**
-    - `RepoListing` gains `updated_at`;
-    - `_repo_document` puts `updated_at` in the metadata, and `_record_source` saves it;
-    - the GitHub ingest (`api.py` around line 304) drops the matching repos before `github.fetch`, reported as skipped "unchanged since <date> (listing)";
-    - `probably_unchanged` uses the same rule, so the checklist's cost line matches.
-  - **Migration:** repos read before V-010 have no recorded `updated_at`, so the first run reads them once more.
+- **Working folder:** `/data/Study/Current/AI_TAship/LABS/Lab10/rizzume` is the main working repo
+  (bitbyte, 7 Dec). The previous handoff called it retired and named `~/HireLight` instead; that is
+  superseded. `~/HireLight` is a second clone of the same GitHub repo (`hafiz-own/HireLight`, private).
+  Its `feat/vault-v010-listing-skip` is stale at `c1b0c69`, and its `research/SESSION.md` holds the
+  old prompt.
+- **On `main` (GitHub):** Foundation, V-001 to V-009 and the rename to HireLight (D54), merged through
+  PR #1. The Profile vault component is done (V-008, D52; V-009, D53).
+- **V-010-listing-skip: done and committed** on `feat/vault-v010-listing-skip`, in this folder only and
+  not pushed (`3be3837` to the handoff commit). bitbyte decides on pushing and merging. D55; notes
+  `research/notes/2026-12-07_v010_release_timestamps.md` and `research/notes/2026-12-07_v010_live.md`.
+  - **Why:** a repeat `vault ingest github` over 29 unchanged repos sent 178 GitHub requests (bitbyte's log).
+  - **What:**
+    - A ticked repo whose listing `pushed_at`, `updated_at` and `default_branch` equal the values saved
+      at its last read gets one `/releases` GET instead of a six-GET download, and is skipped
+      (`unchanged since <date> (listing)`) when its releases line matches too.
+    - A hash skip saves the new values on the same record and keeps its date.
+    - The CLI passes its login and listing to `ingest_github`, so each is sent once per command.
+    - `--force` reads everything.
+  - **Why the releases GET:** a GET-only check on bitbyte's three public repos with releases could
+    not tell whether a release on an existing tag moves either timestamp.
+  - **Live** (scratch copy of `~/HireLight/data`, GET only, no model call):
+
+    | run | GitHub requests | tokens |
+    |---|---|---|
+    | migration run | 176 | 0 |
+    | then `sync` | **31** | 0 |
+    | then `ingest --yes` | **31** | 0 |
+
+  - **Offline:** `uv run pytest` 939 passed (12 deselected, live). `ruff check`, `ruff format --check`
+    and `pre-commit` pass. The guide PDF builds (46 pages).
+- **Data stores (left as they are, bitbyte's choice, 7 Dec):**
+  - `~/HireLight/data` holds the real GitHub store: 29 source records, the saved ticks, 162 facts.
+  - This folder's `data/` has 57 facts and no GitHub records or ticks, so `vault ingest github` run
+    here would read every repo with the model again (about 508K tokens on 6 Dec). Point
+    `HIRELIGHT_DATA_DIR` at `~/HireLight/data`, or move it, before any GitHub command here.
 - **Carried over:**
+  - **The first V-010 run on a pre-V-010 store migrates once:** about 176 GETs, hash skips, 0 tokens.
+    On that run the checklist still says "0 probably unchanged, about 623,500 tokens", because the old
+    records have no `updated_at`. Accept it; the hash check spends no tokens on unchanged repos.
+  - V-010 was not checked live with a real change (a push or a release); that needs a write. Offline
+    tests cover it. Wall-clock time was not measured.
+  - ETag conditional requests are deferred (D55).
   - From the guide, still open: the fixture profile's skills use `details.group`, while the agent writes `category`; `propose_fact` can still store a bare top-level entry (a `shortcut:` comment).
   - The embedding pass made 0 pairs in 45 case-runs, so the 0.82 cut-off rests on two real paraphrases.
   - Restated note bullets still come in as new bullets.
@@ -31,23 +60,23 @@ Overwritten at every session break. It holds the state and the prompt for the ne
 
 ## Next step
 
-1. **V-010** (above): the interview, then the spec, plan, tasks, implement and verify, as CLAUDE.md section 2 says.
-2. Then the next component (PRD section 9, step 3): **Resume tailor** (`prd/02-resume-tailor.md`). Start only when bitbyte names it, with step 0.
+1. bitbyte decides on pushing and merging `feat/vault-v010-listing-skip`, and where the data store lives.
+2. Then the next component (PRD section 9, step 3): **Resume tailor** (`prd/02-resume-tailor.md`).
+   Start only when bitbyte names it, with step 0, the agent shape (CLAUDE.md section 2).
 
 ## Prompt for the next session
 
 ```
-We are building HireLight (PUCIT Agentic AI Lab). The Profile vault component is done and
-everything is merged on main (repo ~/HireLight). Read, in order: CLAUDE.md,
-research/SESSION.md, PRD.md, prd/01-profile-vault.md, then
-src/hirelight/connectors/github.py, src/hirelight/components/vault/checklist.py and the GitHub
-ingest in src/hirelight/components/vault/api.py. Run `git status` and `uv run pytest` first.
-Work on branch feat/vault-v010-listing-skip.
+We are building HireLight (PUCIT Agentic AI Lab). The working repo is
+/data/Study/Current/AI_TAship/LABS/Lab10/rizzume (not the ~/HireLight clone). The Profile vault
+component is done; V-010 (skip unchanged GitHub repos from the listing) is committed on
+feat/vault-v010-listing-skip, not yet pushed or merged. Read, in order: CLAUDE.md,
+research/SESSION.md, PRD.md, prd/02-resume-tailor.md, and the vault contracts it touches
+(prd/01-profile-vault.md sections 3 and 4: reader(), file_proposal). Run `git status` and
+`uv run pytest` first.
 
-Task: spec V-010, skip unchanged GitHub repos from the listing (SESSION.md "New request").
-Start with the interview. Settle first, with one GET-only live check on a public repo of
-mine, whether a release published on an existing tag changes the repo's updated_at or
-pushed_at, so the skip can never miss a change.
+Task: start the Resume tailor with step 0, the agent shape (CLAUDE.md section 2), unless I say
+otherwise. Ask me first which branch to start from (main, or V-010 if I have merged it).
 
 Rules not in CLAUDE.md: ask interview questions and decisions with the AskUserQuestion
 tool (a few per round, recommended option first); I approve a spec by asking for the plan,
