@@ -200,3 +200,10 @@ Uses the fixture profile via `save_profile`.
 
 - The same-organisation pointer costs one extra tool call when the CV itself has two roles at one organisation (your PUCIT TA roles). That is bounded: the repeat call goes through. The smoke ingest measures its token cost.
 - An import puts the backup's entries through the duplicate and conflict rules, not the agent. A reworded entry in the file (different role wording) comes in as a new proposal, which review shows. This is acceptable because nothing is confirmed.
+
+## Changes during implementation
+
+- **Same-organisation pointer:** no pointer for an entry this run stored (one CV listing two roles at one organisation), and none for an exact repeat (`conflicts.same_entry` matches), which `_guard` lets through when no detail differs (found by `test_repeated_entry_adds_evidence_instead_of_facts`).
+- **`propose_entry` needs `details.org` and `details.role`** (education: `org` and `degree`), checked in `_record` after the classify and quote checks (live run 2 stored a TA entry with only `dates`; bitbyte decided). `propose_fact` is not checked (a `shortcut:` comment).
+- **Scorer fix:** `spec._planted` matches in two passes: questions citing the target itself first, then the entry-to-bullet match. The greedy single pass let an entry's dates conflict take a bullet's question asked before it, so 3 of 6 V-009 runs (and one V-008 run) showed a miss the agent did not make. Re-scored from saved outputs: 24/24 (bitbyte decided; no rerun).
+- **`filing._conflict` and `_add_evidence`** became `conflict_question` (with `source=`) and `add_evidence`, since `backup.py` uses them.

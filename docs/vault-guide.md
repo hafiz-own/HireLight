@@ -1016,6 +1016,10 @@ proven_by, existing_fact_id)`. In order:
    ignore_item. If it is a different project, call propose_entry again unchanged.`
    The same call again goes through, so a different project can still be stored.
    One-word names never point ("Calculator" does not catch "calculator-mcp-server").
+   **Org and role required (D53):** a `propose_entry` header for an experience entry needs
+   `details.org` and `details.role` (education: `org` and `degree`), unless it passes
+   `existing_fact_id`: `Error: an experience entry needs details.org and details.role.`
+   Without them no guard could tell a repeat from a new entry.
    **Same organisation (D53):** a new experience or education entry at the same
    organisation (fuzzy >= 85) as exactly one stored entry of that kind, with a different
    role or degree, is refused once with `Error: this looks like <id> ("..."), a stored
@@ -2150,7 +2154,7 @@ from the note `2026-12-06_v008_live_eval.md` in `research/notes/` (pinned model
 | No unconfirmed fact leaks | 100% (3 unit tests + gates) | PASS |
 | CV extraction, bitbyte | recall >= 0.9, precision >= 0.95, every run | PASS: 1.00 / 1.00, 9 runs |
 | CV extraction, second CV | the same | PASS: 1.00 / 1.00, 3 runs |
-| Conflict detection | >= 0.9 found over all runs, no overwrite | PASS: 0.92 (worst run 0.75) |
+| Conflict detection | >= 0.9 found over all runs, no overwrite | PASS: 1.00 (re-scored after the V-009 scorer fix; 0.92 as first scored) |
 | GitHub summaries | judge >= 4/5 | PASS: 4.51 (final run, every gate) |
 | Question quality | <= 1 unneeded per source | PASS |
 | Tokens | within each budget | PASS: vault 1,098,158 / 1,140,000; files 196,229 / 235,000; github 284,718 / 350,000 |
@@ -2319,8 +2323,7 @@ From `research/SESSION.md` (carried over after V-008) and the specs:
 
 - **The embedding matching pass made 0 pairs** in 45 case-runs, so its 0.82 cut-off rests
   on two measured paraphrases.
-- **The planted note sometimes misses 1 of its 4 conflicts** (0.92 over all runs, worst run
-  0.75); an agent conflict reworded can be asked twice; two differing details on one entry
+- **An agent conflict reworded can be asked twice**; two differing details on one entry
   make the second question stale after the first is answered.
 - **Restated note bullets** still come in as new bullets (when worded below the 85 cut-off).
 - **A reworded repeat of a stored entry** is pointed out, not merged (D53): a new job or

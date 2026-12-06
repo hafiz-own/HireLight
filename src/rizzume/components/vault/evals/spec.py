@@ -209,27 +209,31 @@ def _planted(
     facts = _facts(outputs)
     matched = match(_case_gold(reference), facts, _embed)
     parent = {fact.id: fact.part_of for fact in facts}
+    questions = _later_questions(outputs)
     used: dict[str, VaultQuestion] = {}
-    missed = []
-    for planted in reference.get("planted", []):
-        target = matched.get(planted["gold"])
-        is_bullet = parent.get(target or "") is not None
-        near = {target} | (set() if is_bullet else {f.id for f in facts if f.part_of == target})
-        found = next(
-            (
-                q
-                for q in _later_questions(outputs)
-                if target
-                and q not in used.values()
-                and q.field in (planted["field"], None)
-                and near & set(q.related_fact_ids)
-            ),
-            None,
-        )
-        if found is None:
-            missed.append(planted["gold"])
-        else:
-            used[planted["gold"]] = found
+    # Two passes, so a question citing a bullet goes to the bullet's own conflict before
+    # its entry can take it through the lenient match (live V-009, D53).
+    for lenient in (False, True):
+        for planted in reference.get("planted", []):
+            target = matched.get(planted["gold"])
+            if planted["gold"] in used or not target:
+                continue
+            near = {target}
+            if lenient and parent.get(target) is None:
+                near |= {f.id for f in facts if f.part_of == target}
+            found = next(
+                (
+                    q
+                    for q in questions
+                    if q not in used.values()
+                    and q.field in (planted["field"], None)
+                    and near & set(q.related_fact_ids)
+                ),
+                None,
+            )
+            if found is not None:
+                used[planted["gold"]] = found
+    missed = [p["gold"] for p in reference.get("planted", []) if p["gold"] not in used]
     return used, missed
 
 

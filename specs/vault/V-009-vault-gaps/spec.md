@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | Approved (6 Dec 2026) |
+| Status | Done (6 Dec 2026) |
 | Component | vault (`prd/01-profile-vault.md`) |
 | Spec ID | V-009 |
 | PRD refs | Vault PRD section 3 (`vault export`, `vault connect github`), PV-11 (export and import), section 4 (conflict handling) |

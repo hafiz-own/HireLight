@@ -7,5 +7,5 @@
 - [x] 5. CLI: `vault export`, `vault import`, `vault connect github [--yes]`; tests.
 - [x] 6. Docs: PRD, guide (PDF build check), `.env.example`.
 - [x] 7. Offline verify (`pytest`, `ruff check`, `ruff format --check`, `pre-commit`); commit.
-- [ ] 8. Live: `vault eval --case "tex then conflicts"` (3 runs) and one smoke ingest of the `.tex`; live note; commit.
+- [x] 8. Live: `vault eval --case "tex then conflicts"` (3 runs) and one smoke ingest of the `.tex`; live note; commit.
 - [ ] 9. Handoff: `research/SESSION.md`.

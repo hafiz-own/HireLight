@@ -109,6 +109,15 @@ def test_a_question_on_the_entry_does_not_count_for_its_bullet() -> None:
     assert result["score"] == 0.75 and "fact_exp01b1" in result["comment"]
 
 
+def test_the_bullet_question_asked_first_is_not_taken_by_its_entry() -> None:
+    """Live V-009 (3 runs): the "40 students" question came before the dates one; the
+    entry's dates conflict took it through the entry-to-bullet match, so the bullet looked
+    unasked. A question citing the target itself is matched first."""
+    outputs = _outputs(FOUR[1], FOUR[2], FOUR[0], FOUR[3])
+
+    assert conflicts_found(outputs, PLANTED)["score"] == 1
+
+
 def test_questions_on_the_first_document_do_not_count() -> None:
     first = {**_question("fact_proj02", None), "source_document_id": "doc_cv"}
 
