@@ -218,6 +218,7 @@ def test_scripted_entry_and_skills_run_completes(
                 "kind": "experience",
                 "text": ta,
                 "quote": ta,
+                "details": {"org": "PUCIT", "role": ta},
                 "bullets": [{"text": bullet, "quote": bullet}],
             },
             "c2",

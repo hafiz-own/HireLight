@@ -671,3 +671,46 @@ def test_a_reworded_degree_at_a_stored_university_gets_a_pointer(
     reply = run_for(doc, "other").propose_entry("education", text, quote=text, details=details)
     assert reply.startswith("Error: this looks like fact_edu01")
     assert "a stored education at the same organisation" in reply and "degree" in reply
+
+
+@pytest.mark.parametrize(
+    ("kind", "details", "missing"),
+    [
+        ("experience", {"dates": "Sep 2025"}, "details.org and details.role"),
+        ("experience", {"org": "PUCIT"}, "details.org and details.role"),
+        ("education", {"org": "PUCIT"}, "details.org and details.degree"),
+    ],
+)
+def test_an_entry_without_org_and_role_is_refused(
+    run_for: RunFor,
+    store: InMemoryStore,
+    stored: dict[str, Fact],
+    kind: str,
+    details: dict[str, str],
+    missing: str,
+) -> None:
+    """Live V-009 run 2 stored a TA entry with only dates, so no guard could match it."""
+    text = "I have been a Teaching Assistant, Data Structures at PUCIT since Sep 2025."
+    doc = SourceDocument(
+        connector="files", name="n.md", uri="n.md", media_type="text/markdown", text=text
+    )
+
+    reply = run_for(doc, "other").propose_entry(kind, text, quote=text, details=details)
+
+    assert reply == f"Error: an {kind} entry needs {missing}."
+    assert _facts(store).keys() == stored.keys()
+
+
+def test_the_full_repeat_files_the_dates_question(
+    run_for: RunFor, store: InMemoryStore, stored: dict[str, Fact]
+) -> None:
+    text = "I have been a Teaching Assistant, Data Structures at PUCIT since Sep 2025."
+    doc = SourceDocument(
+        connector="files", name="n.md", uri="n.md", media_type="text/markdown", text=text
+    )
+    details = {"org": "PUCIT", "role": "Teaching Assistant, Data Structures", "dates": "Sep 2025"}
+
+    reply = run_for(doc, "other").propose_entry("experience", text, quote=text, details=details)
+
+    assert reply.startswith("Conflict: fact_exp01")
+    assert _facts(store).keys() == stored.keys()

@@ -354,6 +354,7 @@ def test_quote_at_the_very_start_of_the_text_counts(
 
 
 def _entry(run: VaultRun, *bullets: Bullet, **kwargs: object) -> str:
+    kwargs.setdefault("details", {"org": "PUCIT", "role": TA})
     return run.propose_entry("experience", TA, quote=TA, bullets=list(bullets), **kwargs)
 
 
@@ -362,13 +363,14 @@ def test_propose_entry_links_bullets_to_the_entry(
 ) -> None:
     run = run_for(cv_tex)
 
-    reply = _entry(run, Bullet(text=BULLET, quote=BULLET), details={"org": "PUCIT"})
+    details = {"org": "PUCIT", "role": TA}
+    reply = _entry(run, Bullet(text=BULLET, quote=BULLET), details=details)
 
     header_line, bullet_line = reply.splitlines()
     facts = {fact.id: fact for fact in load_facts(store)}
     header, bullet = facts[_id(header_line)], facts[_id(bullet_line)]
     assert (header.part_of, bullet.part_of) == (None, header.id)
-    assert header.details == {"org": "PUCIT"}
+    assert header.details == details
     assert bullet.evidence[0].location == "line 140"
     assert run.result.facts_proposed == [header.id, bullet.id]
 
@@ -447,7 +449,13 @@ def test_same_bullet_text_under_another_parent_is_a_new_fact(
     _entry(run, Bullet(text=BULLET, quote=BULLET))
     other = "Teaching Assistant, Discrete Structures"
 
-    run.propose_entry("experience", other, quote=other, bullets=[Bullet(text=BULLET, quote=BULLET)])
+    run.propose_entry(
+        "experience",
+        other,
+        quote=other,
+        bullets=[Bullet(text=BULLET, quote=BULLET)],
+        details={"org": "PUCIT", "role": other},
+    )
 
     assert [fact.text for fact in load_facts(store)].count(BULLET) == 2
 

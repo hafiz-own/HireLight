@@ -65,6 +65,8 @@ ISSUED_TYPES = ("certificate", "transcript")
 HolderMatch = Literal["user", "partial", "other", "unknown"]
 NOT_USERS = "Error: this document is not the user's; nothing is recorded from it. Finish now."
 _INTERESTS = re.compile(r"\binterests?\b|\bhobb(y|ies)\b", re.IGNORECASE)
+# The details an entry needs so the conflict guard and pointers can match it (D53).
+REQUIRED = {"experience": "role", "education": "degree"}
 _WORD = re.compile(r"[a-z0-9+#]+")
 _NAME_SPLIT = re.compile(r"[\s.,-]+")
 _TITLES = frozenset({"mr", "ms", "mrs", "dr"})
@@ -227,7 +229,9 @@ class VaultRun:
         """Store an entry and its bullets; code links each bullet to the entry (D45)."""
         if kind not in ENTRY_KINDS:
             return f"Error: kind must be one of {', '.join(ENTRY_KINDS)}."
-        header = self._record(kind, text, quote, details, existing_fact_id=existing_fact_id)
+        header = self._record(
+            kind, text, quote, details, existing_fact_id=existing_fact_id, entry=True
+        )
         if isinstance(header, str):
             return header
         # A conflicting header is not stored; its bullets go under the stored entry (D46).
@@ -275,8 +279,11 @@ class VaultRun:
         part_of: str | None = None,
         proven_by: list[str] | None = None,
         existing_fact_id: str | None = None,
+        entry: bool = False,
     ) -> Recorded:
         """The one write path: check, then add evidence to the same fact or store a new one.
+
+        `entry` marks a `propose_entry` header, which must name its organisation and role.
 
         Returns `(fact, evidence_added)`; a `Conflict` when a new entry repeats a stored one
         with a different detail (a question is filed instead); or an `Error: ...` string
@@ -293,6 +300,13 @@ class VaultRun:
         evidence = self._evidence(quote)
         if evidence is None:
             return "Error: quote not found in the document; copy the exact words."
+        if entry and kind in REQUIRED and existing_fact_id is None:
+            need = ("org", REQUIRED[kind])
+            if not all(str((details or {}).get(key, "")).strip() for key in need):
+                # Without them no guard can tell a repeat from a new entry (live V-009, D53).
+                # shortcut: propose_fact can still store a bare top-level entry; the skills
+                # send entries through propose_entry, so check there if a live run shows one.
+                return f"Error: an {kind} entry needs details.org and details.{need[1]}."
         facts = self._all_facts()
         if kind in ENTRY_KINDS and part_of is None:
             conflict = self._guard(kind, text, details or {}, evidence, facts, existing_fact_id)
@@ -381,8 +395,8 @@ class VaultRun:
         does an entry this run stored.
         """
         org = str(details.get("org") or "")
-        if not org:
-            return None
+        if not org or conflicts.same_entry(kind, text, details, facts.values()) is not None:
+            return None  # an exact repeat is the guard's and the duplicate check's case
         matches = [
             fact
             for fact in facts.values()
@@ -853,7 +867,8 @@ def propose_entry(
         text: The entry in one line: role or degree, organisation, place, dates as written.
         quote: Exact words of the entry's heading copied from the document.
         bullets: The entry's bullets, in order.
-        details: org, role or degree, location, dates, cgpa, tech, link.
+        details: org and role (experience) or org and degree (education) are required;
+            also location, dates, cgpa, tech, link.
         existing_fact_id: Id from find_facts when this entry is already stored.
     """
     return runtime.context.propose_entry(kind, text, quote, bullets, details, existing_fact_id)
