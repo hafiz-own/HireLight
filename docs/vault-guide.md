@@ -1494,8 +1494,9 @@ profile.facts(kind="skill")
 ## How search scores
 
 1. The query is prefixed with `search_query: ` and embedded; the store returns the
-   `max(limit * 3, 15)` nearest confirmed facts by cosine similarity, filtered on
-   `status = confirmed` (and on each `kind` asked, one search per kind).
+   cosine similarity of every confirmed fact (V-011: so a word match far down the vector
+   order still counts), filtered on `status = confirmed` (and on each `kind` asked, one
+   search per kind).
 2. Each candidate passes the visibility rules.
 3. **Skill boost**: plus 0.05 for each query term that names the fact's tech (its own, or
    its parent's) or, for a skill fact, the skill itself; at most 0.15. Terms match skills
@@ -2118,7 +2119,7 @@ shell, which wins over `.env` (pydantic-settings).
 | rule length, rules file | 300, 4,000 characters | `vault/memory.py` |
 | filing lock wait | 5 s | `vault/filing.py` |
 | skill boost | 0.05 per term, at most 0.15 | `storage/profile.py` |
-| search candidates | `max(limit * 3, 15)` | `storage/profile.py` |
+| search candidates | every confirmed fact (V-011) | `storage/profile.py` |
 | eval embedding cut-off | cosine 0.82 | `vault/evals/matcher.py` |
 
 ## The data folder

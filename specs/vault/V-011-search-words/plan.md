@@ -94,6 +94,9 @@ No LangChain API changes.
   - builds `vocabulary` once from the search texts of the confirmed facts (already loaded);
   - adds `min(word_matches(...) * WORD_BOOST, MAX_WORD_BOOST)` to each hit's score, next to `_boost`;
   - word matching uses the search text built now, so repo names work before a reindex;
+  - **added after the first live run (bitbyte, 7 Dec):** every confirmed fact is scored, not the
+    `max(limit * 3, 15)` nearest. Live, the matrix bullet holding "dotfiles" was not among the 15
+    nearest, so its word boost never applied; the simulation had scored all 162;
   - `FactHit` is unchanged, and the docstring says what the score is made of.
 - New method:
 

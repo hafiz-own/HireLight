@@ -544,6 +544,29 @@ def test_repo_name_query_ranks_that_repo_first() -> None:
     assert reader.search("matirx")[0].fact.id in {"p_matrix", "p_matrix_b1"}
 
 
+class TargetEmbeddings(Embeddings):
+    """Texts holding "target" sit at cosine 0.95 from the query; every other text at 1.0."""
+
+    def embed_documents(self, texts: list[str]) -> list[list[float]]:
+        return [[0.95, 0.31] if "target" in t else [1.0, 0.0] for t in texts]
+
+    def embed_query(self, text: str) -> list[float]:
+        return [1.0, 0.0]
+
+
+def test_a_word_match_far_down_the_vector_order_still_ranks_first() -> None:
+    """Live, "dotfiles" missed: its bullet was not among the 15 nearest facts (V-011)."""
+    store = InMemoryStore(index={"embed": TargetEmbeddings(), "dims": 2, "fields": ["search_text"]})
+    for n in range(20):
+        put_fact(store, fact(f"p_filler{n:02}", f"Filler project number {n}"))
+    put_fact(store, fact("p_target", "A target setup with dotfiles"))
+
+    hits = ProfileReader(store).search("dotfiles")
+
+    assert hits[0].fact.id == "p_target"
+    assert hits[0].score == pytest.approx(0.95 + WORD_BOOST, abs=0.01)
+
+
 def test_word_boost_is_capped() -> None:
     many = fact("p_many", "alpha beta gamma delta")
     reader = _same_reader(many)

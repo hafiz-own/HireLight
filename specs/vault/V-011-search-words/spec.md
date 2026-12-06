@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | Approved (7 Dec 2026) |
+| Status | Done (7 Dec 2026) |
 | Component | vault (`prd/01-profile-vault.md`) |
 | Spec ID | V-011 |
 | PRD refs | Vault PRD section 3 (`vault search`), PV-12 (reader and search, V-007) |

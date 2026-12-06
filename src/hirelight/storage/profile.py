@@ -46,7 +46,6 @@ ENTRY_KINDS = ("education", "experience", "project")
 # Each query term naming a fact's skill or tech adds this, capped (D51 part B).
 SKILL_BOOST = 0.05
 MAX_BOOST = 0.15
-MIN_CANDIDATES = 15
 # Each query word found in a fact's search text adds this, capped (V-011, D57: measured on
 # bitbyte's 162 facts, where 0.10 left "dotfiles" ahead by only 0.03).
 WORD_BOOST = 0.15
@@ -382,7 +381,9 @@ class ProfileReader:
         confirmed = self._confirmed()
         words = _WordMatcher(query, confirmed)
         hits = []
-        for item in self._candidates(query, kind, max(limit * 3, MIN_CANDIDATES)):
+        # Every confirmed fact is scored, so a word match far down the vector order still counts
+        # (V-011). shortcut: scores the whole profile; add a word index if one reaches thousands.
+        for item in self._candidates(query, kind, max(len(confirmed), 1)):
             fact = _visible(_fact(item.value), confirmed)
             if fact is not None:
                 parent = confirmed.get(fact.part_of) if fact.part_of else None
