@@ -48,6 +48,7 @@ from rizzume.contracts import (
     utc_now,
 )
 from rizzume.storage import (
+    delete_fact,
     get_contact,
     load_facts,
     load_questions,
@@ -443,6 +444,30 @@ class VaultRun:
                 self.option_texts[option.text] = filed.id
         return filed, known is None
 
+    def _withdraw_repeats(self, question: VaultQuestion) -> str:
+        """Remove facts this run proposed whose text a question now offers as an option.
+
+        The agent sometimes proposes a value and then asks about it (D52 part D); the value
+        must wait in the question only. Facts from earlier documents are never touched, nor
+        an entry with bullets under it.
+        """
+        offered = [option.text for option in question.options[1:]]
+        facts = self._all_facts()
+        withdrawn = [
+            fact_id
+            for fact_id in self.result.facts_proposed
+            if (fact := facts.get(fact_id)) is not None
+            and fact.status == "proposed"
+            and any(same_text(fact.text, text) for text in offered)
+            and not any(other.part_of == fact_id for other in facts.values())
+        ]
+        for fact_id in withdrawn:
+            delete_fact(self.store, fact_id, self.user_id)
+            self.result.facts_proposed.remove(fact_id)
+        if not withdrawn:
+            return ""
+        return f" (withdrew {', '.join(withdrawn)}: its value now waits in this question)"
+
     def ask_question(
         self,
         question: str,
@@ -476,7 +501,9 @@ class VaultRun:
                 source_document_id=self.document.id,
             )
         )
-        return filed.id if new_question else _already(filed)
+        if not new_question:
+            return _already(filed)
+        return filed.id + self._withdraw_repeats(filed)
 
     def _conflict_options(self, options: list[NewValue]) -> list[QuestionOption] | str:
         """Option 0 keeps the stored fact; one option per new value, each quote checked."""

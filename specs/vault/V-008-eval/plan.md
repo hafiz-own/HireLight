@@ -204,3 +204,4 @@ Built from hand-made `EvalReport`s.
   - `case_passes` passes a planted case with "judged by the conflict gates".
   - `conflicts_found` scores the share found. Its threshold is a mean (>= 0.9) over the planted case's runs, through the new generic `Threshold.cases` (harness, with a test).
   - The summary's conflicts row shows the share and the worst run.
+- **After the rerun** (D52 part D): `VaultRun._withdraw_repeats` runs when `ask_question` files a new question. It removes this run's own proposed facts that repeat an option's text, using the new `storage.delete_fact`. Two tests: it withdraws within the run, and never touches an earlier document's fact.

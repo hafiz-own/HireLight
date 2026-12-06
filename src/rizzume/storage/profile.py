@@ -123,6 +123,11 @@ def put_fact(store: BaseStore, fact: Fact, user_id: str = "default") -> None:
                 _put_searchable(store, namespace, bullet, search_text(bullet, fact))
 
 
+def delete_fact(store: BaseStore, fact_id: str, user_id: str = "default") -> None:
+    """Remove a fact. Only for a proposal its own run withdraws (D52); review never deletes."""
+    store.delete(_ns(user_id, FACTS), fact_id)
+
+
 def search_text(fact: Fact, parent: Fact | None) -> str:
     """What is embedded for a fact: its text, its parent entry's text and the tech (D51)."""
     tech = fact.details.get("tech") or (parent.details.get("tech") if parent else None)

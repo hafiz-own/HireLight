@@ -425,6 +425,49 @@ def test_a_value_in_an_open_question_is_not_proposed_too(
     assert _facts(store).keys() == stored.keys()
 
 
+FORTY = "In the labs I mentored about 40 students."
+
+
+def _ask_forty(run: VaultRun) -> str:
+    return run.ask_question(
+        "How many students?",
+        "note",
+        [],
+        "conflict",
+        [NewValue(fact_id="fact_exp01b1", text=FORTY, quote=FORTY)],
+    )
+
+
+def test_a_question_withdraws_the_same_value_this_run_just_proposed(
+    run_for: RunFor, note: SourceDocument, store: InMemoryStore, stored: dict[str, Fact]
+) -> None:
+    """Live V-008 run: the fact came first, then the question offering it (D52 part D)."""
+    run = run_for(note, "other")
+    proposed = run.propose_fact("experience", FORTY, quote=FORTY)
+    fact_id = proposed.split(":")[0]
+    assert fact_id in _facts(store)
+
+    reply = _ask_forty(run)
+
+    assert reply.startswith("q_")
+    assert f"withdrew {fact_id}" in reply
+    assert fact_id not in _facts(store)
+    assert fact_id not in run.result.facts_proposed
+    assert _facts(store).keys() == stored.keys()
+
+
+def test_a_question_never_withdraws_a_fact_from_an_earlier_document(
+    run_for: RunFor, note: SourceDocument, store: InMemoryStore, stored: dict[str, Fact]
+) -> None:
+    earlier = run_for(note, "other").propose_fact("experience", FORTY, quote=FORTY)
+    fact_id = earlier.split(":")[0]
+
+    reply = _ask_forty(run_for(note, "other"))
+
+    assert "withdrew" not in reply
+    assert fact_id in _facts(store)
+
+
 def test_a_restated_bullet_is_refused_with_a_pointer_to_the_stored_one(
     run_for: RunFor, note: SourceDocument, store: InMemoryStore, stored: dict[str, Fact]
 ) -> None:
