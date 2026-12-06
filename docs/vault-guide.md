@@ -155,7 +155,7 @@ LANGSMITH_PROJECT=rizzume
 
 # Paths
 # RIZZUME_DATA_DIR=data
-# RIZZUME_CONFIG=rizzume.toml      # see the note below: has no effect from .env
+# RIZZUME_CONFIG=rizzume.toml      # another settings file (the shell's value wins)
 
 # GitHub (optional): fine-grained, read-only (Metadata and Contents read)
 GITHUB_TOKEN=changeme
@@ -170,9 +170,10 @@ Notes:
 - `GITHUB_TOKEN` and `LANGSMITH_*` are read **only from `.env`**, never from your shell, so
   a token another tool exported (possibly with write scope) is never used. The placeholder
   `changeme` counts as unset.
-- `RIZZUME_CONFIG` is read from the process environment only (`os.environ`), not from
-  `.env`, so setting it in `.env` has no effect; export it in the shell if you need another
-  settings file.
+- `RIZZUME_CONFIG` names another settings file. It is read from the shell first, then from
+  `.env`, like the other settings (D53).
+- A missing `LLM_MODEL` or `LLM_API_KEY` stops any command that needs a model with one
+  line: `missing in .env: LLM_API_KEY, LLM_MODEL (copy .env.example to .env)`.
 
 ## OmniRoute and Ollama
 
@@ -317,14 +318,16 @@ Ollama was down, run `uv run rizzume vault reindex` first.
 ### Step 8: GitHub
 
 ```bash
-uv run rizzume vault connect github        # check the token and login
-uv run rizzume vault ingest github         # checklist, then read ticked repos
+uv run rizzume vault connect github        # check the login, choose repos, save the ticks
+uv run rizzume vault ingest github         # the checklist again (pre-ticked), then read
 ```
 
-The checklist ticks public non-forks at first, leaves private repos unticked and never
-lets you tick a fork. Type numbers or ranges to flip (`3 7-9`), press Enter to accept, or
-`q` to cancel. A cost line estimates tokens (21,500 per repo). Your ticks are saved and
-become the next starting point. Then run `vault review` again.
+`vault connect github` checks the token, then shows the repo checklist and saves your
+ticks; it reads no repo and calls no model. The checklist ticks public non-forks at first,
+leaves private repos unticked and never lets you tick a fork. Type numbers or ranges to
+flip (`3 7-9`), press Enter to accept, or `q` to cancel. A cost line estimates tokens
+(21,500 per repo). `vault ingest github` starts from the saved ticks (`--yes` reads them
+without the checklist). Then run `vault review` again.
 
 ### Step 9: keep it fresh
 
@@ -335,26 +338,17 @@ uv run rizzume vault sync                  # on demand: GitHub, then files read 
 To run it daily, enable it in `rizzume.toml` and schedule `vault daily` (see "Keeping
 fresh").
 
-### Step 10: export
+### Step 10: back up
 
-The PRD names `vault export profile.json`, but **no export command exists yet** (see "Where
-the PRD and the code differ"). Until it does, the whole profile can be written from Python
-with the storage function the vault would use:
-
-```python
-from pathlib import Path
-
-from rizzume.components.vault.store import resolve_store
-from rizzume.storage import load_profile
-
-profile = load_profile(resolve_store(None))  # every status, contact and preferences
-Path("data/profile.json").write_text(profile.model_dump_json(indent=2))
+```bash
+uv run rizzume vault export data/backup.json                   # everything, every status
+uv run rizzume vault export data/profile.json --confirmed-only # what other components see
+uv run rizzume vault import data/backup.json                   # restore, as proposals
 ```
 
-`load_profile` includes facts of every status; filter to `confirmed` before handing the
-file to another component. Keep the file under `data/` (it holds contact details).
-
-`load_profile` raises `ProfileNotFoundError` when no contact is stored yet.
+The export file holds your contact details and every fact, so keep it under `data/`
+(git-ignored) and out of any repo. An import never trusts the file: every fact comes back
+as `proposed` for `vault review` (see "Export and import" in the command reference).
 
 # Core concepts and data model
 
@@ -1022,6 +1016,14 @@ proven_by, existing_fact_id)`. In order:
    ignore_item. If it is a different project, call propose_entry again unchanged.`
    The same call again goes through, so a different project can still be stored.
    One-word names never point ("Calculator" does not catch "calculator-mcp-server").
+   **Same organisation (D53):** a new experience or education entry at the same
+   organisation (fuzzy >= 85) as exactly one stored entry of that kind, with a different
+   role or degree, is refused once with `Error: this looks like <id> ("..."), a stored
+   experience at the same organisation. If it is the same role worded differently, pass
+   existing_fact_id=<id> to add evidence, or call ask_question if a detail differs. If it
+   is a different role, call propose_entry again unchanged.` The same call again goes
+   through. No pointer for two stored entries at the organisation, nor for an entry this
+   run stored (one CV listing two roles at one place is not a repeat).
 7. **Value already in an open question of this run?** If the text equals a new value
    offered in a question this run filed, refuse: `Error: already in question <qid>; the
    user will choose.` Review never shows two versions.
@@ -1434,12 +1436,12 @@ Other components never open the store themselves. They call the vault's API.
 ```python
 from rizzume.components.vault import api
 
-profile = api.reader()                      # user "default", store in data/rizzume.db
+profile = api.reader()  # user "default", store in data/rizzume.db
 
-contact = profile.contact()                 # Contact; ProfileNotFoundError if none yet
-prefs = profile.preferences()               # Preferences
-projects = profile.facts(kind="project")    # confirmed project entries and bullets
-one = profile.fact("fact_proj01")           # a confirmed fact, or None
+contact = profile.contact()  # Contact; ProfileNotFoundError if none yet
+prefs = profile.preferences()  # Preferences
+projects = profile.facts(kind="project")  # confirmed project entries and bullets
+one = profile.fact("fact_proj01")  # a confirmed fact, or None
 
 for hit in profile.search("C++ game developer", limit=5):
     print(f"{hit.score:.3f}", hit.fact.id, hit.fact.text)
@@ -1506,10 +1508,10 @@ Callers group hits into entries with `part_of`.
 from rizzume.components.vault import api
 
 result = api.file_proposal(
-    "tailor",                     # the filing component (never "vault")
-    "skill",                      # any FactKind
-    "Docker",                     # the fact text
-    "I also know Docker",         # the user's own words: required, becomes the evidence
+    "tailor",  # the filing component (never "vault")
+    "skill",  # any FactKind
+    "Docker",  # the fact text
+    "I also know Docker",  # the user's own words: required, becomes the evidence
 )
 # result is a Fact (new, or the stored one with evidence added) or a VaultQuestion
 ```
@@ -1754,12 +1756,51 @@ repo was read.`; nothing to read prints `No repos to read.`
 
 ### `vault connect`
 
-Synopsis: `rizzume vault connect github`
+Synopsis: `rizzume vault connect github [--yes]`
 
-Checks GitHub access: prints `GitHub login: <login>` and `token: token from .env` or
-`token: gh login (can write to your repos; a read-only GITHUB_TOKEN is safer)`. Calls
-`GET /user` only. It does not choose repos (that is the checklist in `vault ingest
-github`). Any other source: `Only github can be connected.`
+Checks GitHub access, then chooses the repos to read (D53). It prints `GitHub login:
+<login>` and `token: token from .env` or `token: gh login (can write to your repos; a
+read-only GITHUB_TOKEN is safer)`, then the same checklist as `vault ingest github`,
+starting from your saved ticks. Enter saves them: `Saved N repos. Run "vault ingest github"
+to read them.`; `q` prints `Cancelled: nothing saved.` `--yes` saves the starting ticks
+without the checklist. It calls `GET /user` and the repo list only: no repo content, no
+model. No repos: `No repos found for <login>.` Any other source: `Only github can be
+connected.`
+
+### `vault export`
+
+Synopsis: `rizzume vault export FILE [--confirmed-only] [--force]`
+
+Writes the vault as one `Profile` JSON (contract v1): contact, preferences and every fact
+with its status, evidence, `original_text` and `proposed_by`. `--confirmed-only` writes
+what other components see through `ProfileReader` (confirmed facts under confirmed
+parents, `proven_by` cut to confirmed ids), which is the file `--profile` options of later
+components can read. It prints `Exported N facts (a confirmed, b proposed, c rejected) to
+FILE` and `This file holds your personal data; keep it out of git.` An existing file is
+refused without `--force` (`FILE exists; pass --force to overwrite it.`); the parent folder
+is created. With no contact stored: `Nothing to export: no contact is stored yet (ingest
+your CV or run "vault contact")`. No model, no network, no lock.
+
+### `vault import`
+
+Synopsis: `rizzume vault import FILE`
+
+Loads a `Profile` JSON as proposals, in plain Python under the vault lock (D53):
+
+- The file must be a valid `Profile` (`FILE: not a profile export (N problems)` otherwise;
+  nothing is stored).
+- **Contact:** saved only when none is stored; a different stored contact is kept and
+  reported (`contact differs: email`). **Preferences:** set only when yours are the
+  defaults.
+- **Facts:** rejected facts are skipped. Every other fact comes in as `proposed` with a new
+  id, its `part_of` and `proven_by` remapped, its evidence and `proposed_by` kept and its
+  edited wording as the text. The vault rules apply: the same text as a stored fact adds
+  the file's evidence (D45); an entry that clashes with a stored one opens a conflict
+  question (`... stored "...", backup.json says "..."`) and its bullets go under the stored
+  entry (D47).
+- It prints `Imported from FILE: N proposed, N evidence added, N questions, N rejected
+  skipped; contact saved; preferences set`, then `Next: run "vault review".` when anything
+  was proposed. Importing the same file again adds nothing.
 
 ### `vault sync`
 
@@ -1945,7 +1986,7 @@ Shows the contact as JSON, or changes it with flags. Your typing always wins ove
 
 ### `vault eval`
 
-Synopsis: `rizzume vault eval [--dataset files|github | --all] [--upload]`
+Synopsis: `rizzume vault eval [--dataset files|github | --all] [--case NAME] [--upload]`
 
 Runs the vault's evals and prints the pass/fail table; exit 1 on any failure.
 
@@ -1955,6 +1996,7 @@ Runs the vault's evals and prints the pass/fail table; exit 1 on any failure.
 | `--dataset files` | the files dataset (7 cases, 1 run) |
 | `--dataset github` | the GitHub dataset (13 repos from saved fixtures, 1 run, LLM judge) |
 | `--all` | all three, even after one fails, then the PRD section 7 table |
+| `--case NAME` | only the dataset lines whose `metadata.case` is NAME (repeatable; not with `--all`); an unknown name lists the cases, e.g. `--case "tex then conflicts"` |
 | `--upload / --no-upload` | also sync the dataset and results to LangSmith (needs `LANGSMITH_API_KEY` in `.env`; the upload client masks PII) |
 
 ```bash
@@ -1975,7 +2017,7 @@ a smoke check.
 
 ## `rizzume.toml` (product settings, committed)
 
-Read from `./rizzume.toml`, or the file named by the shell variable `RIZZUME_CONFIG`. A
+Read from `./rizzume.toml`, or the file named by `RIZZUME_CONFIG` (shell, then `.env`). A
 missing file means defaults; an invalid value prints `Invalid config: <file>: <field>:
 <problem>`. Environment variables and `.env` can never change these settings. Unknown
 top-level keys are errors.
@@ -2020,7 +2062,7 @@ max_tool_calls = 150
 | `EMBEDDINGS_DIMS` | 768 | store | vector size |
 | `OLLAMA_BASE_URL` | `http://localhost:11434` | `llm.py`, doctor | |
 | `RIZZUME_DATA_DIR` | `data` | storage, lock | where everything user-specific lives |
-| `RIZZUME_CONFIG` | `rizzume.toml` | config | shell only; `.env` has no effect |
+| `RIZZUME_CONFIG` | `rizzume.toml` | config | the shell's value wins over `.env` |
 | `GITHUB_TOKEN` | unset | GitHub connector | `.env` only; else `gh auth token` |
 | `LANGSMITH_TRACING`, `_API_KEY`, `_PROJECT`, `_ENDPOINT` | false, unset, `rizzume`, the public API | logging, evals | `.env` only; shell values removed |
 
@@ -2178,11 +2220,10 @@ GitHub client, the fixed-prompt ceilings.
 `data/vault/run.lock`. Wait for it. The OS releases the lock when a process ends, so there
 is never a stale lock to delete.
 
-**A traceback ending in a pydantic `ValidationError` for `LLMSettings` (`llm_model` or
-`llm_api_key` "Field required").** `.env` is missing or lacks `LLM_MODEL` or
-`LLM_API_KEY`. `vault ingest` builds the chat model before it reads any file, so this
-happens even for a file that would be skipped. Run `uv run rizzume doctor`; its `.env keys`
-check names what is missing (`cp .env.example .env` and fill it in).
+**`missing in .env: LLM_API_KEY, LLM_MODEL (copy .env.example to .env)`.** `.env` is
+missing or lacks a key. `vault ingest` builds the chat model before it reads any file, so
+this happens even for a file that would be skipped. `cp .env.example .env`, fill it in and
+run `uv run rizzume doctor`.
 
 **"already ingested on 2026-12-04".** The same bytes were ingested before (renaming does
 not change that). Use `--force` to read it again; existing facts then gain evidence or stay
@@ -2276,19 +2317,17 @@ merge them in review.
 
 From `research/SESSION.md` (carried over after V-008) and the specs:
 
-- **GitHub was judged once**, before the D52 part B to E fixes (none of which touches
-  GitHub runs except the interests guard).
 - **The embedding matching pass made 0 pairs** in 45 case-runs, so its 0.82 cut-off rests
   on two measured paraphrases.
 - **The planted note sometimes misses 1 of its 4 conflicts** (0.92 over all runs, worst run
   0.75); an agent conflict reworded can be asked twice; two differing details on one entry
   make the second question stale after the first is answered.
 - **Restated note bullets** still come in as new bullets (when worded below the 85 cut-off).
-- **A reworded repeat of a stored entry** with the same (or no) dates, CGPA and link is not
-  caught by code: the guard files questions only for differing details, and the duplicate
-  check compares text. Unless the agent passes `existing_fact_id`, a second entry is
-  stored (this caused the duplicate entries in one planted-note run); merge it in review
-  with `d` or `vault merge`.
+- **A reworded repeat of a stored entry** is pointed out, not merged (D53): a new job or
+  degree at the same organisation as exactly one stored entry is refused once with a
+  pointer, and the same call again stores it. With two stored entries at that organisation
+  (your two PUCIT TA roles) there is no pointer, so merge a duplicate in review with `d` or
+  `vault merge`.
 - **The interests guard** would refuse a real skills line containing the word "interest".
 - **PDF link annotations are not read** (the second CV's GitHub and LinkedIn URLs).
 - **The vault lock is per process**, not per thread, and a no-op on Windows.
@@ -2301,7 +2340,7 @@ From `research/SESSION.md` (carried over after V-008) and the specs:
   matches "Relational Database Design").
 - **The real store under `data/` holds no confirmed facts yet**; the manual search and
   reindex were checked on the profile fixture, not on live data.
-- **Not built** (out of scope so far): `vault export` and import (PV-11), LinkedIn export
+- **Not built** (out of scope so far): LinkedIn export
   and Google Drive (PV-12), OCR of scanned PDFs, `.webp`, `.heic`, `.pptx`, audio and
   video, pinned repos, organisation repos, the GitHub MCP server, un-rejecting a fact,
   editing a fact's kind, re-opening a question, finding new files in a folder ingested
@@ -2309,45 +2348,32 @@ From `research/SESSION.md` (carried over after V-008) and the specs:
 
 # Where the PRD and the code differ
 
-The code wins; these are the differences found while writing this guide.
+The code wins; these are the differences found while writing this guide. V-009 closed three
+more: export and import, `connect github` choosing repos, and `RIZZUME_CONFIG` from `.env`.
 
-1. **`vault export profile.json` does not exist.** The PRD (section 3, PV-11 "export and
-   import") lists it; the CLI has no export or import command. `storage.load_profile`
-   exists for it (see the walkthrough, step 10).
-2. **`vault connect github` does not choose repos.** The PRD says "token, choose repos";
-   the command only shows the login and the token source. Repos are chosen in the checklist
-   of `vault ingest github`.
-3. **The Python API differs in names and shape.** The PRD's `ingest(source)` covers files
+1. **The Python API differs in names and shape.** The PRD's `ingest(source)` covers files
    only; GitHub is `ingest_github(repos=None)` (D49). `answer(question_id, option, text)`
    counts options from 0, while `vault answer --option` and `questions --list` count from
    1. `reject` takes no reason, and `vault reject` has no `--reason` (D46 outcome).
-4. **Duplicates are not refused.** PRD section 4.1 says `propose_fact` refuses an exact
+2. **Duplicates are not refused.** PRD section 4.1 says `propose_fact` refuses an exact
    duplicate; since V-001b all three proposing tools add the quote as evidence to the
    same-text fact instead (D45; the same section says so further down).
-5. **The backend has two more routes.** The PRD lists `/sources/`, `/memories/` and the
+3. **The backend has two more routes.** The PRD lists `/sources/`, `/memories/` and the
    default; the code also routes `/skills/` and `/github-skills/` (both read-only).
-6. **`classify_document` is enforced only for proposing tools.** The PRD says it "must come
+4. **`classify_document` is enforced only for proposing tools.** The PRD says it "must come
    first"; `propose_entry`, `propose_skills` and `propose_fact` refuse until it is called,
    but `propose_contact`, `ask_question`, `ignore_item`, `find_facts` and `suggest_memory`
    do not check it.
-7. **`read-github-repo` lives in `github_skills/`**, not `skills/` (so only the
+5. **`read-github-repo` lives in `github_skills/`**, not `skills/` (so only the
    repo-reader lists it).
-8. **Skill category key.** The fixture profile's skill facts use `details.group`; the
+6. **Skill category key.** The fixture profile's skill facts use `details.group`; the
    agent writes `details.category`, which `vault review` groups by.
-9. **Fixture wording.** `fixtures/contracts/ingest_report.json` shows `unsupported file
+7. **Fixture wording.** `fixtures/contracts/ingest_report.json` shows `unsupported file
    type .xyz`; the code writes `unsupported file type '.xyz'`.
-10. **Scanned pages.** The PRD says scanned PDFs are skipped; only a PDF with no text at
+8. **Scanned pages.** The PRD says scanned PDFs are skipped; only a PDF with no text at
     all is skipped. A PDF with some empty pages is read, with one ignore line naming them.
-11. **`RIZZUME_CONFIG` in `.env` has no effect.** `.env.example` lists it, but
-    `AppSettings.load` reads `os.environ` only and nothing loads `.env` into the
-    environment; export it in the shell instead.
-12. **Report version.** The PRD's memory paragraph says suggestions are listed in
+9. **Report version.** The PRD's memory paragraph says suggestions are listed in
     `IngestReport` v3; the contract is now v5 (v3 and v4 are read as v5).
-
-A code rough edge found on the way (not a PRD difference): `vault ingest` builds the
-`main` chat model before reading any file, so a missing `LLM_MODEL` or `LLM_API_KEY`
-surfaces as a pydantic `ValidationError` traceback rather than a one-line error (see
-"Troubleshooting").
 
 # Glossary
 
@@ -2397,6 +2423,7 @@ Under `src/rizzume/components/vault/`:
 | `memory.py` | the rules file and suggestions, rule checks |
 | `prefs.py` | preferences (with the city default) and contact |
 | `filing.py` | `file_proposal` for other components |
+| `backup.py` | `export_profile` and `import_profile`: the vault as a Profile JSON and back (V-009) |
 | `github.py` | ticks, starting ticks, forks, batches, combined text, the index |
 | `checklist.py` | checklist lines, flip parsing, the cost line, "probably unchanged" |
 | `vision.py` | image transcription with the `vision` role |
