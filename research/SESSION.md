@@ -40,8 +40,8 @@ Overwritten at every session break. It holds the state and the prompt for the ne
     - budgets: `.pdf` 78K, CV dataset 380K per run;
     - evals use a locked in-memory `SqliteStore` (`eval_store()`), after a parallel tool-call race crashed a GitHub run (part F);
     - a variant repo's entry is pointed at the stored project it copies (part G).
-- **Guide:** `docs/vault-guide.md` explains how the vault works, every phase of an ingest and every command. Build the PDF with `pandoc docs/vault-guide.md -o docs/vault-guide.pdf --pdf-engine=xelatex --syntax-highlighting=tango` (46 pages).
   - **Offline:** `uv run pytest` 871 passed (12 deselected, live). `ruff check`, `ruff format --check` and `pre-commit` pass.
+- **Guide:** `docs/vault-guide.md` explains how the vault works, every phase of an ingest and every command. Build the PDF with `pandoc docs/vault-guide.md -o docs/vault-guide.pdf --pdf-engine=xelatex --syntax-highlighting=tango` (46 pages).
 - **Carried over:**
   - Found while writing the guide (section 14 of `docs/vault-guide.md`):
     - `vault export` (PV-11) does not exist;
