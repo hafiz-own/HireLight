@@ -2,36 +2,40 @@
 
 Overwritten at every session break. It holds the state and the prompt for the next session.
 
-## Status (7 Dec 2026)
+## Status (7 Dec 2026, after V-011)
 
 - **Working folder:** `/data/Study/Current/AI_TAship/LABS/Lab10/hirelight` (renamed from
   `LABS/Lab10/rizzume` on 7 Dec, D56). All work happens here. `~/HireLight` is only bitbyte's testing
   copy of the same GitHub repo (`hafiz-own/HireLight`, private); nothing is built there.
 - **On `main` (GitHub):** Foundation, V-001 to V-009 and the rename to HireLight (D54), merged through
   PR #1. The Profile vault component is done (V-008, D52; V-009, D53).
-- **V-010-listing-skip: done and committed** on `feat/vault-v010-listing-skip`, in this folder only and
-  not pushed (`3be3837` to the handoff commit). bitbyte decides on pushing and merging. D55; notes
-  `research/notes/2026-12-07_v010_release_timestamps.md` and `research/notes/2026-12-07_v010_live.md`.
-  - **Why:** a repeat `vault ingest github` over 29 unchanged repos sent 178 GitHub requests (bitbyte's log).
+- **V-010-listing-skip: done and pushed** on `feat/vault-v010-listing-skip` (D55), not merged.
+  An unchanged run over 29 repos sends 31 GitHub requests instead of 178.
+- **V-011-search-words: done and pushed** on `feat/vault-v011-search` (branched from V-010), not
+  merged (`13405cf` to `b3aa5cb` and the handoff commit). D57, D58; notes
+  `research/notes/2026-12-07_v011_search_misses.md` (measurements) and `..._v011_live.md`.
+  - **Why:** in bitbyte's testing store (162 confirmed, embedded facts), `vault search` missed
+    `matrix`, `dotfiles` and `portal`, and always printed 5 unrelated hits.
   - **What:**
-    - A ticked repo whose listing `pushed_at`, `updated_at` and `default_branch` equal the values saved
-      at its last read gets one `/releases` GET instead of a six-GET download, and is skipped
-      (`unchanged since <date> (listing)`) when its releases line matches too.
-    - A hash skip saves the new values on the same record and keeps its date.
-    - The CLI passes its login and listing to `ingest_github`, so each is sent once per command.
-    - `--force` reads everything.
-  - **Why the releases GET:** a GET-only check on bitbyte's three public repos with releases could
-    not tell whether a release on an existing tag moves either timestamp.
-  - **Live** (scratch copy of `~/HireLight/data`, GET only, no model call):
-
-    | run | GitHub requests | tokens |
-    |---|---|---|
-    | migration run | 176 | 0 |
-    | then `sync` | **31** | 0 |
-    | then `ingest --yes` | **31** | 0 |
-
-  - **Offline:** `uv run pytest` 939 passed (12 deselected, live). `ruff check`, `ruff format --check`
-    and `pre-commit` pass. The guide PDF builds (46 pages).
+    - the search text holds `repo: <name>` for a GitHub link;
+    - each query word in a fact's search text adds 0.15 (cap 0.30);
+    - a word found in no fact is matched as a typo (6+ letters, OSA distance 1, 2 from 9 letters);
+    - every confirmed fact is scored, not just the 15 nearest (found on the first live run);
+    - `ProfileReader.no_close_match`: no query word and similarity < 0.70, so the CLI prints
+      `No close match (best: ...)`. It replaces the spec's default min score (bitbyte), because no
+      single score separated real hits (from 0.59) from absent topics (up to 0.81 boosted);
+    - the not-searchable count includes outdated search text, so old stores are told to reindex.
+  - **Live** (scratch copy of `~/HireLight/data`, Ollama only): after `vault reindex` (99 facts
+    re-embedded), all 9 real queries give the right top hit, and kubernetes, blockchain,
+    accounting and photoshop print `No close match`. The scores equal the simulation.
+    `pytest -m live tests/storage/test_search_live.py`: 6 passed.
+  - **Offline:** `uv run pytest` 958 passed (12 deselected). `ruff check`, `ruff format --check` and
+    `pre-commit` pass. The guide PDF builds (47 pages).
+  - **For bitbyte's testing copy:** after pulling, run `uv run hirelight vault reindex` once
+    (99 facts get the repo name).
+  - **Later (D58):** job-shaped retrieval (per-requirement matching, aliases, a recall eval on real
+    JDs) goes in tailor T-003; a read-only vault chat subagent in O-001. The V-011 values come from
+    one profile and 15 queries, so T-003's eval is where they get checked again.
 - **Data stores (left as they are, bitbyte's choice, 7 Dec):**
   - `~/HireLight/data` holds the real GitHub store: 29 source records, the saved ticks, 162 facts.
   - This folder's `data/` has 57 facts and no GitHub records or ticks, so `vault ingest github` run
@@ -58,7 +62,8 @@ Overwritten at every session break. It holds the state and the prompt for the ne
 
 ## Next step
 
-1. bitbyte decides on pushing and merging `feat/vault-v010-listing-skip`, and where the data store lives.
+1. bitbyte decides on pushing and merging `feat/vault-v010-listing-skip` and `feat/vault-v011-search`
+   (V-011 sits on top of V-010), and where the data store lives.
 2. Then the next component (PRD section 9, step 3): **Resume tailor** (`prd/02-resume-tailor.md`).
    Start only when bitbyte names it, with step 0, the agent shape (CLAUDE.md section 2).
 
@@ -67,14 +72,14 @@ Overwritten at every session break. It holds the state and the prompt for the ne
 ```
 We are building HireLight (PUCIT Agentic AI Lab). The working repo is
 /data/Study/Current/AI_TAship/LABS/Lab10/hirelight (~/HireLight is only my testing copy). The Profile vault
-component is done; V-010 (skip unchanged GitHub repos from the listing) is committed on
-feat/vault-v010-listing-skip, not yet pushed or merged. Read, in order: CLAUDE.md,
+component is done; V-010 (skip unchanged GitHub repos, pushed) and V-011 (search finds repos
+by name and exact words, pushed on feat/vault-v011-search, on top of V-010) are not merged. Read, in order: CLAUDE.md,
 research/SESSION.md, PRD.md, prd/02-resume-tailor.md, and the vault contracts it touches
 (prd/01-profile-vault.md sections 3 and 4: reader(), file_proposal). Run `git status` and
 `uv run pytest` first.
 
 Task: start the Resume tailor with step 0, the agent shape (CLAUDE.md section 2), unless I say
-otherwise. Ask me first which branch to start from (main, or V-010 if I have merged it).
+otherwise. Ask me first which branch to start from (main, or V-011 if I have merged it).
 
 Rules not in CLAUDE.md: ask interview questions and decisions with the AskUserQuestion
 tool (a few per round, recommended option first); I approve a spec by asking for the plan,

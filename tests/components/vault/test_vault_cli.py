@@ -1009,6 +1009,43 @@ def test_search_unavailable_exits_1_with_the_fix(game: SqliteStore, ollama_down:
     assert 'run "vault reindex"' in result.output
 
 
+def test_search_prints_no_close_match_with_the_best_hit(game: SqliteStore) -> None:
+    # A keyword of the fake embedding that no fact holds: similarity 0 and no word.
+    result = _vault("search", "python")
+
+    assert result.exit_code == 0, result.output
+    [line] = result.output.splitlines()
+    assert line.startswith("No close match (best: ")
+    assert "fact_g" in line
+
+
+def test_search_prints_hits_when_a_word_matches(game: SqliteStore) -> None:
+    _put(
+        game,
+        "fact_m",
+        "A Hyprland desktop",
+        status="confirmed",
+        details={"link": "https://github.com/x/matrix"},
+    )
+
+    result = _vault("search", "matrix", "--limit", "1")
+
+    assert result.exit_code == 0, result.output
+    assert "fact_m  A Hyprland desktop" in result.output.splitlines()[0]
+
+
+def test_search_prints_the_outdated_hint(game: SqliteStore) -> None:
+    item = game.get(("default", "facts"), "fact_g")
+    game.put(("default", "facts"), "fact_g", {**item.value, "search_text": "old"}, index=False)
+
+    result = _vault("search", "C++ game")
+
+    assert result.exit_code == 0, result.output
+    assert result.output.splitlines()[0] == (
+        '1 fact is not searchable yet (or out of date): start Ollama, then run "vault reindex"'
+    )
+
+
 def test_reindex_prints_counts_and_fails_when_ollama_is_down(
     game: SqliteStore,
     ollama_down: None,
@@ -1034,7 +1071,7 @@ def test_show_and_review_warn_about_unsearchable_facts(
     reviewed = _vault("review", input="c\n")
     shown = _vault("show")
 
-    line = '1 fact is not searchable yet: start Ollama, then run "vault reindex"'
+    line = '1 fact is not searchable yet (or out of date): start Ollama, then run "vault reindex"'
     assert line in reviewed.output
     assert shown.output.splitlines()[0] == line
 

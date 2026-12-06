@@ -4,8 +4,9 @@ Layout, all under the user id: `(user, "profile")` holds `contact`, `preferences
 `(user, "facts")` one item per fact, `(user, "questions")` one item per vault question.
 
 A confirmed fact's item also holds two store-only keys (V-007, D51): `search_text`, the
-text that is embedded (the fact, its parent entry and the tech), and `embedded`, true once
-its vector is stored. Reads drop both, so they never leave this module.
+text that is embedded (the fact, its parent entry, the tech and, for a GitHub repo, its name,
+V-011), and `embedded`, true once its vector is stored. Reads drop both, so they never
+leave this module.
 """
 
 import logging
@@ -16,9 +17,10 @@ from typing import NamedTuple
 from langchain.messages import HumanMessage, SystemMessage
 from langchain_core.embeddings import Embeddings
 from langchain_core.language_models import BaseChatModel
-from langgraph.store.base import BaseStore
+from langgraph.store.base import BaseStore, Item
 from langgraph.store.memory import InMemoryStore
 from pydantic import BaseModel, Field
+from rapidfuzz.distance import OSA
 
 from hirelight.contracts import (
     Contact,
@@ -44,7 +46,34 @@ ENTRY_KINDS = ("education", "experience", "project")
 # Each query term naming a fact's skill or tech adds this, capped (D51 part B).
 SKILL_BOOST = 0.05
 MAX_BOOST = 0.15
-MIN_CANDIDATES = 15
+# Each query word found in a fact's search text adds this, capped (V-011, D57: measured on
+# bitbyte's 162 facts, where 0.10 left "dotfiles" ahead by only 0.03).
+WORD_BOOST = 0.15
+MAX_WORD_BOOST = 0.30
+# A top hit holding no query word and less similar than this is "no close match" (D57: the
+# most similar absent topic measured was "photoshop", 0.683).
+WEAK_SIMILARITY = 0.70
+# Words a query may hold that say nothing about the subject.
+STOP_WORDS = frozenset(
+    {
+        "the",
+        "and",
+        "for",
+        "with",
+        "job",
+        "role",
+        "roles",
+        "work",
+        "developer",
+        "engineer",
+        "experience",
+        "project",
+        "projects",
+    }
+)
+# A typo is matched only in words this long, so "react" never turns into "reach" (D57).
+TYPO_MIN_LETTERS = 6
+GITHUB_REPO = re.compile(r"https?://github\.com/[^/\s]+/([^/\s#?]+)")
 RERANK_PROMPT = (
     "You rank facts about a job seeker for a search. Order the facts by how relevant each "
     "is to the query, most relevant first, and return their ids. Use only the ids given."
@@ -129,10 +158,25 @@ def delete_fact(store: BaseStore, fact_id: str, user_id: str = "default") -> Non
 
 
 def search_text(fact: Fact, parent: Fact | None) -> str:
-    """What is embedded for a fact: its text, its parent entry's text and the tech (D51)."""
+    """What is embedded for a fact: its text, its parent entry's text, the tech (D51) and the
+    GitHub repo's name (V-011), so a repo can be found by name."""
     tech = fact.details.get("tech") or (parent.details.get("tech") if parent else None)
-    parts = [fact.text, parent.text if parent else None, f"tech: {tech}" if tech else None]
+    repo = _repo_name(fact, parent)
+    parts = [
+        fact.text,
+        parent.text if parent else None,
+        f"tech: {tech}" if tech else None,
+        f"repo: {repo}" if repo else None,
+    ]
     return " | ".join(part for part in parts if part)
+
+
+def _repo_name(fact: Fact, parent: Fact | None) -> str | None:
+    """The GitHub repo the fact or its entry links to, `_` and `-` as spaces ("dsa portal")."""
+    for linked in (fact, parent):
+        if linked and (found := GITHUB_REPO.match(linked.details.get("link") or "")):
+            return re.sub(r"[_-]+", " ", found.group(1).removesuffix(".git"))
+    return None
 
 
 def _put_searchable(store: BaseStore, namespace: tuple[str, str], fact: Fact, text: str) -> bool:
@@ -151,9 +195,17 @@ def _put_searchable(store: BaseStore, namespace: tuple[str, str], fact: Fact, te
 
 
 def count_unsearchable(store: BaseStore, user_id: str = "default") -> int:
-    """How many confirmed facts have no current vector, so search cannot find them."""
+    """How many confirmed facts have no vector, or one built from an outdated search text
+    (V-011): `reindex_facts` fixes both."""
     items = store.search(_ns(user_id, FACTS), filter={"status": "confirmed"}, limit=MAX_ITEMS)
-    return sum(1 for item in items if item.value.get("embedded") is not True)
+    facts = {item.key: _fact(item.value) for item in items}
+
+    def current(item: Item) -> bool:
+        fact = facts[item.key]
+        text = search_text(fact, facts.get(fact.part_of) if fact.part_of else None)
+        return item.value.get("embedded") is True and item.value.get("search_text") == text
+
+    return sum(1 for item in items if not current(item))
 
 
 def reindex_facts(
@@ -313,9 +365,12 @@ class ProfileReader:
     ) -> list[FactHit]:
         """Confirmed facts ranked by how well they match the meaning of `query`, with scores.
 
-        The score is the vector similarity plus a small boost for each query term that names
-        the fact's skill or tech. `kind` keeps only those kinds, `min_score` drops weak
-        hits, and `rerank` lets the `cheap` model reorder the hits (scores stay).
+        The score is the vector similarity, plus a small boost for each query term that names
+        the fact's skill or tech, plus a word boost for each query word its search text holds
+        (V-011: a repo name, an exact word, or a typo of a word found nowhere else). `kind`
+        keeps only those kinds, `min_score` drops weak hits, and `rerank` lets the `cheap`
+        model reorder the hits (scores stay). `no_close_match` tells whether the top hit is
+        weak.
         """
         if not query.strip():
             raise ValueError("query is empty")
@@ -324,19 +379,39 @@ class ProfileReader:
         if min_score is not None and not -1 <= min_score <= 2:
             raise ValueError("min_score must be between -1 and 2")
         confirmed = self._confirmed()
+        words = _WordMatcher(query, confirmed)
         hits = []
-        for item in self._candidates(query, kind, max(limit * 3, MIN_CANDIDATES)):
+        # Every confirmed fact is scored, so a word match far down the vector order still counts
+        # (V-011). shortcut: scores the whole profile; add a word index if one reaches thousands.
+        for item in self._candidates(query, kind, max(len(confirmed), 1)):
             fact = _visible(_fact(item.value), confirmed)
             if fact is not None:
                 parent = confirmed.get(fact.part_of) if fact.part_of else None
-                hits.append(
-                    FactHit(fact=fact, score=(item.score or 0.0) + _boost(query, fact, parent))
-                )
+                boosts = _boost(query, fact, parent) + words.boost(fact, parent)
+                hits.append(FactHit(fact=fact, score=(item.score or 0.0) + boosts))
         hits.sort(key=lambda hit: (-hit.score, hit.fact.id))
         if min_score is not None:
             hits = [hit for hit in hits if hit.score >= min_score]
         hits = hits[:limit]
         return self._rerank(query, hits, confirmed) if rerank and hits else hits
+
+    def no_close_match(self, query: str, hits: list[FactHit]) -> bool:
+        """True when the top hit holds none of the query words and its similarity (the score
+        without boosts) is under `WEAK_SIMILARITY`: the profile says nothing on the subject.
+
+        One minimum score cannot tell this apart (D57): boosted absent topics outscore weak
+        real hits.
+        """
+        if not hits:
+            return True
+        confirmed = self._confirmed()
+        top = hits[0].fact
+        parent = confirmed.get(top.part_of) if top.part_of else None
+        words = _WordMatcher(query, confirmed)
+        if words.count(top, parent):
+            return False
+        similarity = hits[0].score - _boost(query, top, parent)
+        return similarity < WEAK_SIMILARITY
 
     def facts_for_skill(self, name: str) -> list[Fact]:
         """The confirmed facts behind a skill: the skill, the facts proving it, and entries
@@ -442,3 +517,59 @@ def _boost(query: str, fact: Fact, parent: Fact | None) -> float:
     terms = [term for term in re.split(r"[\s,]+", query.lower()) if term]
     matched = sum(1 for term in terms if any(skills_match(term, name) for name in names))
     return min(matched * SKILL_BOOST, MAX_BOOST)
+
+
+def query_words(query: str) -> list[str]:
+    """The query's words that count for the word boost: lower-cased, 3+ letters, no stop words."""
+    return [word for word in _words(query) if len(word) >= 3 and word not in STOP_WORDS]
+
+
+def text_words(text: str) -> frozenset[str]:
+    """A search text as lower-cased words (letters, digits, `+`, `#`), so "C++" is one word."""
+    return frozenset(_words(text))
+
+
+def _words(text: str) -> list[str]:
+    return re.findall(r"[a-z0-9+#]+", text.lower())
+
+
+def _near(word: str, other: str) -> bool:
+    """A likely typo: 6+ letters and at most 1 edit (2 from 9 letters), a swap counting as one."""
+    if len(word) < TYPO_MIN_LETTERS:
+        return False
+    return OSA.distance(word, other) <= (1 if len(word) < 9 else 2)
+
+
+def word_matches(words: list[str], fact_words: frozenset[str], vocabulary: frozenset[str]) -> int:
+    """How many query words a fact holds. A query word matches exactly; one found in no
+    confirmed fact at all (a typo) may match a near word instead.
+
+    Matching typos only for absent words keeps "matrix" from drifting to "matric" (D57).
+    """
+    return sum(
+        1
+        for word in words
+        if word in fact_words
+        or (word not in vocabulary and any(_near(word, other) for other in fact_words))
+    )
+
+
+class _WordMatcher:
+    """The word boost of one query over one set of confirmed facts (V-011)."""
+
+    def __init__(self, query: str, confirmed: dict[str, Fact]) -> None:
+        self.words = query_words(query)
+        self.vocabulary = frozenset().union(
+            *(
+                text_words(search_text(f, confirmed.get(f.part_of or "")))
+                for f in confirmed.values()
+            )
+        )
+
+    def count(self, fact: Fact, parent: Fact | None) -> int:
+        """How many query words the fact's search text, built now, holds."""
+        return word_matches(self.words, text_words(search_text(fact, parent)), self.vocabulary)
+
+    def boost(self, fact: Fact, parent: Fact | None) -> float:
+        """`WORD_BOOST` per matching word, capped at `MAX_WORD_BOOST`."""
+        return min(self.count(fact, parent) * WORD_BOOST, MAX_WORD_BOOST)

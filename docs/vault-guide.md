@@ -1367,7 +1367,7 @@ lands: the fact is stored with `embedded: false`, a warning is logged, and `vaul
 `vault show` and `hirelight doctor` report it:
 
 ```text
-3 facts are not searchable yet: start Ollama, then run "vault reindex"
+3 facts are not searchable yet (or out of date): start Ollama, then run "vault reindex"
 ```
 
 `uv run hirelight vault reindex` then embeds every confirmed fact with no vector or a stale
@@ -1494,17 +1494,26 @@ profile.facts(kind="skill")
 ## How search scores
 
 1. The query is prefixed with `search_query: ` and embedded; the store returns the
-   `max(limit * 3, 15)` nearest confirmed facts by cosine similarity, filtered on
-   `status = confirmed` (and on each `kind` asked, one search per kind).
+   cosine similarity of every confirmed fact (V-011: so a word match far down the vector
+   order still counts), filtered on `status = confirmed` (and on each `kind` asked, one
+   search per kind).
 2. Each candidate passes the visibility rules.
 3. **Skill boost**: plus 0.05 for each query term that names the fact's tech (its own, or
    its parent's) or, for a skill fact, the skill itself; at most 0.15. Terms match skills
    one way: all of the term's tokens must appear in the name (split on spaces, `.`, `/`,
    `-`, `,`). So "node" matches "Node.js" and "c++" matches "C/C++", but "java" never
    matches "JavaScript" and "Node.js" does not match a bare "JS".
-4. Sort by score (ties by id), drop hits under `min_score` (allowed range -1 to 2), keep
+4. **Word boost** (V-011): plus 0.15 for each query word the fact's search text holds; at
+   most 0.30. Query words are lower-cased, 3+ letters, and not stop words ("the", "job",
+   "role", "developer", "engineer", "project" ...); "C++" and "C#" stay whole. The search
+   text holds `repo: <name>` for a fact (or a bullet of an entry) linking to a GitHub repo,
+   with `_` and `-` as spaces, so "portal" finds `dsa_portal`. A query word found in no
+   confirmed fact at all is treated as a typo: with 6+ letters it matches a word within 1
+   edit (2 from 9 letters), a swap of two letters counting as one, so "matirx" finds
+   "matrix". A word that exists somewhere never drifts ("matrix" does not match "matric").
+5. Sort by score (ties by id), drop hits under `min_score` (allowed range -1 to 2), keep
    `limit`.
-5. **Rerank** (optional, `rerank=True`): the `cheap` model reorders the hits by relevance
+6. **Rerank** (optional, `rerank=True`): the `cheap` model reorders the hits by relevance
    through structured output (`RerankOrder`, ids only). Scores stay; any failure keeps the
    vector order. About 1,000 tokens per search of 5 hits, tracked as `reader`.
 
@@ -1517,6 +1526,12 @@ job" ranks a Text to Scene Generator bullet first (0.713), "C++ game developer" 
 Invaders bullet (0.756), "SQL database design role" an Inventory Management bullet
 (0.821), each 0.11 to 0.19 ahead of the nearest skill fact; rerank keeps all three first.
 Callers group hits into entries with `part_of`.
+
+**No close match** (V-011, D57): `ProfileReader.no_close_match(query, hits)` is true when the
+top hit holds none of the query words and its similarity (its score without boosts) is under
+0.70. Measured on bitbyte's 162 facts, absent topics reached 0.81 once boosted while real
+hits started at 0.59, so no single minimum score could tell them apart; this rule flagged
+"kubernetes", "blockchain", "accounting" and "photoshop" and none of nine real queries.
 
 ## Filing a proposal from another component
 
@@ -1863,7 +1878,8 @@ rule suggestions; see "Review". Ends with the counts line.
 Synopsis: `hirelight vault search QUERY [--kind KIND ...] [--limit N] [--min-score X]
 [--rerank]`
 
-Searches confirmed facts by meaning, exactly as other components see them.
+Searches confirmed facts by meaning and by words (repo names, exact words, typos), exactly
+as other components see them.
 
 | Option | Default | Meaning |
 |---|---|---|
@@ -1874,10 +1890,14 @@ Searches confirmed facts by meaning, exactly as other components see them.
 | `--rerank / --no-rerank` | off | let the `cheap` model reorder the hits (about 1,000 tokens) |
 
 Output: `rank  score  kind  id  text  (in <entry name>)`, or `No confirmed facts match.`
+When the best hit holds no query word and is not close in meaning (see "How search
+scores"): `No close match (best: 0.547 fact_... <text>)`, exit 0. The not-searchable line
+comes first when facts need `vault reindex`.
 
 ```bash
 uv run hirelight vault search "Python backend API job" --kind project --kind experience
 uv run hirelight vault search "C++ game developer" --rerank
+uv run hirelight vault search matrix
 ```
 
 Needs Ollama; when it is down: the error plus `fix: start Ollama ("ollama serve"), then run
@@ -2099,7 +2119,7 @@ shell, which wins over `.env` (pydantic-settings).
 | rule length, rules file | 300, 4,000 characters | `vault/memory.py` |
 | filing lock wait | 5 s | `vault/filing.py` |
 | skill boost | 0.05 per term, at most 0.15 | `storage/profile.py` |
-| search candidates | `max(limit * 3, 15)` | `storage/profile.py` |
+| search candidates | every confirmed fact (V-011) | `storage/profile.py` |
 | eval embedding cut-off | cosine 0.82 | `vault/evals/matcher.py` |
 
 ## The data folder
@@ -2277,8 +2297,9 @@ still run.
 `repo` scope. The vault sends GET requests only (enforced in the client), but a read-only
 `GITHUB_TOKEN` is safer.
 
-**"N facts are not searchable yet: start Ollama, then run "vault reindex"".** Facts were
-confirmed while Ollama was down. Start it (`ollama serve`; `ollama pull nomic-embed-text`
+**"N facts are not searchable yet (or out of date): start Ollama, then run "vault
+reindex"".** Facts were confirmed while Ollama was down, or their search text changed (V-011
+added repo names, so stores from before it show this once). Start it (`ollama serve`; `ollama pull nomic-embed-text`
 if needed) and run `vault reindex`.
 
 **`vault search` fails with "embeddings model unreachable: ...".** Same cause; start

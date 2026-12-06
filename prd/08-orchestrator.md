@@ -63,7 +63,7 @@ Next.js web app (TypeScript)  <->  FastAPI backend  <->  Orchestrator deep agent
 
 | Spec | Goal | Acceptance (summary) |
 |---|---|---|
-| `O-001-agent-and-registry` | Orchestrator deep agent built from enabled components | With only the vault enabled, the agent has one subagent; toggling adds the next |
+| `O-001-agent-and-registry` | Orchestrator deep agent built from enabled components. D58: the vault contributes a read-only subagent for chat questions about the profile, with the reader's lookups as tools (search, by kind, by skill, an entry with its bullets), confirmed facts only | With only the vault enabled, the agent has one subagent; toggling adds the next |
 | `O-002-api` | FastAPI app: REST endpoints per component, SSE streaming | API tests with fake models for each endpoint |
 | `O-003-approvals` | Unified approvals queue and resume | Approve resumes the right thread; reject records the reason |
 | `O-004-web-shell` | Next.js app shell, layout, navigation, chat panel | Playwright test: pages load, chat streams a reply |

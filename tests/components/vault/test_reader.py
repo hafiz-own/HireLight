@@ -82,7 +82,7 @@ def test_confirm_works_when_embeddings_are_down(tmp_path: Path) -> None:
     assert confirm("fact_e", store=store).status == "confirmed"
 
     assert unsearchable_line(store) == (
-        '1 fact is not searchable yet: start Ollama, then run "vault reindex"'
+        '1 fact is not searchable yet (or out of date): start Ollama, then run "vault reindex"'
     )
 
 
@@ -94,7 +94,7 @@ def test_reindex_embeds_old_facts_once(tmp_path: Path, embeddings: Embeddings) -
     confirm("fact_e1", store=old)
     store = open_store(connect(path), embeddings, dims=768)
     assert unsearchable_line(store) == (
-        '2 facts are not searchable yet: start Ollama, then run "vault reindex"'
+        '2 facts are not searchable yet (or out of date): start Ollama, then run "vault reindex"'
     )
 
     assert reindex(store=store, data_dir=tmp_path) == ReindexCounts(2, 0, 0)
